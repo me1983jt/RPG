@@ -4,7 +4,8 @@ on:
   push:
     branches: [alpha32-york-playable]
     paths:
-      - 'Maine-Alpha32-York-Source.zip'
+      - 'build-inputs/maine-alpha32-york-delta.zip'
+      - '.github/workflows/maine-alpha32-york.yml'
 permissions:
   contents: read
 jobs:
@@ -15,10 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract Maine source
         run: |
-          SOURCE=Maine-Alpha32-York-Source.zip
+          SOURCE=Maine-Alpha30-York-Build-Source.zip
+          echo '2cc75a3284d8ca20d313971ef7a0ddee021c3472ac98e7d89adacc52faac7325  Maine-Alpha30-York-Build-Source.zip' | sha256sum -c -
+          echo '211d918deac36556f5c8b0b4978871ad26a751b369f0ee6b4af492ccc8caeee9  build-inputs/maine-alpha32-york-delta.zip' | sha256sum -c -
           test -f "$SOURCE"
           echo "MAINE_VERSION=32" >> "$GITHUB_ENV"
           unzip -q "$SOURCE" -d maine-source
+          unzip -oq build-inputs/maine-alpha32-york-delta.zip -d maine-source
           test -f maine-source/CMakeLists.txt
       - uses: actions/setup-java@v4
         with:
@@ -41,21 +45,12 @@ jobs:
       - name: Regression tests
         working-directory: maine-source
         run: |
-          # Explicit CommonJS extension avoids runtime module-format ambiguity.
-          cp gameplay-core/rules.js gameplay-core/rules.cjs
-          sed -i 's@gameplay-core/rules.js@gameplay-core/rules.cjs@g' tests/parity.cjs
-          node -e "if(typeof require('./gameplay-core/rules.cjs').skillChance !== 'function') process.exit(1)"
           cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug
           cmake --build build-tests --parallel 2
           ctest --test-dir build-tests --output-on-failure
       - name: Prepare dependencies
         working-directory: maine-source
         run: python3 tools/prepare-native.py "$RUNNER_TEMP/maine-deps" --fetch
-      - name: Fix native header search path
-        working-directory: maine-source
-        run: |
-          test -f engine/src/maine/snow-terrain.h
-          printf '\nif(TARGET fallout2-ce)\n  target_include_directories(fallout2-ce PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")\nendif()\n' >> engine/CMakeLists.txt
       - name: Build APK
         working-directory: maine-source/engine/os/android
         run: bash gradlew --no-daemon -PmaineDeps="$RUNNER_TEMP/maine-deps" assembleDebug
