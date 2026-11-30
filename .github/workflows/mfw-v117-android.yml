@@ -22,11 +22,11 @@ jobs:
           unzip -q MFW-v117-York-Native-Source.zip
           (cd MFW-v117 && sha256sum -c SHA256SUMS --quiet)
       - name: Install Android tools
-        run: sdkmanager 'platforms;android-32' 'build-tools;32.0.0' 'ndk;23.1.7779620' 'cmake;3.22.1'
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-32' 'build-tools;32.0.0' 'ndk;23.1.7779620' 'cmake;3.22.1'
       - name: Build debug APK
         working-directory: MFW-v117/engine/os/android
         run: |
-          sed -i '/^    EXCLUDE_FROM_ALL$/d' ../../../third_party/{fpattern,sdl2,zlib}/CMakeLists.txt
+          sed -i '/^    EXCLUDE_FROM_ALL$/d' ../../third_party/{fpattern,sdl2,zlib}/CMakeLists.txt
           sed -i "/compileSdk 32/a\    ndkVersion '23.1.7779620'" app/build.gradle
           sed -i "/path '..\/..\/..\/CMakeLists.txt'/a\                version '3.22.1'" app/build.gradle
           bash gradlew --no-daemon assembleDebug
