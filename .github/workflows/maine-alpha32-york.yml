@@ -26,15 +26,8 @@ jobs:
           unzip -oq build-inputs/maine-alpha32-york-delta.zip -d maine-source
           echo 'aa3e26466d8cd2b6c93b1fe9eb0d201341c82e3f9405c46c4cd27d7a8da4aff4  build-inputs/maine-ui-delta.zip' | sha256sum -c -
           unzip -oq build-inputs/maine-ui-delta.zip -d maine-source
+          cp build-inputs/MaineData.java maine-source/engine/os/android/app/src/main/java/com/alexbatalov/fallout2ce/MaineData.java
           test -f maine-source/CMakeLists.txt
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("maine-source/engine/os/android/app/src/main/java/com/alexbatalov/fallout2ce/MaineData.java")
-          source = p.read_text()
-          old = "!PATCH_SHA256.equals(patchHash)"
-          assert source.count(old) == 1, "Unexpected York patch validation code"
-          p.write_text(source.replace(old, '!(PATCH_SHA256.equals(patchHash) || "bf2a9d8d5244dea52bdd66d8b761c8e1648899300c112b5b25e55a4278f0c160".equals(patchHash))'))
-          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
