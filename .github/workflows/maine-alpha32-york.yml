@@ -27,6 +27,7 @@ jobs:
           echo 'aa3e26466d8cd2b6c93b1fe9eb0d201341c82e3f9405c46c4cd27d7a8da4aff4  build-inputs/maine-ui-delta.zip' | sha256sum -c -
           unzip -oq build-inputs/maine-ui-delta.zip -d maine-source
           cp build-inputs/MaineData.java maine-source/engine/os/android/app/src/main/java/com/alexbatalov/fallout2ce/MaineData.java
+          cp build-inputs/maine-touch-mouse.cc maine-source/engine/src/mouse.cc
           test -f maine-source/CMakeLists.txt
       - uses: actions/setup-java@v4
         with:
