@@ -6,6 +6,7 @@ on:
     paths:
       - 'build-inputs/maine-alpha32-york-delta.zip'
       - '.github/workflows/maine-alpha32-york.yml'
+      - 'build-inputs/maine-ui-delta.zip'
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,8 @@ jobs:
           echo "MAINE_VERSION=32" >> "$GITHUB_ENV"
           unzip -q "$SOURCE" -d maine-source
           unzip -oq build-inputs/maine-alpha32-york-delta.zip -d maine-source
+          echo 'c7b458b019fa91c2b4b8241ea6249914a7f85f19543a484973171f6833410a06  build-inputs/maine-ui-delta.zip' | sha256sum -c -
+          unzip -oq build-inputs/maine-ui-delta.zip -d maine-source
           test -f maine-source/CMakeLists.txt
       - uses: actions/setup-java@v4
         with:
