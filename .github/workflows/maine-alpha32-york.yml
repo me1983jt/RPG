@@ -28,6 +28,7 @@ jobs:
           unzip -oq build-inputs/maine-ui-delta.zip -d maine-source
           cp build-inputs/MaineData.java maine-source/engine/os/android/app/src/main/java/com/alexbatalov/fallout2ce/MaineData.java
           cp build-inputs/maine-touch-mouse.cc maine-source/engine/src/mouse.cc
+          cp build-inputs/maine-york-main.cc maine-source/engine/src/main.cc
           test -f maine-source/CMakeLists.txt
       - uses: actions/setup-java@v4
         with:
