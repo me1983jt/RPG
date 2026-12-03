@@ -1,19 +1,14 @@
-name: Build Alpha 32 York APK
+name: Verify coastal player source
 on:
   workflow_dispatch:
   push:
-    branches: [alpha32-york-playable]
-    paths:
-      - 'build-inputs/maine-alpha32-york-delta.zip'
-      - '.github/workflows/maine-alpha32-york.yml'
-      - 'build-inputs/maine-ui-delta.zip'
-      - 'build-inputs/maine-york-main.cc'
+    branches: [verify/york-coastal-ui]
 permissions:
   contents: read
 jobs:
-  android:
+  desktop:
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Extract Maine source
@@ -31,49 +26,23 @@ jobs:
           cp build-inputs/maine-touch-mouse.cc maine-source/engine/src/mouse.cc
           cp build-inputs/maine-york-main.cc maine-source/engine/src/main.cc
           test -f maine-source/CMakeLists.txt
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install Android tools
-        run: |
-          java -version
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          "$SDKMANAGER" --version
-          "$SDKMANAGER" 'platforms;android-32' 'build-tools;32.0.0' 'ndk;23.1.7779620' 'cmake;3.22.1'
+          echo '62111e5b95d7272820003fb4349832bb9ed23a1a387d3055bb9906a3136cba6f  build-inputs/coastal-player-source.zip' | sha256sum -c -
+          unzip -oq build-inputs/coastal-player-source.zip -d maine-source
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '11'
-      - name: Regression tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Host regression tests
         working-directory: maine-source
         run: |
-          cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug
+          cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Release
           cmake --build build-tests --parallel 2
           ctest --test-dir build-tests --output-on-failure
-      - name: Prepare dependencies
+          g++ -std=c++17 -Itests/mock-sdl -Iengine/src -ffunction-sections -fdata-sections engine/src/db.cc tests/map-short-read.cpp -Wl,--gc-sections -o build-tests/map-short-read
+          timeout 10 build-tests/map-short-read
+      - name: Build desktop engine
         working-directory: maine-source
-        run: python3 tools/prepare-native.py "$RUNNER_TEMP/maine-deps" --fetch
-      - name: Build APK
-        working-directory: maine-source/engine/os/android
-        run: bash gradlew --no-daemon -PmaineDeps="$RUNNER_TEMP/maine-deps" assembleDebug
-      - name: Verify APK
-        run: |
-          APK=maine-source/engine/os/android/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/32.0.0/apksigner" verify --verbose "$APK"
-          unzip -l "$APK" | grep 'lib/arm64-v8a/libfallout2-ce.so'
-          python3 - "$APK" <<'PY'
-          import sys
-          from zipfile import ZipFile
-          with ZipFile(sys.argv[1]) as apk:
-              assert any(b"bf2a9d8d5244dea52bdd66d8b761c8e1648899300c112b5b25e55a4278f0c160" in apk.read(name) for name in apk.namelist() if name.endswith(".dex"))
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Maine-Alpha-${{ env.MAINE_VERSION }}-APK
-          path: maine-source/engine/os/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+        run: python3 tools/prepare-native.py "$RUNNER_TEMP/maine-deps" --fetch --build --jobs 2
