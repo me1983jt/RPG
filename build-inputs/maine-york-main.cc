@@ -117,14 +117,11 @@ int falloutMain(int argc, char** argv)
 
                     int loadedMap = -1;
                     bool attemptedLoad = false;
-                    const int entrances[] = {maine::york_playtest::village, maine::york_playtest::mainStreet};
-                    const char* names[] = {"y1vill.map", "junkent.map"};
-                    for (int i = 0; i < 2; ++i) {
+                    for (const char* name : {"y1vill.map", "junkent.map"}) {
                         char mapName[16] = {};
-                        const int candidate = entrances[i];
-                        if (candidate >= wmMapMaxCount()
-                            || wmMapIdxToName(candidate, mapName, sizeof(mapName)) != 0
-                            || compat_stricmp(mapName, names[i]) != 0) {
+                        snprintf(mapName, sizeof(mapName), "%s", name);
+                        const int candidate = wmMapMatchNameToIdx(mapName);
+                        if (candidate < 0 || candidate >= wmMapMaxCount()) {
                             continue;
                         }
 
