@@ -24,7 +24,7 @@ jobs:
           echo "MAINE_VERSION=32" >> "$GITHUB_ENV"
           unzip -q "$SOURCE" -d maine-source
           unzip -oq build-inputs/maine-alpha32-york-delta.zip -d maine-source
-          echo 'c7b458b019fa91c2b4b8241ea6249914a7f85f19543a484973171f6833410a06  build-inputs/maine-ui-delta.zip' | sha256sum -c -
+          echo 'aa3e26466d8cd2b6c93b1fe9eb0d201341c82e3f9405c46c4cd27d7a8da4aff4  build-inputs/maine-ui-delta.zip' | sha256sum -c -
           unzip -oq build-inputs/maine-ui-delta.zip -d maine-source
           test -f maine-source/CMakeLists.txt
       - uses: actions/setup-java@v4
