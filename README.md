@@ -7,3 +7,7 @@ Read the [current handoff](coastal/HANDOFF-LATEST.md) and [cumulative notes](coa
 On Dec 4 the imported source matched the archive byte for byte. [GitHub Actions run 47392888462](https://github.com/me1983jt/RPG/actions/runs/47392888462) passed the full preflight, built and signature-checked the ARM64 debug APK, and uploaded the APK with its matching game data. Device behavior still needs verification. Test Begin Journey through character creation, touch controls, coastal travel, visible NPCs and greetings, flooring and save/load with a fresh character.
 
 The recovery branch is [archive/pre-cleanup-2026-12-04](https://github.com/me1983jt/RPG/tree/archive/pre-cleanup-2026-12-04). The [v30](backups/MFW-LATEST-V30-READ-FIRST.md) and [v29](backups/MFW-LATEST-V29-READ-FIRST.md) backup notes describe the state before import.
+
+## Android UI pass
+
+The HUD reference is [Landscape game HUD with cleared bottom-right corner](https://chatgpt.com/library?file_id=libfile_6a772f4eb2508191861a5e2142809d03&account_id=personal). Keep the lower-right free of a companion portrait. The source now uses warm oxidized metal on the HUD, rounded bevels on shared menu plates, rust and patina on legacy panel art, brown atlas trim, and a dark Android importer theme. Check the HUD and menus against the reference on a phone, including contrast, button states, minimap readability and touch behavior. The [UI build](https://github.com/me1983jt/RPG/actions/runs/47400137211) contains this pass.
