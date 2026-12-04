@@ -1,4 +1,5 @@
 #include "maine/menu-button.h"
+#include "maine/painted-button.h"
 #include "maine/hd-ui-art.h"
 #include "game_dialog.h"
 
@@ -4727,7 +4728,19 @@ static void gameDialogRedButtonsInit()
     int pressedFid = buildFid(OBJ_TYPE_INTERFACE, 95, 0, 0, 0);
     if (!_redButtonPressedFrmImage.lock(pressedFid)) {
         gameDialogRedButtonsExit();
+        return;
     }
+
+    const auto replace = [](FrmImage& image, MaineButtonState state) {
+        auto* pixels = image.getData();
+        const int width = image.getWidth();
+        const int height = image.getHeight();
+        if (!pixels || width < 1 || height < 1) return;
+        std::fill_n(pixels, width * height, 0);
+        mainePaintButton(pixels, width, height, state);
+    };
+    replace(_redButtonNormalFrmImage, MaineButtonState::Normal);
+    replace(_redButtonPressedFrmImage, MaineButtonState::Pressed);
 }
 
 static void gameDialogRedButtonsExit()
