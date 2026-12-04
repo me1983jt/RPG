@@ -15,6 +15,14 @@ inline bool artwork(int owner,int ww,int wh,int x,int y,int w,int h,
  return hd_ui::capture(rgba,w,h,native,pitch,pixels)
      && hd_ui::put(owner,ww,wh,x,y,w,h,pixels);
 }
+// Raw RGBA asset format: tightly packed 2x logical dimensions, no header.
+// The caller supplies logical dimensions and decoded bytes.
+inline bool rawArtwork(int owner,int ww,int wh,int x,int y,int w,int h,
+ const uint8_t* native,int pitch,const uint8_t* bytes,size_t count) {
+ if(!bytes||w<1||h<1||w>1024||h>768||count!=size_t(w)*h*16)return false;
+ return artwork(owner,ww,wh,x,y,w,h,native,pitch,
+     std::vector<uint8_t>(bytes,bytes+count));
+}
 // Generate a true-color material layer with a native indexed fallback.
 // Caller supplies the final native background before drawing text/buttons.
 inline bool panel(int owner,int ww,int wh,int x,int y,int w,int h,const uint8_t* native,int pitch,RGB base,bool pressed=false,const uint8_t* mask=nullptr) {
