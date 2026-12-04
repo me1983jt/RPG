@@ -345,8 +345,8 @@ static void drawActionPanel(bool disabled)
 {
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(8, 8, 7), rgb(13, 12, 10), rgb(5, 5, 4),
-        rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(13, 10, 7), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(18, 13, 8)
     };
     ::maine::material_ui::texture(_itemButtonUp, 188, 188, 67,
         {0, 0, 188, 67}, metal, false, false, false, !disabled);
@@ -360,8 +360,8 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
 {
     auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors colors{
-        rgb(4, 5, 5), rgb(10, 12, 7), rgb(16, 17, 11), rgb(6, 8, 6),
-        rgb(14, 8, 5), rgb(18, 10, 6), 0, 0, 0, rgb(22, 22, 18)
+        rgb(4, 3, 2), rgb(9, 9, 5), rgb(14, 13, 8), rgb(6, 6, 4),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
@@ -421,8 +421,8 @@ int interfaceInit()
 
     auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors steel{
-        rgb(3, 4, 5), rgb(8, 9, 9), rgb(13, 14, 14), rgb(5, 6, 6),
-        rgb(12, 7, 4), rgb(16, 9, 5), 0, 0, 0, rgb(19, 20, 18)
+        rgb(4, 3, 2), rgb(10, 7, 5), rgb(15, 11, 8), rgb(5, 4, 3),
+        rgb(15, 8, 4), rgb(20, 12, 7), 0, 0, 0, rgb(21, 16, 10)
     };
     const int width = gInterfaceBarWidth;
     constexpr int height = INTERFACE_BAR_HEIGHT;
