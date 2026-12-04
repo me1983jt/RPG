@@ -350,6 +350,26 @@ static void maineHudRefreshMap()
     ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, pitch,
         0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
         false, frameMask.data());
+    // Register the interior separately so transparent frame cells cannot erase it.
+    constexpr int inner = pitch - 10;
+    std::vector<uint8_t> rgba(size_t(inner) * inner * 16);
+    for (int y = 0; y < inner * 2; ++y) {
+        for (int x = 0; x < inner * 2; ++x) {
+            const uint8_t native = map[(5 + y / 2) * pitch + 5 + x / 2];
+            int r = 72, g = 57, b = 43;
+            if (native == rgb(19, 15, 11)) { r = 157; g = 125; b = 92; }
+            else if (native == rgb(12, 13, 8)) { r = 96; g = 108; b = 65; }
+            if (native == rgb(31, 29, 23)) { r = 247; g = 235; b = 192; }
+            else {
+                const int grain = int(::maine::material_ui::hash(x + col * 4, y + row * 4) % 9) - 4;
+                r += grain; g += grain; b += grain;
+            }
+            const size_t k = (size_t(y) * inner * 2 + x) * 4;
+            rgba[k] = uint8_t(r); rgba[k+1] = uint8_t(g); rgba[k+2] = uint8_t(b); rgba[k+3] = 255;
+        }
+    }
+    ::maine::true_color_ui::artwork(gMaineMinimapWindow, pitch, pitch,
+        5, 5, inner, inner, map + 5 * pitch + 5, pitch, rgba);
     windowRefresh(gMaineMinimapWindow);
 }
 
