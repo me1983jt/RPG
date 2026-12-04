@@ -265,6 +265,7 @@ static int gMaineNavigationToggleWindow = -1;
 static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
 static int gMaineMinimapButton = -1;
+static int gMaineVitalsWindow = -1;
 constexpr int kHudMapSize = 96;
 constexpr int kHudMapHeight = kHudMapSize + 43;
 constexpr int kHudShortcutWidth = 80;
@@ -405,16 +406,17 @@ static void maineHudRenderCompanions()
 
 static void maineHudRenderVitals(bool redraw)
 {
-    if (gInterfaceBarWindow == -1 || gInterfaceWindowBuffer == nullptr || gDude == nullptr) {
+    if (gMaineVitalsWindow == -1 || gDude == nullptr) {
         return;
     }
 
-    constexpr int panelWidth = 105;
-    constexpr int panelHeight = 84;
-    constexpr int y = 11;
-    const int x = 469 + gInterfaceBarContentOffset;
-    const int pitch = gInterfaceBarWidth;
-    auto* pixels = gInterfaceWindowBuffer + y * pitch + x;
+    constexpr int panelWidth = 150;
+    constexpr int panelHeight = 74;
+    constexpr int pitch = panelWidth;
+    auto* pixels = windowGetBuffer(gMaineVitalsWindow);
+    if (pixels == nullptr) {
+        return;
+    }
     const int level = pcGetStat(PC_STAT_LEVEL);
     const int maxAP = critterGetStat(gDude, STAT_MAXIMUM_ACTION_POINTS);
     const std::array values{
@@ -455,9 +457,9 @@ static void maineHudRenderVitals(bool redraw)
         } else {
             snprintf(label, sizeof(label), "%s  %d/%d", labels[row], current, maximum);
         }
-        auto* line = pixels + (7 + row * 19) * pitch + 8;
+        auto* line = pixels + (4 + row * 15) * pitch + 8;
         fontDrawText(line, label, panelWidth - 16, pitch, rgb(30, 27, 21));
-        auto* track = line + 13 * pitch;
+        auto* track = line + 10 * pitch;
         constexpr int trackWidth = panelWidth - 16;
         bufferFill(track, trackWidth, 3, pitch, rgb(4, 3, 2));
         const int base = row == 2 ? xpBase : 0;
@@ -471,11 +473,9 @@ static void maineHudRenderVitals(bool redraw)
     }
     char armor[24];
     snprintf(armor, sizeof(armor), "AC  %d", values[6]);
-    fontDrawText(pixels + 65 * pitch + 8, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
+    fontDrawText(pixels + 56 * pitch + 8, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
     fontSetCurrent(oldFont);
-
-    const Rect rect{x, y, x + panelWidth - 1, y + panelHeight - 1};
-    windowRefreshRect(gInterfaceBarWindow, &rect);
+    windowRefresh(gMaineVitalsWindow);
 }
 
 static void maineHudRefreshMap()
@@ -739,6 +739,14 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
+    const int vitalsX = kHudMargin + kHudShortcutWidth + kHudGap;
+    const int vitalsY = std::max(kHudMargin, screenGetHeight() - INTERFACE_BAR_HEIGHT - 74 - kHudGap);
+    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, 150, 74, rgb(5, 4, 3),
+        WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
+    if (gMaineVitalsWindow == -1) {
+        return intface_fatal_error(-1);
+    }
+
     gMaineMinimapButton = buttonCreate(gMaineMinimapWindow, 0, 0, kHudMapSize, kHudMapSize,
         -1, -1, -1, KEY_TAB, nullptr, nullptr, nullptr, 0);
     if (gMaineMinimapButton == -1) {
@@ -927,6 +935,11 @@ void interfaceFree()
             gMaineMinimapButton = -1;
         }
 
+        if (gMaineVitalsWindow != -1) {
+            windowDestroy(gMaineVitalsWindow);
+            gMaineVitalsWindow = -1;
+        }
+
         if (gMaineNavigationToggleWindow != -1) {
             windowDestroy(gMaineNavigationToggleWindow);
             gMaineNavigationToggleWindow = -1;
@@ -1029,6 +1042,7 @@ void interfaceBarHide()
         if (!gInterfaceBarHidden) {
             windowHide(gInterfaceBarWindow);
             displayMonitorHide();
+            if (gMaineVitalsWindow != -1) windowHide(gMaineVitalsWindow);
             maineHudClearCompanions();
             if (gMaineNavigationToggleWindow != -1) {
                 windowHide(gMaineNavigationToggleWindow);
@@ -1059,6 +1073,7 @@ void interfaceBarShow()
             interfaceRenderArmorClass(false);
             windowShow(gInterfaceBarWindow);
             displayMonitorShow();
+            if (gMaineVitalsWindow != -1) windowShow(gMaineVitalsWindow);
             if (gMaineNavigationToggleWindow != -1) {
                 windowShow(gMaineNavigationToggleWindow);
             }
