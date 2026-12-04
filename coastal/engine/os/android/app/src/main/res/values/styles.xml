@@ -1,8 +1,8 @@
 <resources>
-
-    <!-- Base application theme. -->
-    <style name="AppTheme" parent="android:Theme.Holo.Light.DarkActionBar">
-        <!-- Customize your theme here. -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorBackground">#23231F</item>
+        <item name="android:colorAccent">#B8C28F</item>
+        <item name="android:statusBarColor">#292E23</item>
+        <item name="android:navigationBarColor">#23231F</item>
     </style>
-
 </resources>
