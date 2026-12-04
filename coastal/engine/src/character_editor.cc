@@ -843,6 +843,15 @@ static int characterEditorShowFieldRecord(bool creation)
         ::maine::material_ui::texture(pixels, width, width, height, box,
             selected ? olive : gunmetal, false, false, selected, enabled);
     };
+    auto recessed = gunmetal;
+    recessed.olive = rgb(5, 4, 3);
+    recessed.oliveDark = rgb(4, 3, 2);
+    recessed.oliveLight = rgb(8, 6, 4);
+    const auto well = [&](Rect box) {
+        plate(box);
+        ::maine::material_ui::texture(pixels, width, width, height,
+            {box.x + 3, box.y + 3, box.w - 6, box.h - 6}, recessed, false);
+    };
     const auto label = [&](Rect box, const char* value, bool centered = false, bool enabled = true) {
         if (value == nullptr || box.w <= 16 || box.h < fontGetLineHeight()) {
             return;
@@ -857,7 +866,7 @@ static int characterEditorShowFieldRecord(bool creation)
     const auto rowBox = [&](int i) { return Rect{margin, bodyY + i * rowHeight, leftWidth, rowHeight - 3}; };
     const auto statButton = [&](int i, bool add) {
         const Rect box = rowBox(i);
-        return Rect{box.x + box.w - (add ? 44 : 132), box.y, 44, box.h};
+        return Rect{box.x + box.w - (add ? 51 : 139), box.y + 3, 42, box.h - 6};
     };
     const auto footerBox = [&](int i) { return Rect{margin + i * (footerWidth + gap), footerY, footerWidth, 42}; };
     const Rect previous{margin, footerY - 40, (leftWidth - gap) / 2, 34};
@@ -932,7 +941,10 @@ static int characterEditorShowFieldRecord(bool creation)
             plate({0, 0, width, height});
             char text[128];
             snprintf(text, sizeof(text), "Field Record   |   Level %d", pcGetStat(PC_STAT_LEVEL));
-            label(header, creation ? "Character Creation" : text, true);
+            const Rect titleBand{header.x + header.w / 5, header.y,
+                3 * header.w / 5, header.h};
+            well(titleBand);
+            label(titleBand, creation ? "Character Creation" : text, true);
             if (creation) {
                 plate(nameBox);
                 label(nameBox, "Edit name", true);
@@ -941,6 +953,9 @@ static int characterEditorShowFieldRecord(bool creation)
                 plate(tabBox(i), tab == i);
                 label(tabBox(i), tabs[i], true);
             }
+            const int bodyHeight = footerY - bodyY + 5;
+            well({margin - 5, bodyY - 5, leftWidth + 9, bodyHeight});
+            well({rightX - 2, bodyY - 5, rightWidth + 7, bodyHeight});
             for (int i = 0; i < rows && first + i < total; ++i) {
                 const int n = first + i;
                 const Rect box = rowBox(i);
@@ -970,7 +985,7 @@ static int characterEditorShowFieldRecord(bool creation)
                 label(previous, "Previous", true, first > 0);
                 label(next, "Next", true, first + rows < total);
             }
-            plate({rightX, bodyY, rightWidth, footerY - bodyY - 5});
+            const Rect pointsBox{rightX + 8, bodyY + 8, rightWidth - 16, 35};
             if (creation) {
                 if (tab == 0) {
                     snprintf(text, sizeof(text), "%d SPECIAL points available", gCharacterEditorRemainingCharacterPoints);
@@ -979,10 +994,12 @@ static int characterEditorShowFieldRecord(bool creation)
                 } else {
                     snprintf(text, sizeof(text), "%s", "Choose up to two traits");
                 }
-                label({rightX + 8, bodyY + 8, rightWidth - 16, 35}, text);
+                plate(pointsBox, true);
+                label(pointsBox, text, true);
             } else if (tab == 1) {
                 snprintf(text, sizeof(text), "%d skill points available", points);
-                label({rightX + 8, bodyY + 8, rightWidth - 16, 35}, text);
+                plate(pointsBox, true);
+                label(pointsBox, text, true);
             }
             const char* title = tab == 0 ? statGetName(selected)
                 : tab == 1 ? skillGetName(selected)
@@ -991,6 +1008,8 @@ static int characterEditorShowFieldRecord(bool creation)
                 : tab == 1 ? skillGetDescription(selected)
                 : (creation || traitCount) ? traitGetDescription(creation ? selected : activeTraits[selected]) : nullptr;
             label({rightX + 8, bodyY + 52, rightWidth - 16, 32}, title);
+            bufferFill(pixels + (bodyY + 84) * width + rightX + 16,
+                rightWidth - 32, 1, width, rgb(13, 11, 6));
             short breaks[WORD_WRAP_MAX_COUNT];
             short count;
             if (description != nullptr && wordWrap(description, rightWidth - 32, breaks, &count) == 0) {
