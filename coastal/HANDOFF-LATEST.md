@@ -1,3 +1,34 @@
+# Maine Frozen Wasteland — resume here, 2026-12-04 evening
+
+## Authoritative checkpoint
+Use the current HEAD of alpha32-york-playable, directory coastal/. Do not restart, reimport v30 over newer work, or recreate completed systems. v30 was fully imported at 1645011; archive SHA256 b8dfb9abde6b71dc0caa60a0415631a81e0e31463f26aa0c34ee740f3ff49047. Recovery branch archive/pre-cleanup-2026-12-04 must remain intact. Read README.md, READ-FIRST.txt and historical backup notes. Work independently; no Grok. Actual source changes, not repeated plans or mockups.
+
+## Current priority: finish original UI artwork, then implement all interfaces
+User approved a realistic hand-painted isometric winter Maine reference, worn brown oxidized metal, chipped olive paint, restrained wood accents, ivory lettering, depth, soft shadows, irregular weathering. No flat solid surfaces, obvious repeating patterns, square buttons or legacy red indicator buttons. Raised rounded/clipped controls with normal, pressed, selected and disabled states. Original layouts rather than recolored Fallout screens. Preserve all existing gameplay functions and mobile touch usability.
+Approved final HUD concept generation reference 3c1f50e2-8993-4f91-83ec-086ad0447074; menu concept collage 64b2d7b9-233c-465d-afbe-f364dd520a53 (reference identifiers only; images not verified in repo; retrieve original chat images, do not treat collage as shipped UI). Existing README links earlier reference images. The collage includes unsupported condition/settings: omit them.
+HUD: independent floating bottom panels for HP/AP/XP, log, existing active equipment and contextual controls, no continuous connected bar, no unimplemented quick slots. Bottom-right individual companion portrait panels ONLY for recruited companions, each with health and existing inventory/menu access; no player portrait, empty placeholders or common frame. Compact top-right full-color minimap with location/day/time/temperature (informational only), no duplicate navigation or separate location banner. Collapsible navigation, tap minimap opens local map. Actual geometry/exploration and terrain colors: roads brown/charcoal, buildings gray/brown, forest olive, water slate blue, snow pale gray, unexplored dark, ivory directional marker. Larger local/world maps consistent.
+All screens: main menu, character selection/creation, attributes/skills/traits, More Options (age/gender/derived stats/save/load/export/reset), character record, Field Skills, inventory/equipment, dialogue, trading, journal/quests, companion controls, local/world map, settings/preferences, save/load, confirmation popups and HUD. Replace redundant classic creation screen only after feature parity. Preserve event mappings, input focus, back/cancel, text entry, save compatibility and native fallback.
+Asset deliverable: individual 32-bit RGBA assets with transparency, exact logical and physical dimensions, states, filenames, manifest and packaging. Separate text from artwork for dynamic labels. Do not claim concept screenshots are final assets. Full graphical asset pack NOT created yet. Prioritize completing this pack before further UI integration; then wire and test every screen. Do not expand terrain work until UI complete.
+
+## Recent actual commits (not all tested)
+4318c1c true-color UI independent of world enhanced scaling, [Maine] TrueColorUI.
+679066e reusable true-color material panel and host test.
+fb00255 interface.cc top trim; Actions 47418577480 passed preflight/ARM64 build/tester files.
+71ab8b0 Field Skills frame; 926c068 masked panels; 9f5285e Field Skills full background protects title/buttons. Actions 47419891430 passed preflight and APK.
+23c4a6e artwork RGBA support; 5aa56b3 tests; 38477fd rawArtwork byte validation; 28b3a26 tests; e995e0d loadArtwork exact byte validation; cb6467c optional Field Skills artwork path. See maine/art/ui/README.md: field-skills.rgba 828x564 physical / 414x282 logical, 1867968 bytes, RGBA8 top-down straight alpha. Actual file not created/packaged.
+eceb46d minimap discovered scenery and warm indexed colors; 513392a masked frame; 1648cb2 RGBA interior. Current map is NOT actual full terrain cartography: only seen walls/scenery and marker. Verify artwork signature, buffer pitch, wood material symbol and hash usage compile; verify layer overlap, fallback and performance. hd-ui put erases transparent cells within submitted rectangle; register frame before separate interior.
+b3c8b2f material-ui.h multiscale patina and directional shading.
+dc79f76 mainmenu.cc masked true-color background, protects navigation/title/footer.
+529fe37 menu-button.h embossed text and pressed displacement.
+Latest commits after the earlier passing runs are NOT confirmed compiled or device-tested. Inspect CI and fix failures first. No new verified APK or completed asset pack from these latest changes.
+Core files engine/src/maine/{material-ui.h,true-color-ui.h,hd-ui.h,menu-button.h}, engine/src/{svga.cc,interface.cc,mainmenu.cc,skilldex.cc,character_editor.cc,options.cc}. Existing UI renderer supports 2x RGBA window-local layers, indexed fallback and native-pixel checks; current per-frame texture allocations may need optimization. Existing menus partially converted, not full redesign. Keep source/asset changes and tests together.
+
+## Validation gates
+From coastal/ run python3 tests/preflight.py (Python, g++, JDK); workflow .github/workflows/maine-coastal.yml builds ARM64 debug APK and stages matching data. Inspect actual workflow results; do not report success before verified. Fresh Android character: Begin Journey must enter gameplay, not return to main menu; test character creation all fields, touch, all buttons/tabs/back, inventory, dialogue, maps, companion panels, travel, NPC greetings, save/load and return to York. Verify visual appearance on phone, no red legacy buttons, clipping, repeating textures or flat controls. Preserve recovery branch and update handoff after every meaningful checkpoint.
+
+## Earlier checkpoint retained for history
+The following historical notes describe v30 BEFORE the complete source import and later UI work. Their statements about missing source/APK are superseded by README and the current checkpoint above. Preserve technical details and unresolved terrain limitations.
+
 # Maine Frozen Wasteland — v30, 2026-12-04
 Start from this complete checkpoint, not v116 or earlier coastal builds. Read READ-FIRST.txt for cumulative history. v30 supersedes v29 Audit Fixes. Preserve Game-Data and population files; no map changes in v29.
 
