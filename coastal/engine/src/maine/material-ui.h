@@ -19,7 +19,13 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
  for(int y=std::max(0,r.y);y<std::min(h,r.y+r.h);++y)for(int x=std::max(0,r.x);x<std::min(w,r.x+r.w);++x){
   int u=x-r.x,v=y-r.y;unsigned n=hash(u,v);unsigned char p;
   if(u==0||v==0||u==r.w-1||v==r.h-1)p=c.edge;
-  else if(wood){int seam=v%11;unsigned g=hash(u/11,v);p=seam==0?c.pineDark:seam==1?c.pineLight:g%7==0?c.pineDark:g%5==0?c.pineLight:c.pine; if(seam==0&&(u+31*(v/11))%71==0)p=c.edge;}
+  else if (wood) {
+   const int seam=v%13;
+   const int grain=weathering(u/4,v+(v/13)*11,4);
+   p=c.pine;
+   if (seam==0 || grain<82) p=c.pineDark;
+   else if ((seam==1 && grain>118) || grain>181) p=c.pineLight;
+  }
   else {
    const int right=r.w-1-u, bottom=r.h-1-v;
    const int edge=std::min({u,v,right,bottom});
