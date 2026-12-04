@@ -3051,7 +3051,7 @@ static bool wmOpenMaineAtlas()
     int route=-1;
     int dx=0,dy=0;
     auto rgb=[](int r,int g,int b)->unsigned char {return _colorTable[(r<<10)|(g<<5)|b];};
-    maine::material_ui::Colors colors{rgb(5,4,3),rgb(10,12,6),rgb(17,18,10),rgb(6,8,4),rgb(16,7,3),rgb(23,12,5),rgb(19,13,7),rgb(24,18,10),rgb(12,8,4),rgb(28,23,13)};
+    maine::material_ui::Colors colors{rgb(5,4,3),rgb(10,12,6),rgb(17,18,10),rgb(6,8,4),rgb(16,7,3),rgb(23,12,5),rgb(16,9,5),rgb(21,13,8),rgb(10,5,3),rgb(28,23,13)};
     while (!done && !_game_user_wants_to_quit) {
         int win=windowCreate((screenGetWidth()-a::width)/2,(screenGetHeight()-a::height)/2,a::width,a::height,rgb(5,4,3),WINDOW_MODAL|WINDOW_MOVE_ON_TOP);
         if(win<0) break;
@@ -6371,7 +6371,7 @@ static int wmRefreshInterfaceOverlay(bool shouldRefreshWindow)
     auto rgb = [](int r, int g, int b) -> unsigned char { return _colorTable[(r << 10) | (g << 5) | b]; };
     maine::gazetteer::Colors colors{rgb(7,5,3), rgb(24,21,15), rgb(16,13,9),
         rgb(5,4,3), rgb(25,18,5), rgb(6,15,21), rgb(6,12,5), rgb(30,30,28),
-        {rgb(5,4,3),rgb(10,12,6),rgb(17,18,10),rgb(6,8,4),rgb(16,7,3),rgb(23,12,5),rgb(19,13,7),rgb(24,18,10),rgb(12,8,4),rgb(28,23,13)}};
+        {rgb(5,4,3),rgb(10,12,6),rgb(17,18,10),rgb(6,8,4),rgb(16,7,3),rgb(23,12,5),rgb(16,9,5),rgb(21,13,8),rgb(10,5,3),rgb(28,23,13)}};
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
     if (fontGetLineHeight() > 10) fontSetCurrent(100);
