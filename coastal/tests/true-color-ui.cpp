@@ -32,4 +32,10 @@ int main(){
  art.pop_back();
  assert(!true_color_ui::artwork(2,8,8,0,0,8,8,native,8,art));
  hd_ui::clear(2);
+ art.push_back(0);
+ assert(!true_color_ui::rawArtwork(3,8,8,0,0,8,8,native,8,nullptr,art.size()));
+ assert(!true_color_ui::rawArtwork(3,8,8,0,0,8,8,native,8,art.data(),art.size()-1));
+ assert(true_color_ui::rawArtwork(3,8,8,0,0,8,8,native,8,art.data(),art.size()));
+ assert(hd_ui::layers.at(3).cells.at(0).rgba[3]==128);
+ hd_ui::clear(3);
 }
