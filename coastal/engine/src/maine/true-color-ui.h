@@ -3,6 +3,9 @@
 #include "maine/material-ui.h"
 #include <algorithm>
 #include <cstdio>
+#ifdef __ANDROID__
+#include <SDL_rwops.h>
+#endif
 namespace maine::true_color_ui {
 struct RGB { uint8_t r,g,b; };
 inline constexpr RGB olive{80,88,61}, steel{48,56,59}, rust{136,81,55}, wood{105,81,60}, ivory{228,217,187}, amber{198,161,93};
@@ -24,17 +27,63 @@ inline bool rawArtwork(int owner,int ww,int wh,int x,int y,int w,int h,
  return artwork(owner,ww,wh,x,y,w,h,native,pitch,
      std::vector<uint8_t>(bytes,bytes+count));
 }
-// Optional loose artwork file; failure leaves the native window unchanged.
-inline bool loadArtwork(int owner,int ww,int wh,int x,int y,int w,int h,
- const uint8_t* native,int pitch,const char* path) {
- if(!path||!native||w<1||h<1||w>1024||h>768||pitch<w)return false;
- std::vector<uint8_t> bytes(size_t(w)*h*16);
- auto* file=std::fopen(path,"rb");
- if(!file)return false;
- const auto count=std::fread(bytes.data(),1,bytes.size(),file);
- const bool valid=count==bytes.size() && std::fgetc(file)==EOF && !std::ferror(file);
- std::fclose(file);
- return valid && artwork(owner,ww,wh,x,y,w,h,native,pitch,bytes);
+// On Android SDL opens either a loose file or the same relative APK asset.
+inline bool readArtwork(const char* path, std::vector<uint8_t>& bytes)
+{
+#ifdef __ANDROID__
+    auto* file = SDL_RWFromFile(path, "rb");
+    if (!file) return false;
+    const bool valid = SDL_RWsize(file) == static_cast<Sint64>(bytes.size())
+        && SDL_RWread(file, bytes.data(), 1, bytes.size()) == bytes.size();
+    SDL_RWclose(file);
+#else
+    auto* file = std::fopen(path, "rb");
+    if (!file) return false;
+    const auto count = std::fread(bytes.data(), 1, bytes.size(), file);
+    const bool valid = count == bytes.size() && std::fgetc(file) == EOF && !std::ferror(file);
+    std::fclose(file);
+#endif
+    return valid;
+}
+
+// A zero in the logical mask reserves all four physical samples for native UI.
+inline bool loadArtwork(int owner, int ww, int wh, int x, int y, int w, int h,
+    const uint8_t* native, int pitch, const char* path, const uint8_t* mask = nullptr,
+    int sourceWidth = 0, int sourceHeight = 0)
+{
+    if (!sourceWidth) sourceWidth = w;
+    if (!sourceHeight) sourceHeight = h;
+    if (!path || !native || w < 1 || h < 1 || w > 1024 || h > 768 || pitch < w
+        || sourceWidth < 1 || sourceHeight < 1 || sourceWidth > 1024 || sourceHeight > 768) {
+        return false;
+    }
+
+    std::vector<uint8_t> rgba(size_t(sourceWidth) * sourceHeight * 16);
+    if (!readArtwork(path, rgba)) return false;
+
+    if (sourceWidth != w || sourceHeight != h) {
+        std::vector<uint8_t> resized(size_t(w) * h * 16);
+        for (int row = 0; row < h * 2; ++row) {
+            for (int col = 0; col < w * 2; ++col) {
+                const size_t from = (size_t(row * sourceHeight / h) * sourceWidth * 2
+                    + col * sourceWidth / w) * 4;
+                std::copy_n(rgba.data() + from, 4, resized.data() + (size_t(row) * w * 2 + col) * 4);
+            }
+        }
+        rgba.swap(resized);
+    }
+
+    if (mask) {
+        for (int row = 0; row < h * 2; ++row) {
+            for (int col = 0; col < w * 2; ++col) {
+                if (!mask[size_t(row / 2) * w + col / 2]) {
+                    rgba[(size_t(row) * w * 2 + col) * 4 + 3] = 0;
+                }
+            }
+        }
+    }
+
+    return artwork(owner, ww, wh, x, y, w, h, native, pitch, rgba);
 }
 // Generate a true-color material layer with a native indexed fallback.
 // Caller supplies the final native background before drawing text/buttons.

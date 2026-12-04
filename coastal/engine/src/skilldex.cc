@@ -60,26 +60,20 @@ int skilldexOpen()
     };
     ::maine::material_ui::texture(pixels, width, width, height,
         {0, 0, width, height}, steel, false);
-    // Paint the full background, excluding the title and all button rectangles.
+    // Reserve the button rectangles. The title is drawn after the backdrop.
     std::vector<uint8_t> mask(width * height, 1);
     auto protect = [&](int x, int y, int w, int h) {
         for (int j = y; j < y + h; ++j)
             std::fill_n(mask.data() + j * width + x, w, uint8_t(0));
     };
-    protect(margin, 10, width - 2 * margin, 30);
     for (int index = 0; index < static_cast<int>(skills.size()); ++index)
         protect(margin + (index % 2) * (buttonWidth + gap),
             42 + (index / 2) * (buttonHeight + gap), buttonWidth, buttonHeight);
     protect(margin, 242, width - 2 * margin, 32);
-    if (::maine::true_color_ui::loadArtwork(win, width, height, 0, 0, width, height,
-            pixels, width, "maine/art/ui/field-skills.rgba")) {
-        // Protect controls even if an external asset has opaque pixels here.
-        for (int j = 0; j < height; ++j)
-            for (int i = 0; i < width; ++i)
-                if (!mask[j * width + i]) ::maine::hd_ui::eraseRect(win, i, j, 1, 1);
-    } else {
-    ::maine::true_color_ui::panel(win, width, height, 0, 0, width, height,
-        pixels, width, ::maine::true_color_ui::steel, false, mask.data());
+    if (!::maine::true_color_ui::loadArtwork(win, width, height, 0, 0, width, height,
+            pixels, width, "maine/art/ui/field-skills.rgba", mask.data())) {
+        ::maine::true_color_ui::panel(win, width, height, 0, 0, width, height,
+            pixels, width, ::maine::true_color_ui::steel, false, mask.data());
     }
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);

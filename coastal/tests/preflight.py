@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory() as tmp:
         exe=pathlib.Path(tmp)/p.stem
         run(['g++','-std=c++17','-O1','-Iengine/src',str(p),'-o',str(exe)])
         run([str(exe)])
-    for name in ['check_registry.py','check_population_prototypes.py','audit_district_objects.py']:
+    for name in ['check_registry.py','check_population_prototypes.py','audit_district_objects.py','check_ui_artwork.py']:
         run([sys.executable,'tests/'+name])
     java=list((root/'engine/os/android/app/src/main/java').rglob('MaineData.java'))
     assert len(java)==1

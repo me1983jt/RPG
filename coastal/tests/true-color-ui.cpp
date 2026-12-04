@@ -38,4 +38,17 @@ int main(){
  assert(true_color_ui::rawArtwork(3,8,8,0,0,8,8,native,8,art.data(),art.size()));
  assert(hd_ui::layers.at(3).cells.at(0).rgba[3]==128);
  hd_ui::clear(3);
+ // Exercise the exact files that Gradle packages and the logical masks
+ // used by modal controls, including a resized destination.
+ const char* fieldSkills = "engine/os/android/app/src/main/assets/maine/art/ui/field-skills.rgba";
+ const char* mainMenu = "engine/os/android/app/src/main/assets/maine/art/ui/main-menu.rgba";
+ assert(!true_color_ui::loadArtwork(4,8,8,0,0,8,8,native,8,fieldSkills));
+ assert(hd_ui::layers.empty());
+ assert(true_color_ui::loadArtwork(4,8,8,0,0,8,8,native,8,fieldSkills,mask,414,282));
+ assert(hd_ui::layers.at(4).cells.size()==1);
+ assert(hd_ui::layers.at(4).cells.count(36)==1);
+ hd_ui::clear(4);
+ assert(true_color_ui::loadArtwork(5,8,8,0,0,8,8,native,8,mainMenu,nullptr,640,480));
+ assert(hd_ui::layers.at(5).cells.size()==64);
+ hd_ui::clear(5);
 }

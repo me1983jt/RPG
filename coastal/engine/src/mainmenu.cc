@@ -118,25 +118,29 @@ int mainMenuWindowInit()
         fontDrawText(gMainMenuWindowBuffer + y * width + x, text, width - x - 12, width, color);
     };
     const auto cream = rgb(30, 27, 21);
-    fontSetCurrent(104);
-    drawCentered("Maine Frozen Wasteland", 32, cream);
-
     const int buttonWidth = std::min(width / 2, 460);
     const int buttonHeight = std::clamp((height - 112) / MAIN_MENU_BUTTON_COUNT - 6, 44, 70);
     const int x = (width - buttonWidth) / 2;
-    // Protect title, footer and the complete interactive button column.
+    // Keep artwork in the gaps between buttons. Text drawn afterward remains
+    // visible through the compositor's native-pixel comparison.
     if (width <= 1024 && height <= 768) {
         std::vector<uint8_t> mask(size_t(width) * height, 1);
-        for (int y = 0; y < height; ++y)
-            for (int px = 0; px < width; ++px)
-                if ((y >= 24 && y < 76) || y >= height - 32 ||
-                    (px >= x && px < x + buttonWidth && y >= 78 &&
-                     y < 78 + MAIN_MENU_BUTTON_COUNT * (buttonHeight + 6)))
-                    mask[size_t(y) * width + px] = 0;
-        ::maine::true_color_ui::panel(gMainMenuWindow, width, height,
-            0, 0, width, height, gMainMenuWindowBuffer, width,
-            ::maine::true_color_ui::wood, false, mask.data());
+        for (int index = 0; index < MAIN_MENU_BUTTON_COUNT; ++index) {
+            const int top = 78 + index * (buttonHeight + 6);
+            for (int y = top; y < std::min(top + buttonHeight, height); ++y) {
+                std::fill_n(mask.data() + size_t(y) * width + x, buttonWidth, uint8_t(0));
+            }
+        }
+        if (!::maine::true_color_ui::loadArtwork(gMainMenuWindow, width, height,
+                0, 0, width, height, gMainMenuWindowBuffer, width,
+                "maine/art/ui/main-menu.rgba", mask.data(), 640, 480)) {
+            ::maine::true_color_ui::panel(gMainMenuWindow, width, height,
+                0, 0, width, height, gMainMenuWindowBuffer, width,
+                ::maine::true_color_ui::wood, false, mask.data());
+        }
     }
+    fontSetCurrent(104);
+    drawCentered("Maine Frozen Wasteland", 32, cream);
     fontSetCurrent(103);
     const char* fallbackLabels[] = {"Intro", "New game", "Load game", "Options", "Credits", "Exit"};
     for (int index = 0; index < MAIN_MENU_BUTTON_COUNT; ++index) {
