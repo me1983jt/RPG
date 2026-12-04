@@ -1,0 +1,51 @@
+#pragma once
+
+#include <vector>
+
+#include "color.h"
+#include "game_sound.h"
+#include "maine/material-ui.h"
+#include "text_font.h"
+#include "window_manager.h"
+
+namespace fallout {
+struct MaineMenuButtonArt {
+    std::vector<unsigned char> normal;
+    std::vector<unsigned char> pressed;
+};
+
+// Keep art alive for the lifetime of the window.
+inline int maineMenuButton(int window, ::maine::material_ui::Rect rect,
+    const char* label, int event, MaineMenuButtonArt& art)
+{
+    if (label == nullptr || rect.w < 12 || rect.h < 2 || rect.x < 0 || rect.y < 0
+        || rect.w > windowGetWidth(window) - rect.x || rect.h > windowGetHeight(window) - rect.y) {
+        return -1;
+    }
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const ::maine::material_ui::Colors metal{
+        rgb(5, 5, 4), rgb(8, 8, 7), rgb(13, 12, 10), rgb(5, 5, 4),
+        rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+    };
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    const int tx = std::max(5, (rect.w - fontGetStringWidth(label)) / 2);
+    const int ty = (rect.h - fontGetLineHeight()) / 2;
+    for (auto* state : {&art.normal, &art.pressed}) {
+        state->resize(rect.w * rect.h);
+        ::maine::material_ui::texture(state->data(), rect.w, rect.w, rect.h,
+            {0, 0, rect.w, rect.h}, metal, false, state == &art.pressed);
+        if (ty >= 0) {
+            fontDrawText(state->data() + ty * rect.w + tx, label,
+                rect.w - tx - 5, rect.w, rgb(30, 27, 21));
+        }
+    }
+    fontSetCurrent(oldFont);
+    const int id = buttonCreate(window, rect.x, rect.y, rect.w, rect.h,
+        -1, -1, -1, event, art.normal.data(), art.pressed.data(), nullptr, 0);
+    if (id != -1) {
+        buttonSetCallbacks(id, _gsound_med_butt_press, _gsound_med_butt_release);
+    }
+    return id;
+}
+}

@@ -1,0 +1,76 @@
+#pragma once
+#include "floor-library-data.h"
+#include <array>
+#include <cstring>
+#include <string_view>
+namespace maine::floor_library {
+inline bool roadMaterial(std::string_view name,int id){return id==18||name.find("road")!=name.npos||name.find("asph")!=name.npos;}
+inline int family(std::string_view name,int id,bool indoor,bool coastal) {
+ auto has=[&](std::string_view s){return name.find(s)!=std::string_view::npos;};
+ if(id<=1 || has("stripe")||has("marking")||has("crosswalk")||has("water")||has("lava")||has("grid")||has("exit")) return -1;
+ if(has("wood")||has("plank")||has("board"))return 7;
+ if(has("metal")||has("steel")||has("grate"))return 9;
+ if(has("sidewalk")||has("curb"))return 5;
+ if(roadMaterial(name,id))return 4;
+ if(has("concr")||has("cement"))return indoor?9:5;
+ if(has("brick")||has("paver")||has("cobble"))return indoor?8:5;
+ if(has("carpet")||has("linol")||has("ceram"))return 8;
+ // Generic exterior placeholders under roofs should not become snow.
+ if(indoor&&(id==2289||id==2290||has("grass")))return 8;
+ if(has("sand")||has("beach"))return indoor?8:(coastal?6:2);
+ if(has("grass")||id==2289||id==2290)return 0;
+ if(has("snow")||has("ice"))return indoor?8:1;
+ if(has("forest")||has("pine")||has("needle"))return indoor?8:3;
+ if(has("dirt")||has("gravel")||has("soil")||has("mud")||has("brn")||has("edg"))return indoor?8:2;
+ if(has("floor")||has("tile"))return 8;
+ return indoor?8:2;
+}
+// Smooth deterministic terrain field in map coordinates, not screen coordinates.
+inline unsigned terrainHash(unsigned x,unsigned y,unsigned seed){unsigned h=x*374761393u+y*668265263u+seed*2246822519u;h=(h^(h>>13))*1274126177u;return (h^(h>>16))&255u;}
+inline int snowField(unsigned x,unsigned y,unsigned seed){
+ constexpr unsigned span=7; unsigned a=x/span,b=y/span,u=x%span,v=y%span;
+ return (terrainHash(a,b,seed)*(span-u)*(span-v)+terrainHash(a+1,b,seed)*u*(span-v)+terrainHash(a,b+1,seed)*(span-u)*v+terrainHash(a+1,b+1,seed)*u*v)/(span*span);
+}
+inline int terrainFamily(int f,int id,bool indoor,bool roadEdge,unsigned x,unsigned y,unsigned seed){
+ if(indoor||f<0)return f;
+ if(f!=0)return f;
+ if(roadEdge)return 2;
+ int snow=snowField(x,y,seed);
+ return snow>170?1:(snow<75?2:0);
+}
+inline int variant(int f,unsigned square,int id){if(f<0||f>=11)return -1; // Keep manufactured surfaces consistent across repeated uses of the same native tile.
+ unsigned location=(f==4||f==5||f==7||f==8||f==9)?0u:square;
+ unsigned h=location*2654435761u+unsigned(id)*2246822519u;h^=h>>16;return ranges[f][0]+h%ranges[f][1];}
+// Regional snow bias; names are normalized by the caller.
+inline bool coastalMap(std::string_view map){
+ return map.find("beach")!=map.npos||map.substr(0,3)=="oob"||map.substr(0,3)=="og1"||map.substr(0,2)=="y2"||map.substr(0,2)=="y4";
+}
+inline int regionalBias(std::string_view map){
+ if(map.find("gvl")!=map.npos||map.find("gvw")!=map.npos||map.find("gvc")!=map.npos||map.find("fk")!=map.npos)return 28;
+ if(map.find("harm")!=map.npos||map.find("farm")!=map.npos)return 12;
+ if(coastalMap(map))return -18;
+ return 0;
+}
+struct Blend {int first,second,weight;};
+inline Blend terrainBlend(int f,int id,bool indoor,bool roadEdge,unsigned x,unsigned y,unsigned seed,int bias,unsigned square){
+ int a=variant(f,square,id);
+ if(indoor||roadEdge||f!=0)return {a,-1,0};
+ int n=snowField(x,y,seed)+bias;
+ if(n<55)return {variant(2,square,id),-1,0};
+ if(n<95)return {variant(2,square,id),variant(0,square,id),(n-55)*256/40};
+ if(n<150)return {variant(0,square,id),-1,0};
+ if(n<190)return {variant(0,square,id),variant(1,square,id),(n-150)*256/40};
+ return {variant(1,square,id),-1,0};
+}
+inline int mixColor(int a,int b,int w){int c=0;for(int shift=0;shift<=10;shift+=5)c|=((((a>>shift)&31)*(256-w)+((b>>shift)&31)*w+128)/256)<<shift;return c;}
+inline bool render(int index,const unsigned char* native,unsigned char* out,int w,int h,const unsigned char* pal,const unsigned char* mapped,const unsigned char* table,int second=-1,int weight=0){
+ if(index<0||index>=600||!native||!out||!pal||!mapped||!table||w!=80||h!=36)return false;
+ // Retain specialized animated surfaces; never change the native coverage mask.
+ for(int i=0;i<2880;++i)if(native[i]>=229)return false;
+ bool valid=false;for(int j=1;j<229;++j)if(mapped[j]){valid=true;break;}if(!valid)return false;
+ // Cache fallback palette matches within this render, avoiding repeated nearest-color scans.
+ std::array<unsigned char,32768> fallback{};
+ for(int i=0;i<2880;++i){if(!native[i]){out[i]=0;continue;}int c=rgb[index][i];if(second>=0&&second<600&&weight>0&&weight<=256)c=mixColor(c,rgb[second][i],weight);int j=table[c];if(j==0||j>=229||!mapped[j]){if(fallback[c]){j=fallback[c];}else{int best=100000; j=1;for(int k=1;k<229;++k)if(mapped[k]){int r=(c>>10)-(pal[3*k]>>1),g=((c>>5)&31)-(pal[3*k+1]>>1),b=(c&31)-(pal[3*k+2]>>1);int d=r*r+g*g+b*b;if(d<best){best=d;j=k;}}fallback[c]=static_cast<unsigned char>(j);}}out[i]=static_cast<unsigned char>(j);}
+ return true;
+}
+}
