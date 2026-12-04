@@ -1,0 +1,22 @@
+#include "maine/floor-library.h"
+#include <cassert>
+int main() {
+    using namespace maine::floor_library;
+    for (int material : {4,5}) {
+        const auto start=terrainBlend(material,18,false,false,0,0,42,0,0);
+        assert(start.first!=start.second);
+        bool varied=false;
+        for (unsigned x=1;x<100;++x) {
+            auto current=terrainBlend(material,18,false,false,x,0,42,0,x);
+            auto prev=terrainBlend(material,18,false,false,x-1,0,42,0,x-1);
+            varied|=current.weight!=start.weight;
+            assert(current.first==start.first && current.second==start.second);
+            assert(current.weight-prev.weight<=37 && prev.weight-current.weight<=37);
+        }
+        assert(varied);
+    }
+    const auto shoulder=terrainBlend(2,100,false,true,10,10,42,0,1010);
+    assert(shoulder.first==variant(2,1010,100));
+    assert(shoulder.second==variant(4,0,18));
+    assert(shoulder.weight>=24 && shoulder.weight<=75);
+}

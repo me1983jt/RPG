@@ -54,7 +54,21 @@ inline int regionalBias(std::string_view map){
 struct Blend {int first,second,weight;};
 inline Blend terrainBlend(int f,int id,bool indoor,bool roadEdge,unsigned x,unsigned y,unsigned seed,int bias,unsigned square){
  int a=variant(f,square,id);
- if(indoor||roadEdge||f!=0)return {a,-1,0};
+ if(indoor)return {a,-1,0};
+ if(f==4||f==5){
+  // Vary snow and wear over several neighboring squares. Keep the same
+  // material and tile silhouette so road stripes and special tiles stay native.
+  const int count=ranges[f][1];
+  const int offset=a-ranges[f][0];
+  const int alternate=ranges[f][0]+(offset+count/2)%count;
+  const int weight=snowField(x,y,seed^0x6d2b79f5u);
+  return {a,alternate,weight};
+ }
+ if(roadEdge&&f==2){
+  const int weight=24+snowField(x,y,seed^0xb5297a4du)/5;
+  return {a,variant(4,0,18),weight};
+ }
+ if(roadEdge||f!=0)return {a,-1,0};
  int n=snowField(x,y,seed)+bias;
  if(n<55)return {variant(2,square,id),-1,0};
  if(n<95)return {variant(2,square,id),variant(0,square,id),(n-55)*256/40};
