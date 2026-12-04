@@ -23,4 +23,13 @@ int main(){
  assert(hd_ui::layers.at(1).cells.size()==1);
  assert(hd_ui::layers.at(1).cells.count(36)==1);
  hd_ui::clear(1);
+ std::vector<uint8_t> art(8*8*16,0);
+ art[0]=231; art[1]=119; art[2]=47; art[3]=128;
+ assert(true_color_ui::artwork(2,8,8,0,0,8,8,native,8,art));
+ assert(hd_ui::layers.at(2).cells.size()==1);
+ assert(hd_ui::composite(hd_ui::layers.at(2).cells.at(0),0,0,2,2,false,256,out));
+ assert(out[0]==231 && out[1]==119 && out[2]==47 && out[3]==128);
+ art.pop_back();
+ assert(!true_color_ui::artwork(2,8,8,0,0,8,8,native,8,art));
+ hd_ui::clear(2);
 }
