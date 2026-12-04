@@ -1,10 +1,7 @@
 # Maine Frozen Wasteland
 
-## Start here
-Read [latest v29 handoff](backups/MFW-LATEST-V29-READ-FIRST.md) before editing anything. The authoritative complete source is MFW-Coastal-Source-v29-Audit-Fixes.zip, not the older archives in this repository. The v29 archive is not yet on GitHub. Obtain it before building or modifying the engine.
+Start with [v30 handoff](backups/MFW-LATEST-V30-READ-FIRST.md). Latest complete source: MFW-Coastal-Source-v30-Preflight.zip (provided in ChatGPT, not yet imported into GitHub). Obtain archive before editing or building. Read HANDOFF-LATEST.md and run python tests/preflight.py. Do not restart from older Alpha source.
 
-## Repository organization
-Historical files are preserved in [archive/pre-cleanup-2026-12-04](https://github.com/me1983jt/RPG/tree/archive/pre-cleanup-2026-12-04). Existing build inputs and workflows remain in place pending v29 import and dependency verification. Do not use historical Alpha checkpoints as current source. CritterPress is a separate supporting tool.
+Prior cumulative notes: [v29](backups/MFW-LATEST-V29-READ-FIRST.md). Recovery branch: archive/pre-cleanup-2026-12-04. Preserve build inputs and CritterPress until dependencies verified.
 
-## Next work
-Import complete v29 source, verify Android build and gameplay, finish original Maine flooring replacement and Southern Coast detailing. Keep existing NPC and map work. Update one authoritative handoff after each checkpoint. Do not restart or recreate completed work.
+Next: import v30, verify Android startup, touch, NPC spawning, save/load, flooring appearance and performance; finish Southern Coast detailing. No APK verified yet.
