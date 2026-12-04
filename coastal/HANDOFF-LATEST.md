@@ -3,6 +3,14 @@
 ## Authoritative checkpoint
 Use directory coastal/ on this artwork checkpoint, based on alpha32-york-playable at c1d3d6f. Do not restart, reimport v30 over newer work, or recreate completed systems. v30 was fully imported at 1645011; archive SHA256 b8dfb9abde6b71dc0caa60a0415631a81e0e31463f26aa0c34ee740f3ff49047. Recovery branch archive/pre-cleanup-2026-12-04 must remain intact. Read README.md, READ-FIRST.txt and historical backup notes. Work independently; no Grok. Actual source changes, not repeated plans or mockups.
 
+## UI integration progress
+
+The first integration pass uses the original painted normal, pressed and disabled faces for the shared menu buttons and HUD shortcuts. Main Menu uses the painted normal and pressed faces. The active item panel uses the same art while preserving the native item and ammo overlay. The HUD shortcuts are now a single collapsible stack on the left. Tapping the live minimap opens the existing local map and follows the same enabled state as the Map button.
+
+The bar now shows live HP, AP, XP and armor class in a painted panel, with another painted frame around the scrolling activity log. The old rolling number sprites were replaced with live text. Existing combat AP lights and the native ammo indicator still draw in their usual regions.
+
+Remaining work includes floating the individual bottom panels above the game world, recruited companion cards, full menu layouts and selected states, remaining legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+
 ## UI artwork checkpoint
 
 Use the [December 4 final-game HUD reference](maine/art/ui/reference-hud.png) as the visual target. The screenshot establishes both the winter-world look and the UI layout. This checkpoint advances the interface artwork. Resume terrain work after the UI pass, per the existing priority.

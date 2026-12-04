@@ -1,5 +1,6 @@
 #include "maine/material-ui.h"
 #include "maine/true-color-ui.h"
+#include "maine/painted-button.h"
 
 #include <array>
 #include "interface.h"
@@ -60,14 +61,6 @@ namespace fallout {
 // 6 boxes 130px each.
 #define INDICATOR_SLOTS_COUNT (6)
 
-// The values of it's members are offsets to beginning of numbers in
-// numbers.frm.
-typedef enum InterfaceNumbersColor {
-    INTERFACE_NUMBERS_COLOR_WHITE = 0,
-    INTERFACE_NUMBERS_COLOR_YELLOW = 120,
-    INTERFACE_NUMBERS_COLOR_RED = 240,
-} InterfaceNumbersColor;
-
 // Available indicators.
 //
 // Indicator boxes in the bar are displayed according to the order of this enum.
@@ -119,7 +112,6 @@ static int endCombatButtonInit();
 static int endCombatButtonFree();
 static void interfaceUpdateAmmoBar(int x, int ratio);
 static int _intface_item_reload();
-static void interfaceRenderCounter(int x, int y, int previousValue, int value, int offset, int delay);
 static int intface_fatal_error(int rc);
 static int indicatorBarInit();
 static void interfaceBarFree();
@@ -211,27 +203,6 @@ int gInterfaceBarWindow = -1;
 // 0x519028
 static int gIndicatorBarWindow = -1;
 
-// Last hit points rendered in interface.
-//
-// Used to animate changes.
-//
-// 0x51902C
-static int gInterfaceLastRenderedHitPoints = 0;
-
-// Last color used to render hit points in interface.
-//
-// Used to animate changes.
-//
-// 0x519030
-static int gInterfaceLastRenderedHitPointsColor = INTERFACE_NUMBERS_COLOR_RED;
-
-// Last armor class rendered in interface.
-//
-// Used to animate changes.
-//
-// 0x519034
-static int gInterfaceLastRenderedArmorClass = 0;
-
 // Each slot contains one of indicators or -1 if slot is empty.
 //
 // 0x5970E0
@@ -264,7 +235,6 @@ static unsigned char gInterfaceActionPointsBarBackground[90 * 5];
 // Should the game window stretch all the way to the bottom or sit at the top of the interface bar (default)
 bool gInterfaceBarMode = false;
 
-static FrmImage _numbersFrmImage;
 static FrmImage _greenLightFrmImage;
 static FrmImage _yellowLightFrmImage;
 static FrmImage _redLightFrmImage;
@@ -287,12 +257,90 @@ using HudButtonArt = std::array<std::array<unsigned char, Width * Height>, 3>;
 static HudButtonArt<55, 23> gEndTurnButtonArt;
 static HudButtonArt<55, 23> gEndCombatButtonArt;
 static int gMaineShortcutsWindow = -1;
+static int gMaineNavigationToggleWindow = -1;
+static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
+static int gMaineMinimapButton = -1;
 constexpr int kHudMapSize = 96;
-constexpr int kHudShortcutWidth = 332;
-constexpr int kHudShortcutHeight = 44;
+constexpr int kHudShortcutWidth = 80;
+constexpr int kHudShortcutHeight = 6 * 44;
 constexpr int kHudGap = 6;
 constexpr int kHudMargin = 8;
+
+static void maineHudRenderVitals(bool redraw)
+{
+    if (gInterfaceBarWindow == -1 || gInterfaceWindowBuffer == nullptr || gDude == nullptr) {
+        return;
+    }
+
+    constexpr int panelWidth = 105;
+    constexpr int panelHeight = 84;
+    constexpr int y = 11;
+    const int x = 469 + gInterfaceBarContentOffset;
+    const int pitch = gInterfaceBarWidth;
+    auto* pixels = gInterfaceWindowBuffer + y * pitch + x;
+    const int level = pcGetStat(PC_STAT_LEVEL);
+    const int maxAP = critterGetStat(gDude, STAT_MAXIMUM_ACTION_POINTS);
+    const std::array values{
+        critterGetHitPoints(gDude), critterGetStat(gDude, STAT_MAXIMUM_HIT_POINTS),
+        isInCombat() ? gDude->data.critter.combat.ap : maxAP, maxAP,
+        pcGetStat(PC_STAT_EXPERIENCE), pcGetExperienceForNextLevel(),
+        critterGetStat(gDude, STAT_ARMOR_CLASS), pcGetExperienceForLevel(level),
+    };
+    static std::array<int, values.size()> previous{};
+    if (!redraw && values == previous) {
+        return;
+    }
+    previous = values;
+
+    static const auto panel = [] {
+        std::vector<uint8_t> art(300 * 148 * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/vitals.rgba", art)) {
+            art.clear();
+        }
+        return art;
+    }();
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    bufferFill(pixels, panelWidth, panelHeight, pitch, rgb(5, 4, 3));
+    mainePaintIndexedArtwork(pixels, panelWidth, panelHeight, pitch, panel, 300, 148, 28, 20);
+
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    const int xpBase = values[7];
+    const int xpSpan = values[5] - xpBase;
+    const std::array barColors{rgb(24, 9, 7), rgb(21, 23, 10), rgb(29, 20, 8)};
+    constexpr std::array labels{"HP", "AP", "XP"};
+    for (int row = 0; row < 3; ++row) {
+        char label[40];
+        const int current = values[row * 2];
+        const int maximum = values[row * 2 + 1];
+        if (row == 2 && xpSpan <= 0) {
+            snprintf(label, sizeof(label), "XP  %d", current);
+        } else {
+            snprintf(label, sizeof(label), "%s  %d/%d", labels[row], current, maximum);
+        }
+        auto* line = pixels + (7 + row * 19) * pitch + 8;
+        fontDrawText(line, label, panelWidth - 16, pitch, rgb(30, 27, 21));
+        auto* track = line + 13 * pitch;
+        constexpr int trackWidth = panelWidth - 16;
+        bufferFill(track, trackWidth, 3, pitch, rgb(4, 3, 2));
+        const int base = row == 2 ? xpBase : 0;
+        const int span = maximum - base;
+        const int fill = span > 0
+            ? static_cast<int>(static_cast<long long>(std::clamp(current - base, 0, span)) * trackWidth / span)
+            : trackWidth;
+        if (fill > 0) {
+            bufferFill(track, fill, 2, pitch, barColors[row]);
+        }
+    }
+    char armor[24];
+    snprintf(armor, sizeof(armor), "AC  %d", values[6]);
+    fontDrawText(pixels + 65 * pitch + 8, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
+    fontSetCurrent(oldFont);
+
+    const Rect rect{x, y, x + panelWidth - 1, y + panelHeight - 1};
+    windowRefreshRect(gInterfaceBarWindow, &rect);
+}
 
 static void maineHudRefreshMap()
 {
@@ -307,6 +355,7 @@ static void maineHudRefreshMap()
         return;
     }
     lastRefresh = now;
+    maineHudRenderVitals(false);
 
     constexpr int pitch = kHudMapSize;
     auto* map = windowGetBuffer(gMaineMinimapWindow);
@@ -347,9 +396,13 @@ static void maineHudRefreshMap()
         for (int x = 0; x < pitch; ++x)
             if (x < 5 || y < 5 || x >= pitch - 5 || y >= pitch - 5)
                 frameMask[y * pitch + x] = 1;
-    ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, pitch,
-        0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
-        false, frameMask.data());
+    if (!::maine::true_color_ui::loadArtwork(gMaineMinimapWindow, pitch, pitch,
+            0, 0, pitch, pitch, map, pitch, "maine/art/ui/panels/minimap.rgba",
+            frameMask.data(), 125, 106)) {
+        ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, pitch,
+            0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
+            false, frameMask.data());
+    }
     // Register the interior separately so transparent frame cells cannot erase it.
     constexpr int inner = pitch - 10;
     std::vector<uint8_t> rgba(size_t(inner) * inner * 16);
@@ -374,6 +427,17 @@ static void maineHudRefreshMap()
 }
 
 static HudButtonArt<80, 44> gInventoryButtonArt;
+static HudButtonArt<80, 44> gNavigationToggleArt;
+
+static void maineToggleNavigation(int, int)
+{
+    gMaineNavigationExpanded = !gMaineNavigationExpanded;
+    if (gMaineNavigationExpanded) {
+        windowShow(gMaineShortcutsWindow);
+    } else {
+        windowHide(gMaineShortcutsWindow);
+    }
+}
 static HudButtonArt<72, 42> gOptionsButtonArt;
 static HudButtonArt<69, 38> gSkilldexButtonArt;
 static HudButtonArt<80, 44> gMapButtonArt;
@@ -392,6 +456,10 @@ static void drawActionPanel(bool disabled)
         {0, 0, 188, 67}, metal, false, false, false, !disabled);
     ::maine::material_ui::texture(_itemButtonDown, 188, 188, 67,
         {0, 0, 188, 67}, metal, false, true, false, !disabled);
+    mainePaintButton(_itemButtonUp, 188, 67,
+        disabled ? MaineButtonState::Disabled : MaineButtonState::Normal);
+    mainePaintButton(_itemButtonDown, 188, 67,
+        disabled ? MaineButtonState::Disabled : MaineButtonState::Pressed);
 }
 
 
@@ -410,6 +478,7 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
     for (int pressed = 0; pressed < 3; ++pressed) {
         auto* pixels = art[pressed].data();
         ::maine::material_ui::texture(pixels, Width, Width, Height, {0, 0, Width, Height}, colors, false, pressed == 1, false, pressed != 2);
+        mainePaintButton(pixels, Width, Height, static_cast<MaineButtonState>(pressed));
         if (labelX >= 0 && labelY >= 0) {
             fontDrawText(pixels + labelY * Width + labelX, label, Width - labelX, Width, pressed == 2 ? rgb(16, 17, 14) : rgb(29, 29, 23));
         }
@@ -472,9 +541,15 @@ int interfaceInit()
         ::maine::material_ui::texture(gInterfaceWindowBuffer, width, width, height,
             {x, y, w, h}, steel, false, true);
     };
-    recess(18, 19, 174 + offset, 70);
+    const int logWidth = 175 + offset;
+    recess(18, 19, logWidth, 70);
+    std::vector<uint8_t> logArtwork(400 * 120 * 4);
+    if (::maine::true_color_ui::readArtwork("maine/art/ui/panels/activity-log.rgba", logArtwork)) {
+        mainePaintIndexedArtwork(gInterfaceWindowBuffer + 19 * width + 18, logWidth,
+            70, width, logArtwork, 400, 120, 38, 18);
+    }
     recess(312 + offset, 11, 98, 11);
-    recess(469 + offset, 24, 38, 69);
+
 
     // Register only static HUD material; dynamic controls retain native drawing.
     // Native pixel matching and window ownership protect subsequent updates.
@@ -482,14 +557,14 @@ int interfaceInit()
         0, 0, width, 10, gInterfaceWindowBuffer, width,
         ::maine::true_color_ui::steel);
     
-    const int oldFont = fontGetCurrent();
-    fontSetCurrent(101);
-    fontDrawText(gInterfaceWindowBuffer + 27 * width + 474 + offset, "HP", 31, width, rgb(27, 26, 21));
-    fontDrawText(gInterfaceWindowBuffer + 62 * width + 474 + offset, "AC", 31, width, rgb(27, 26, 21));
-    fontSetCurrent(oldFont);
-
     const int minimapX = screenGetWidth() - kHudMapSize - kHudMargin;
-    gMaineShortcutsWindow = windowCreate(minimapX - kHudGap - kHudShortcutWidth, kHudMargin,
+    gMaineNavigationExpanded = true;
+    gMaineNavigationToggleWindow = windowCreate(kHudMargin, kHudMargin,
+        kHudShortcutWidth, 44, rgb(5, 5, 4), WINDOW_HIDDEN);
+    if (gMaineNavigationToggleWindow == -1) {
+        return intface_fatal_error(-1);
+    }
+    gMaineShortcutsWindow = windowCreate(kHudMargin, kHudMargin + 44 + kHudGap,
         kHudShortcutWidth, kHudShortcutHeight, rgb(5, 5, 4), WINDOW_HIDDEN);
     if (gMaineShortcutsWindow == -1) {
         return intface_fatal_error(-1);
@@ -501,32 +576,45 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gInventoryButton = maineHudButton<80, 44>(168, 0, "BACKPACK", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow);
+    gMaineMinimapButton = buttonCreate(gMaineMinimapWindow, 0, 0, kHudMapSize, kHudMapSize,
+        -1, -1, -1, KEY_TAB, nullptr, nullptr, nullptr, 0);
+    if (gMaineMinimapButton == -1) {
+        return intface_fatal_error(-1);
+    }
+
+    const int navigation = maineHudButton<80, 44>(0, 0, "SHORTCUTS", -1,
+        gNavigationToggleArt, gMaineNavigationToggleWindow);
+    if (navigation == -1) {
+        return intface_fatal_error(-1);
+    }
+    buttonSetMouseCallbacks(navigation, nullptr, nullptr, nullptr, maineToggleNavigation);
+
+    gInventoryButton = maineHudButton<80, 44>(0, 0, "BACKPACK", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow);
     if (gInventoryButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gOptionsButton = maineHudButton<72, 42>(193, 52, "MENU", KEY_LOWERCASE_O, gOptionsButtonArt);
+    gOptionsButton = maineHudButton<72, 42>(4, 220, "MENU", KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow);
     if (gOptionsButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gSkilldexButton = maineHudButton<69, 38>(508, 4, "SKILLS", KEY_LOWERCASE_S, gSkilldexButtonArt);
+    gSkilldexButton = maineHudButton<69, 38>(5, 88, "SKILLS", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow);
     if (gSkilldexButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gMapButton = maineHudButton<80, 44>(252, 0, "MAP", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow);
+    gMapButton = maineHudButton<80, 44>(0, 176, "MAP", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow);
     if (gMapButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gPipboyButton = maineHudButton<80, 44>(84, 0, "JOURNAL", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow);
+    gPipboyButton = maineHudButton<80, 44>(0, 132, "JOURNAL", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow);
     if (gPipboyButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gCharacterButton = maineHudButton<80, 44>(0, 0, "STATS", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow);
+    gCharacterButton = maineHudButton<80, 44>(0, 44, "STATS", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow);
     if (gCharacterButton == -1) {
         return intface_fatal_error(-1);
     }
@@ -544,12 +632,6 @@ int interfaceInit()
 
     gChangeHandsButton = maineHudButton<72, 42>(193, 4, "SWAP", KEY_LOWERCASE_B, gChangeHandsButtonArt);
     if (gChangeHandsButton == -1) {
-        return intface_fatal_error(-1);
-    }
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 82, 0, 0, 0);
-    if (!_numbersFrmImage.lock(fid)) {
-        // NOTE: Uninline.
         return intface_fatal_error(-1);
     }
 
@@ -627,8 +709,6 @@ void interfaceFree()
         _yellowLightFrmImage.unlock();
         _greenLightFrmImage.unlock();
 
-        _numbersFrmImage.unlock();
-
         if (gChangeHandsButton != -1) {
             buttonDestroy(gChangeHandsButton);
             gChangeHandsButton = -1;
@@ -680,8 +760,13 @@ void interfaceFree()
         if (gMaineMinimapWindow != -1) {
             windowDestroy(gMaineMinimapWindow);
             gMaineMinimapWindow = -1;
+            gMaineMinimapButton = -1;
         }
 
+        if (gMaineNavigationToggleWindow != -1) {
+            windowDestroy(gMaineNavigationToggleWindow);
+            gMaineNavigationToggleWindow = -1;
+        }
         if (gMaineShortcutsWindow != -1) {
             windowDestroy(gMaineShortcutsWindow);
             gMaineShortcutsWindow = -1;
@@ -779,6 +864,9 @@ void interfaceBarHide()
     if (gInterfaceBarWindow != -1) {
         if (!gInterfaceBarHidden) {
             windowHide(gInterfaceBarWindow);
+            if (gMaineNavigationToggleWindow != -1) {
+                windowHide(gMaineNavigationToggleWindow);
+            }
             if (gMaineShortcutsWindow != -1) {
                 windowHide(gMaineShortcutsWindow);
             }
@@ -804,7 +892,10 @@ void interfaceBarShow()
             interfaceRenderHitPoints(false);
             interfaceRenderArmorClass(false);
             windowShow(gInterfaceBarWindow);
-            if (gMaineShortcutsWindow != -1) {
+            if (gMaineNavigationToggleWindow != -1) {
+                windowShow(gMaineNavigationToggleWindow);
+            }
+            if (gMaineShortcutsWindow != -1 && gMaineNavigationExpanded) {
                 windowShow(gMaineShortcutsWindow);
             }
             if (gMaineMinimapWindow != -1) {
@@ -830,6 +921,7 @@ void interfaceBarEnable()
         buttonEnable(gOptionsButton);
         buttonEnable(gSkilldexButton);
         buttonEnable(gMapButton);
+        buttonEnable(gMaineMinimapButton);
         buttonEnable(gPipboyButton);
         buttonEnable(gCharacterButton);
 
@@ -854,6 +946,7 @@ void interfaceBarDisable()
         buttonDisable(gOptionsButton);
         buttonDisable(gSkilldexButton);
         buttonDisable(gMapButton);
+        buttonDisable(gMaineMinimapButton);
         buttonDisable(gPipboyButton);
         buttonDisable(gCharacterButton);
         if (gInterfaceItemStates[gInterfaceCurrentHand].isDisabled == 0) {
@@ -887,92 +980,14 @@ void interfaceBarRefresh()
 // Render hit points.
 //
 // 0x45EBD8
-void interfaceRenderHitPoints(bool animate)
+void interfaceRenderHitPoints(bool /*animate*/)
 {
-    if (gInterfaceBarWindow == -1) {
-        return;
-    }
-
-    int hp = critterGetHitPoints(gDude);
-    int maxHp = critterGetStat(gDude, STAT_MAXIMUM_HIT_POINTS);
-
-    int red = (int)((double)maxHp * 0.25);
-    int yellow = (int)((double)maxHp * 0.5);
-
-    int color;
-    if (hp < red) {
-        color = INTERFACE_NUMBERS_COLOR_RED;
-    } else if (hp < yellow) {
-        color = INTERFACE_NUMBERS_COLOR_YELLOW;
-    } else {
-        color = INTERFACE_NUMBERS_COLOR_WHITE;
-    }
-
-    int v1[4];
-    int v2[3];
-    int count = 1;
-
-    v1[0] = gInterfaceLastRenderedHitPoints;
-    v2[0] = gInterfaceLastRenderedHitPointsColor;
-
-    if (gInterfaceLastRenderedHitPointsColor != color) {
-        if (hp >= gInterfaceLastRenderedHitPoints) {
-            if (gInterfaceLastRenderedHitPoints < red && hp >= red) {
-                v1[count] = red;
-                v2[count] = INTERFACE_NUMBERS_COLOR_YELLOW;
-                count += 1;
-            }
-
-            if (gInterfaceLastRenderedHitPoints < yellow && hp >= yellow) {
-                v1[count] = yellow;
-                v2[count] = INTERFACE_NUMBERS_COLOR_WHITE;
-                count += 1;
-            }
-        } else {
-            if (gInterfaceLastRenderedHitPoints >= yellow && hp < yellow) {
-                v1[count] = yellow;
-                v2[count] = INTERFACE_NUMBERS_COLOR_YELLOW;
-                count += 1;
-            }
-
-            if (gInterfaceLastRenderedHitPoints >= red && hp < red) {
-                v1[count] = red;
-                v2[count] = INTERFACE_NUMBERS_COLOR_RED;
-                count += 1;
-            }
-        }
-    }
-
-    v1[count] = hp;
-
-    if (animate) {
-        int delay = 250 / (abs(gInterfaceLastRenderedHitPoints - hp) + 1);
-        for (int index = 0; index < count; index++) {
-            interfaceRenderCounter(473 + gInterfaceBarContentOffset, 40, v1[index], v1[index + 1], v2[index], delay);
-        }
-    } else {
-        interfaceRenderCounter(473 + gInterfaceBarContentOffset, 40, gInterfaceLastRenderedHitPoints, hp, color, 0);
-    }
-
-    gInterfaceLastRenderedHitPoints = hp;
-    gInterfaceLastRenderedHitPointsColor = color;
+    maineHudRenderVitals(true);
 }
 
-// Render armor class.
-//
-// 0x45EDA8
-void interfaceRenderArmorClass(bool animate)
+void interfaceRenderArmorClass(bool /*animate*/)
 {
-    int armorClass = critterGetStat(gDude, STAT_ARMOR_CLASS);
-
-    int delay = 0;
-    if (animate) {
-        delay = 250 / (abs(gInterfaceLastRenderedArmorClass - armorClass) + 1);
-    }
-
-    interfaceRenderCounter(473 + gInterfaceBarContentOffset, 75, gInterfaceLastRenderedArmorClass, armorClass, 0, delay);
-
-    gInterfaceLastRenderedArmorClass = armorClass;
+    maineHudRenderVitals(false);
 }
 
 // 0x45EE0C
@@ -2005,136 +2020,6 @@ static int _intface_item_reload()
     soundPlayFile(sfx);
 
     return 0;
-}
-
-// Renders hit points.
-//
-// [delay] is an animation delay.
-// [previousValue] is only meaningful for animation.
-// [offset] = 0 - grey, 120 - yellow, 240 - red.
-//
-// 0x460BA0
-static void interfaceRenderCounter(int x, int y, int previousValue, int value, int offset, int delay)
-{
-    if (value > 999) {
-        value = 999;
-    } else if (value < -999) {
-        value = -999;
-    }
-
-    unsigned char* numbers = _numbersFrmImage.getData() + offset;
-    unsigned char* dest = gInterfaceWindowBuffer + gInterfaceBarWidth * y;
-
-    unsigned char* downSrc = numbers + 90;
-    unsigned char* upSrc = numbers + 99;
-    unsigned char* minusSrc = numbers + 108;
-    unsigned char* plusSrc = numbers + 114;
-
-    unsigned char* signDest = dest + x;
-    unsigned char* hundredsDest = dest + x + 6;
-    unsigned char* tensDest = dest + x + 6 + 9;
-    unsigned char* onesDest = dest + x + 6 + 9 * 2;
-
-    int normalizedSign;
-    int normalizedValue;
-    if (gInterfaceBarInitialized || delay == 0) {
-        normalizedSign = value >= 0 ? 1 : -1;
-        normalizedValue = abs(value);
-    } else {
-        normalizedSign = previousValue >= 0 ? 1 : -1;
-        normalizedValue = previousValue;
-    }
-
-    int ones = normalizedValue % 10;
-    int tens = (normalizedValue / 10) % 10;
-    int hundreds = normalizedValue / 100;
-
-    blitBufferToBuffer(numbers + 9 * hundreds, 9, 17, 360, hundredsDest, gInterfaceBarWidth);
-    blitBufferToBuffer(numbers + 9 * tens, 9, 17, 360, tensDest, gInterfaceBarWidth);
-    blitBufferToBuffer(numbers + 9 * ones, 9, 17, 360, onesDest, gInterfaceBarWidth);
-    blitBufferToBuffer(normalizedSign >= 0 ? plusSrc : minusSrc, 6, 17, 360, signDest, gInterfaceBarWidth);
-
-    if (!gInterfaceBarInitialized) {
-        Rect numbersRect = { x, y, x + 33, y + 17 };
-        windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-        if (delay != 0) {
-            int change = value - previousValue >= 0 ? 1 : -1;
-            int v14 = previousValue >= 0 ? 1 : -1;
-            int v49 = change * v14;
-            while (previousValue != value) {
-                if ((hundreds | tens | ones) == 0) {
-                    v49 = 1;
-                }
-
-                blitBufferToBuffer(upSrc, 9, 17, 360, onesDest, gInterfaceBarWidth);
-                _mouse_info();
-                gameMouseRefresh();
-                renderPresent();
-                inputBlockForTocks(delay);
-                windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-
-                ones += v49;
-
-                if (ones > 9 || ones < 0) {
-                    blitBufferToBuffer(upSrc, 9, 17, 360, tensDest, gInterfaceBarWidth);
-                    _mouse_info();
-                    gameMouseRefresh();
-                    renderPresent();
-                    inputBlockForTocks(delay);
-                    windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-
-                    tens += v49;
-                    ones -= 10 * v49;
-                    if (tens == 10 || tens == -1) {
-                        blitBufferToBuffer(upSrc, 9, 17, 360, hundredsDest, gInterfaceBarWidth);
-                        _mouse_info();
-                        gameMouseRefresh();
-                        renderPresent();
-                        inputBlockForTocks(delay);
-                        windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-
-                        hundreds += v49;
-                        tens -= 10 * v49;
-                        if (hundreds == 10 || hundreds == -1) {
-                            hundreds -= 10 * v49;
-                        }
-
-                        blitBufferToBuffer(downSrc, 9, 17, 360, hundredsDest, gInterfaceBarWidth);
-                        _mouse_info();
-                        gameMouseRefresh();
-                        renderPresent();
-                        inputBlockForTocks(delay);
-                        windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-                    }
-
-                    blitBufferToBuffer(downSrc, 9, 17, 360, tensDest, gInterfaceBarWidth);
-                    renderPresent();
-                    inputBlockForTocks(delay);
-                    windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-                }
-
-                blitBufferToBuffer(downSrc, 9, 17, 360, onesDest, gInterfaceBarWidth);
-                _mouse_info();
-                gameMouseRefresh();
-                renderPresent();
-                inputBlockForTocks(delay);
-                windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-
-                previousValue += change;
-
-                blitBufferToBuffer(numbers + 9 * hundreds, 9, 17, 360, hundredsDest, gInterfaceBarWidth);
-                blitBufferToBuffer(numbers + 9 * tens, 9, 17, 360, tensDest, gInterfaceBarWidth);
-                blitBufferToBuffer(numbers + 9 * ones, 9, 17, 360, onesDest, gInterfaceBarWidth);
-
-                blitBufferToBuffer(previousValue >= 0 ? plusSrc : minusSrc, 6, 17, 360, signDest, gInterfaceBarWidth);
-                _mouse_info();
-                gameMouseRefresh();
-                renderPresent();
-                inputBlockForTocks(delay);
-                windowRefreshRect(gInterfaceBarWindow, &numbersRect);
-            }
-        }
-    }
 }
 
 // NOTE: Inlined.

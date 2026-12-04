@@ -1,5 +1,6 @@
 #include "maine/material-ui.h"
 #include "maine/true-color-ui.h"
+#include "maine/painted-button.h"
 #include "mainmenu.h"
 
 #include <algorithm>
@@ -157,6 +158,8 @@ int mainMenuWindowInit()
             art[state].resize(buttonWidth * buttonHeight);
             texture(art[state].data(), buttonWidth, buttonWidth, buttonHeight,
                 {0, 0, buttonWidth, buttonHeight}, colors, false, state != 0);
+            mainePaintButton(art[state].data(), buttonWidth, buttonHeight,
+                state ? MaineButtonState::Pressed : MaineButtonState::Normal);
             const int tx = std::max(8, (buttonWidth - fontGetStringWidth(text)) / 2);
             const int ty = (buttonHeight - fontGetLineHeight()) / 2;
             if (ty >= 0) {
