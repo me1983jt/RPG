@@ -46,7 +46,7 @@ class FieldPanel {
     int win,height;
     std::deque<std::vector<unsigned char>> images;
     static unsigned char rgb(int r,int g,int b){return _colorTable[(r<<10)|(g<<5)|b];}
-    static maine::material_ui::Colors materials(){return {rgb(5,5,4),rgb(8,8,7),rgb(13,12,10),rgb(5,5,4),rgb(12,7,4),rgb(17,10,5),0,0,0,rgb(18,15,10)};}
+    static maine::material_ui::Colors materials(){return {rgb(4,3,2),rgb(8,6,4),rgb(12,9,6),rgb(5,4,3),rgb(12,7,4),rgb(17,10,5),0,0,0,rgb(18,15,10)};}
     void fill(Rect r,unsigned char c){maine::field_ui::fill(windowGetBuffer(win),600,600,height,r,c);}
 public:
     FieldPanel(int w,int h):win(w),height(h){
@@ -67,8 +67,8 @@ public:
             images.emplace_back(r.w*r.h,rgb(6,5,3));auto& im=images.back();
             auto colors = materials();
             if (selected) {
-                colors.olive = rgb(10,12,6);
-                colors.oliveLight = rgb(15,17,9);
+                colors.olive = rgb(8,9,5);
+                colors.oliveLight = rgb(12,13,8);
             }
             maine::material_ui::texture(im.data(),r.w,r.w,r.h,{0,0,r.w,r.h},colors,false,down,selected,enabled);
             int fh=fontGetLineHeight();
