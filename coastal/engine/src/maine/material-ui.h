@@ -28,11 +28,20 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
   }
   else {
    const int right=r.w-1-u, bottom=r.h-1-v;
-   const int edge=std::min({u,v,right,bottom});
+   const int dx=std::min(u,right), dy=std::min(v,bottom);
+   const int radius=std::min({7,r.w/4,r.h/4});
+   int edge=std::min(dx,dy);
+   if (dx<radius && dy<radius) {
+    const int cornerX=radius-dx, cornerY=radius-dy;
+    const int distance=cornerX*cornerX+cornerY*cornerY;
+    edge=0;
+    while (edge<radius && distance<=(radius-edge)*(radius-edge)) ++edge;
+   }
    const bool raised=enabled&&!pressed;
    p=raised?c.olive:c.oliveDark;
-   if (raised && (v==1||u==1)) p=c.oliveLight;
-   else if (right==1||bottom==1) p=c.oliveDark;
+   if (edge==0) p=c.edge;
+   else if (edge==1) p=(raised && (v<bottom || u<right))?c.rustLight:c.oliveDark;
+   else if (edge==2) p=raised?c.oliveLight:c.oliveDark;
    else if (raised && edge>=3) {
     const int patina=weathering(u,v,22);
     const int wear=(patina*3+weathering(u,v,6))/4;
@@ -46,10 +55,10 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
      p=(n%7==0)?c.rustLight:c.rust;
     }
    }
-   if (raised && edge<=3 && hash(u/5,v/3)%17==0) p=edge==1?c.rustLight:c.rust;
+   if (raised && edge>=1 && edge<=3 && hash(u/5,v/3)%17==0) p=edge==1?c.rustLight:c.rust;
    if (selected && raised && edge==2) p=c.rivet;
   }
-  if(enabled&&r.w>=24&&r.h>=18&&(u==3||u==r.w-4)&&(v==3||v==r.h-4))p=c.rivet;
+  if(enabled&&r.w>=24&&r.h>=18&&(u==5||u==r.w-6)&&(v==5||v==r.h-6))p=c.rivet;
   b[y*pitch+x]=p;
  }
 }
