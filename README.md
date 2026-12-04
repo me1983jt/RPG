@@ -1,7 +1,9 @@
 # Maine Frozen Wasteland
 
-Start with [v30 handoff](backups/MFW-LATEST-V30-READ-FIRST.md). Latest complete source: MFW-Coastal-Source-v30-Preflight.zip (provided in ChatGPT, not yet imported into GitHub). Obtain archive before editing or building. Read HANDOFF-LATEST.md and run python tests/preflight.py. Do not restart from older Alpha source.
+The active Android source is in [coastal/](coastal/). The complete v30 checkpoint was imported in `1645011` under that directory. Its files were checked against the original archive with SHA-256 `b8dfb9abde6b71dc0caa60a0415631a81e0e31463f26aa0c34ee740f3ff49047`.
 
-Prior cumulative notes: [v29](backups/MFW-LATEST-V29-READ-FIRST.md). Recovery branch: archive/pre-cleanup-2026-12-04. Preserve build inputs and CritterPress until dependencies verified.
+Read the [current handoff](coastal/HANDOFF-LATEST.md) and [cumulative notes](coastal/READ-FIRST.txt) before editing. From the repository root, run `cd coastal && python3 tests/preflight.py` with Python, g++ and a JDK installed. The [coastal Android workflow](.github/workflows/maine-coastal.yml) runs that preflight before compiling an ARM64 debug APK and stages the matching game data.
 
-Next: import v30, verify Android startup, touch, NPC spawning, save/load, flooring appearance and performance; finish Southern Coast detailing. No APK verified yet.
+On Dec 4 the imported source matched the archive byte for byte. A fresh local preflight passed the C++ and data audits and stopped at the Java tests because the workspace lacked javac. The archived v30 log records passing Java tests. Android compilation and device behavior still need verification. Test Begin Journey through character creation, touch controls, coastal travel, visible NPCs and greetings, flooring and save/load with a fresh character.
+
+The recovery branch is [archive/pre-cleanup-2026-12-04](https://github.com/me1983jt/RPG/tree/archive/pre-cleanup-2026-12-04). The [v30](backups/MFW-LATEST-V30-READ-FIRST.md) and [v29](backups/MFW-LATEST-V29-READ-FIRST.md) backup notes describe the state before import.
