@@ -36,7 +36,12 @@ inline int maineMenuButton(int window, ::maine::material_ui::Rect rect,
         ::maine::material_ui::texture(state->data(), rect.w, rect.w, rect.h,
             {0, 0, rect.w, rect.h}, metal, false, state == &art.pressed);
         if (ty >= 0) {
-            fontDrawText(state->data() + ty * rect.w + tx, label,
+            const int offset = state == &art.pressed && ty + fontGetLineHeight() + 1 < rect.h ? 1 : 0;
+            if (ty + offset + fontGetLineHeight() + 1 <= rect.h) {
+                fontDrawText(state->data() + (ty + offset + 1) * rect.w + tx + 1, label,
+                    rect.w - tx - 6, rect.w, rgb(4, 3, 2));
+            }
+            fontDrawText(state->data() + (ty + offset) * rect.w + tx, label,
                 rect.w - tx - 5, rect.w, rgb(30, 27, 21));
         }
     }
