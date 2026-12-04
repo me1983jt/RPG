@@ -71,8 +71,16 @@ int skilldexOpen()
         protect(margin + (index % 2) * (buttonWidth + gap),
             42 + (index / 2) * (buttonHeight + gap), buttonWidth, buttonHeight);
     protect(margin, 242, width - 2 * margin, 32);
+    if (::maine::true_color_ui::loadArtwork(win, width, height, 0, 0, width, height,
+            pixels, width, "maine/art/ui/field-skills.rgba")) {
+        // Protect controls even if an external asset has opaque pixels here.
+        for (int j = 0; j < height; ++j)
+            for (int i = 0; i < width; ++i)
+                if (!mask[j * width + i]) ::maine::hd_ui::eraseRect(win, i, j, 1, 1);
+    } else {
     ::maine::true_color_ui::panel(win, width, height, 0, 0, width, height,
         pixels, width, ::maine::true_color_ui::steel, false, mask.data());
+    }
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);
     fontDrawText(pixels + 13 * width + margin, "FIELD SKILLS", width - 2 * margin,
