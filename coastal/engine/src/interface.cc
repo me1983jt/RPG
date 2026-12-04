@@ -340,6 +340,16 @@ static void maineHudRefreshMap()
         const int half = j / 2;
         bufferFill(map + (center - 3 + j) * pitch + center - half, half * 2 + 1, 1, pitch, rgb(31, 29, 23));
     }
+    // Paint the frame in true color without obscuring the live map.
+    ::maine::hd_ui::clear(gMaineMinimapWindow);
+    std::vector<uint8_t> frameMask(pitch * pitch, 0);
+    for (int y = 0; y < pitch; ++y)
+        for (int x = 0; x < pitch; ++x)
+            if (x < 5 || y < 5 || x >= pitch - 5 || y >= pitch - 5)
+                frameMask[y * pitch + x] = 1;
+    ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, pitch,
+        0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
+        false, frameMask.data());
     windowRefresh(gMaineMinimapWindow);
 }
 
