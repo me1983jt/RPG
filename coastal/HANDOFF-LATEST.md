@@ -11,15 +11,19 @@ Live HP, AP, XP and armor class are now rendered in a separate 150x74 floating v
 
 Checkpoint `47048cae29c16e47cd17c14227ec12dcd4fc7945`: GitHub Actions run `47448971617` passed full preflight, ARM64 debug APK build, APK signature verification and tester-data staging. Artifact `15902350200` contains `MFW-Coastal-debug.apk` plus matching `patch001.dat`, `ddraw.ini` and `SHA256SUMS`; downloaded artifact digest `b9d4c284e41d0e87b75275361756f3d397add26316af753de6c439bb79801064` and all included file checksums were verified. The current `MFW-Coastal-Android-test-v2.zip` Library file contains this build. Android device launch, UI appearance and touch behavior remain untested.
 
+The latest pass removes the classic AP lamp strip; its legacy FRM loads and rendering path are removed, and AP changes refresh the floating numeric meter. Each recruited companion card now has a separate inventory icon/button routed to the existing party-looting inventory window, while tapping the rest of the card still talks to the companion. This action path compiled, but requires in-game Android testing to verify touch targeting and inventory behavior.
+
+Checkpoint `c0beeeb5bf23466f1e233d59d0d2a48a4137d637`: GitHub Actions run `47450192261` passed the full preflight, ARM64 debug APK build, signature verification and data packaging. Artifact `15902256645` was downloaded; its archive SHA-256 `f96d688515c2d016fddbcb08f9dd5f97ce46318db51833d990494e887bf591cc` and all `SHA256SUMS` entries were verified. The current tester file is `MFW-Coastal-Android-test-v3.zip`. Android visual, touch and gameplay checks remain outstanding.
+
 The first integration pass uses the original painted normal, pressed and disabled faces for the shared menu buttons and HUD shortcuts. Main Menu uses the painted normal and pressed faces. The active item panel uses the same art while preserving the native item and ammo overlay. The HUD shortcuts are now a single collapsible stack on the left. Tapping the live minimap opens the existing local map and follows the same enabled state as the Map button.
 
-The HUD now shows live HP, AP, XP and armor class in an independent painted panel, plus the independent scrollable activity-log panel above the game world. Existing interaction buttons and ammo count remain in their native input locations; the AP lamp strip has not yet been replaced.
+The HUD shows live HP, AP, XP and armor class in an independent painted panel, plus the independent scrollable activity-log panel above the game world. The AP lamp strip is removed; the native ammo count and interaction buttons remain in their existing locations.
 
 The painted window and modal frames now cover the tabbed character editor, Character Setup, normal inventory, the options and preferences windows, journal, save/load and common confirmations. Character tabs use the selected face. Dialogue Trade, Review and Party controls use labeled painted faces with their existing callbacks.
 
-The HUD shows up to four recruited companions on the current elevation with their standing sprites and live health. Tapping a card starts the existing conversation for that actor. The minimap shows location, date, and time. The local map uses the painted frame and a labeled detail toggle.
+The HUD shows up to four recruited companions on the current elevation with their standing sprites and live health. Tapping a card starts the existing conversation for that actor; a separate inventory icon is wired to open that companion's inventory. The minimap shows location, date, and time. The local map uses the painted frame and a labeled detail toggle.
 
-Remaining work includes floating the active-equipment and contextual-action panels, direct companion inventory access, the remaining menu layouts and state bindings, replacing the AP lamp strip and other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+Remaining work includes floating the active-equipment and contextual-action panels, redesigning the companion inventory window and remaining menus, binding pressed/selected/disabled states throughout the remaining screens, removing other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
 
 ## UI artwork checkpoint
 
