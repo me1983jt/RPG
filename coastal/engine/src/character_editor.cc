@@ -30,6 +30,7 @@
 #include "kb.h"
 #include "map.h"
 #include "maine/material-ui.h"
+#include "maine/menu-button.h"
 #include "memory.h"
 #include "message.h"
 #include "mouse.h"
@@ -1074,7 +1075,13 @@ static int characterEditorShowFieldRecord(bool creation)
             break;
         }
         if (key == detailsEvent) {
-            break;
+            if (!creation) {
+                break;
+            }
+            characterEditorShowOptions();
+            redraw = true;
+            sharedFpsLimiter.throttle();
+            continue;
         }
         if (creation && key == nameEvent) {
             characterEditorEditName();
@@ -4142,9 +4149,6 @@ static void characterEditorAdjustPrimaryStat(int eventCode)
 // 0x437C08
 static int characterEditorShowOptions()
 {
-    int width = _editorFrmImages[43].getWidth();
-    int height = _editorFrmImages[43].getHeight();
-
     // NOTE: The following is a block of general purpose string buffers used in
     // this function. They are either store path, or strings from .msg files. I
     // don't know if such usage was intentional in the original code or it's a
@@ -4163,79 +4167,84 @@ static int characterEditorShowOptions()
     };
 
     if (gCharacterEditorIsCreationMode) {
-        int optionsWindowX = (screenGetWidth() != 640)
-            ? (screenGetWidth() - _editorFrmImages[41].getWidth()) / 2
-            : 238;
-        int optionsWindowY = (screenGetHeight() != 480)
-            ? (screenGetHeight() - _editorFrmImages[41].getHeight()) / 2
-            : 90;
-        int win = windowCreate(optionsWindowX, optionsWindowY, _editorFrmImages[41].getWidth(), _editorFrmImages[41].getHeight(), 256, WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
+        using ::maine::material_ui::Rect;
+        constexpr int width = 540;
+        constexpr int height = 350;
+        constexpr int younger = 18600;
+        constexpr int older = 18601;
+        constexpr int male = 18602;
+        constexpr int female = 18603;
+        const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+        const ::maine::material_ui::Colors steel{
+            rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+            rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
+        };
+        const int win = windowCreate((screenGetWidth() - width) / 2,
+            (screenGetHeight() - height) / 2, width, height, steel.edge,
+            WINDOW_MODAL | WINDOW_MOVE_ON_TOP | WINDOW_HIDDEN);
         if (win == -1) {
             return -1;
         }
-
-        unsigned char* windowBuffer = windowGetBuffer(win);
-        memcpy(windowBuffer, _editorFrmImages[41].getData(), _editorFrmImages[41].getWidth() * _editorFrmImages[41].getHeight());
-
-        fontSetCurrent(103);
-
-        int err = 0;
-        unsigned char* down[5];
-        unsigned char* up[5];
-        int size = width * height;
-        int y = 17;
-        int index;
-
-        for (index = 0; index < 5; index++) {
-            if (err != 0) {
-                break;
-            }
-
-            do {
-                down[index] = (unsigned char*)internal_malloc(size);
-                if (down[index] == nullptr) {
-                    err = 1;
-                    break;
-                }
-
-                up[index] = (unsigned char*)internal_malloc(size);
-                if (up[index] == nullptr) {
-                    err = 2;
-                    break;
-                }
-
-                memcpy(down[index], _editorFrmImages[43].getData(), size);
-                memcpy(up[index], _editorFrmImages[42].getData(), size);
-
-                strcpy(string4, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 600 + index));
-
-                int offset = width * 7 + width / 2 - fontGetStringWidth(string4) / 2;
-                fontDrawText(up[index] + offset, string4, width, width, _colorTable[18979]);
-                fontDrawText(down[index] + offset, string4, width, width, _colorTable[14723]);
-
-                int btn = buttonCreate(win, 13, y, width, height, -1, -1, -1, 500 + index, up[index], down[index], nullptr, BUTTON_FLAG_TRANSPARENT);
-                if (btn != -1) {
-                    buttonSetCallbacks(btn, _gsound_lrg_butt_press, nullptr);
-                }
-            } while (0);
-
-            y += height + 3;
-        }
-
-        if (err != 0) {
-            if (err == 2) {
-                internal_free(down[index]);
-            }
-
-            while (--index >= 0) {
-                internal_free(up[index]);
-                internal_free(down[index]);
-            }
-
+        auto* pixels = windowGetBuffer(win);
+        if (pixels == nullptr) {
+            windowDestroy(win);
             return -1;
         }
 
-        fontSetCurrent(101);
+        const int oldFont = fontGetCurrent();
+        const auto redraw = [&] {
+            fontSetCurrent(103);
+            ::maine::material_ui::texture(pixels, width, width, height,
+                {0, 0, width, height}, steel, false);
+            const auto text = [&](int x, int y, const char* label) {
+                fontDrawText(pixels + y * width + x, label, width - x - 14,
+                    width, rgb(29, 27, 21));
+            };
+            text(18, 14, "Character Setup");
+            char summary[128];
+            const char* gender = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem,
+                645 + critterGetStat(gDude, STAT_GENDER));
+            snprintf(summary, sizeof(summary), "Age %d   |   %s",
+                critterGetStat(gDude, STAT_AGE), gender);
+            text(18, 52, summary);
+            snprintf(summary, sizeof(summary), "HP %d   |   AP %d   |   Carry weight %d",
+                critterGetStat(gDude, STAT_MAXIMUM_HIT_POINTS),
+                critterGetStat(gDude, STAT_MAXIMUM_ACTION_POINTS),
+                critterGetStat(gDude, STAT_CARRY_WEIGHT));
+            text(18, 136, summary);
+            snprintf(summary, sizeof(summary), "Armor %d   |   Sequence %d   |   Critical %d%%",
+                critterGetStat(gDude, STAT_ARMOR_CLASS),
+                critterGetStat(gDude, STAT_SEQUENCE),
+                critterGetStat(gDude, STAT_CRITICAL_CHANCE));
+            text(18, 163, summary);
+            windowRefresh(win);
+        };
+        const struct {
+            Rect rect;
+            const char* label;
+            int key;
+        } controls[] = {
+            {{18, 80, 120, 42}, "Age -", younger},
+            {{146, 80, 120, 42}, "Age +", older},
+            {{274, 80, 120, 42}, "Male", male},
+            {{402, 80, 120, 42}, "Female", female},
+            {{18, 202, 248, 42}, "Save character", 500},
+            {{274, 202, 248, 42}, "Load character", 501},
+            {{18, 252, 248, 42}, "Export character sheet", 502},
+            {{274, 252, 248, 42}, "Reset character", 503},
+            {{18, 300, 504, 40}, "Return to creation", 504},
+        };
+        MaineMenuButtonArt buttons[sizeof(controls) / sizeof(controls[0])];
+        for (unsigned i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {
+            const auto& control = controls[i];
+            if (maineMenuButton(win, control.rect, control.label, control.key, buttons[i]) == -1) {
+                windowDestroy(win);
+                fontSetCurrent(oldFont);
+                return -1;
+            }
+        }
+        windowShow(win);
+        redraw();
 
         int rc = 0;
         while (rc == 0) {
@@ -4253,6 +4262,16 @@ static int characterEditorShowOptions()
                 soundPlayFile("ib1p1xx1");
             } else if (keyCode == KEY_ESCAPE) {
                 rc = 2;
+            } else if (keyCode == younger || keyCode == older) {
+                if (keyCode == younger) {
+                    critterDecBaseStat(gDude, STAT_AGE);
+                } else {
+                    critterIncBaseStat(gDude, STAT_AGE);
+                }
+                critterUpdateDerivedStats(gDude);
+            } else if (keyCode == male || keyCode == female) {
+                critterSetBaseStat(gDude, STAT_GENDER, keyCode == male ? 0 : 1);
+                _proto_dude_update_gender();
             } else if (keyCode == 503 || keyCode == KEY_UPPERCASE_E || keyCode == KEY_LOWERCASE_E) {
                 // ERASE
                 strcpy(string5, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 605));
@@ -4527,18 +4546,15 @@ static int characterEditorShowOptions()
                 }
             }
 
-            windowRefresh(win);
-
+            if (keyCode != -1) {
+                redraw();
+            }
             renderPresent();
             sharedFpsLimiter.throttle();
         }
 
         windowDestroy(win);
-
-        for (index = 0; index < 5; index++) {
-            internal_free(up[index]);
-            internal_free(down[index]);
-        }
+        fontSetCurrent(oldFont);
 
         return 0;
     }
