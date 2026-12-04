@@ -317,23 +317,29 @@ static void maineHudRefreshMap()
     };
     ::maine::material_ui::texture(map, pitch, kHudMapSize, kHudMapSize,
         {0, 0, kHudMapSize, kHudMapSize}, frame, false);
-    bufferFill(map + 5 * pitch + 5, kHudMapSize - 10, kHudMapSize - 10, pitch, rgb(6, 8, 5));
+    bufferFill(map + 5 * pitch + 5, kHudMapSize - 10, kHudMapSize - 10, pitch, rgb(9, 7, 5));
 
     constexpr int center = kHudMapSize / 2;
     const int col = gDude->tile % 200;
     const int row = gDude->tile / 200;
     for (auto* obj = objectFindFirstAtElevation(gDude->elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
         if (obj->tile < 0 || (obj->flags & OBJECT_SEEN) == 0
-            || (obj->flags & OBJECT_HIDDEN) != 0 || PID_TYPE(obj->pid) != OBJ_TYPE_WALL) {
+            || (obj->flags & OBJECT_HIDDEN) != 0) {
             continue;
         }
         const int x = center - 2 * (obj->tile % 200 - col);
         const int y = center + 2 * (obj->tile / 200 - row);
         if (x >= 5 && x < kHudMapSize - 6 && y >= 5 && y < kHudMapSize - 6) {
-            bufferFill(map + y * pitch + x, 2, 2, pitch, _colorTable[18 << 10 | 19 << 5 | 12]);
+            const int type = PID_TYPE(obj->pid);
+            if (type == OBJ_TYPE_WALL) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(19, 15, 11));
+            else if (type == OBJ_TYPE_SCENERY) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(12, 13, 8));
         }
     }
-    bufferFill(map + (center - 1) * pitch + center - 1, 3, 3, pitch, _colorTable[31 << 10 | 29 << 5 | 20]);
+    // Ivory map marker, distinct from the discovered scenery.
+    for (int j = 0; j < 5; ++j) {
+        const int half = j / 2;
+        bufferFill(map + (center - 3 + j) * pitch + center - half, half * 2 + 1, 1, pitch, rgb(31, 29, 23));
+    }
     windowRefresh(gMaineMinimapWindow);
 }
 
