@@ -60,15 +60,19 @@ int skilldexOpen()
     };
     ::maine::material_ui::texture(pixels, width, width, height,
         {0, 0, width, height}, steel, false);
-    // Keep the title and interactive controls native; paint the exposed frame.
-    using namespace ::maine::true_color_ui;
-    panel(win, width, height, 0, 0, width, 10, pixels, width, ::maine::true_color_ui::steel);
-    panel(win, width, height, 0, 10, 8, height - 20, pixels + 10 * width, width, olive);
-    panel(win, width, height, width - 8, 10, 8, height - 20,
-        pixels + 10 * width + width - 8, width, olive);
-    panel(win, width, height, 0, height - 10, width, 10,
-        pixels + (height - 10) * width, width, ::maine::true_color_ui::steel);
-
+    // Paint the full background, excluding the title and all button rectangles.
+    std::vector<uint8_t> mask(width * height, 1);
+    auto protect = [&](int x, int y, int w, int h) {
+        for (int j = y; j < y + h; ++j)
+            std::fill_n(mask.data() + j * width + x, w, uint8_t(0));
+    };
+    protect(margin, 10, width - 2 * margin, 30);
+    for (int index = 0; index < static_cast<int>(skills.size()); ++index)
+        protect(margin + (index % 2) * (buttonWidth + gap),
+            42 + (index / 2) * (buttonHeight + gap), buttonWidth, buttonHeight);
+    protect(margin, 242, width - 2 * margin, 32);
+    ::maine::true_color_ui::panel(win, width, height, 0, 0, width, height,
+        pixels, width, ::maine::true_color_ui::steel, false, mask.data());
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);
     fontDrawText(pixels + 13 * width + margin, "FIELD SKILLS", width - 2 * margin,
