@@ -7,17 +7,19 @@ Use directory coastal/ on this artwork checkpoint, based on alpha32-york-playabl
 
 The activity log has now been moved out of the continuous interface bar into a separate 200x60 floating window. It uses the packaged painted log panel and keeps the existing message history, automatic scroll behavior, and tap-to-scroll callbacks. Its text is inset inside the artwork and the window follows the interface bar's existing hide/show lifecycle. Removed the old inset log frame from the shared bar. The local shell lacked `javac` and SDL headers, so validation ran on the configured GitHub Actions toolchain. Android visual/touch verification remains required.
 
-Checkpoint `9a6a3cec973d907344c5a16dfc316b93c69917b8`: GitHub Actions run `47445506024` passed full preflight, ARM64 debug APK build, APK signature verification and tester-data staging. Artifact `15899234232` contains `MFW-Coastal-debug.apk` plus its matching `patch001.dat`, `ddraw.ini` and `SHA256SUMS`; the downloaded artifact digest and each listed file checksum were verified. Android device launch, UI appearance and touch behavior remain untested. Test bundle: `MFW-Coastal-Android-test-v2.zip`.
+Live HP, AP, XP and armor class are now rendered in a separate 150x74 floating vitals panel to the left of the log. Its values and meters refresh from current character/combat state. The two cards sit beside the existing collapsible navigation cluster above the legacy interaction controls; the rest of the old bottom bar is still present.
+
+Checkpoint `47048cae29c16e47cd17c14227ec12dcd4fc7945`: GitHub Actions run `47448971617` passed full preflight, ARM64 debug APK build, APK signature verification and tester-data staging. Artifact `15902350200` contains `MFW-Coastal-debug.apk` plus matching `patch001.dat`, `ddraw.ini` and `SHA256SUMS`; downloaded artifact digest `b9d4c284e41d0e87b75275361756f3d397add26316af753de6c439bb79801064` and all included file checksums were verified. The current `MFW-Coastal-Android-test-v2.zip` Library file contains this build. Android device launch, UI appearance and touch behavior remain untested.
 
 The first integration pass uses the original painted normal, pressed and disabled faces for the shared menu buttons and HUD shortcuts. Main Menu uses the painted normal and pressed faces. The active item panel uses the same art while preserving the native item and ammo overlay. The HUD shortcuts are now a single collapsible stack on the left. Tapping the live minimap opens the existing local map and follows the same enabled state as the Map button.
 
-The bar now shows live HP, AP, XP and armor class in a painted panel, with another painted frame around the scrolling activity log. The old rolling number sprites were replaced with live text. Existing combat AP lights and the native ammo indicator still draw in their usual regions.
+The HUD now shows live HP, AP, XP and armor class in an independent painted panel, plus the independent scrollable activity-log panel above the game world. Existing interaction buttons and ammo count remain in their native input locations; the AP lamp strip has not yet been replaced.
 
 The painted window and modal frames now cover the tabbed character editor, Character Setup, normal inventory, the options and preferences windows, journal, save/load and common confirmations. Character tabs use the selected face. Dialogue Trade, Review and Party controls use labeled painted faces with their existing callbacks.
 
 The HUD shows up to four recruited companions on the current elevation with their standing sprites and live health. Tapping a card starts the existing conversation for that actor. The minimap shows location, date, and time. The local map uses the painted frame and a labeled detail toggle.
 
-Remaining work includes floating the individual bottom panels above the game world, direct companion inventory access, the remaining menu layouts and state bindings, remaining legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+Remaining work includes floating the active-equipment and contextual-action panels, direct companion inventory access, the remaining menu layouts and state bindings, replacing the AP lamp strip and other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
 
 ## UI artwork checkpoint
 
@@ -48,7 +50,7 @@ eceb46d minimap discovered scenery and warm indexed colors; 513392a masked frame
 b3c8b2f material-ui.h multiscale patina and directional shading.
 dc79f76 mainmenu.cc masked true-color background, protects navigation/title/footer.
 529fe37 menu-button.h embossed text and pressed displacement.
-Latest commits after the earlier passing runs are NOT confirmed compiled or device-tested. Inspect CI and fix failures first. No new verified APK or completed asset pack from these latest changes.
+The latest floating-vitals code was compiled and packaged by the CI run recorded above. Earlier integrations still need Android device verification; do not treat an APK build as proof of visual layout or touch behavior.
 Core files engine/src/maine/{material-ui.h,true-color-ui.h,hd-ui.h,menu-button.h}, engine/src/{svga.cc,interface.cc,mainmenu.cc,skilldex.cc,character_editor.cc,options.cc}. Existing UI renderer supports 2x RGBA window-local layers, indexed fallback and native-pixel checks; current per-frame texture allocations may need optimization. Existing menus partially converted, not full redesign. Keep source/asset changes and tests together.
 
 ## Validation gates
