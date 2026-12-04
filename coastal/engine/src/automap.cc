@@ -862,34 +862,22 @@ void automapShow(bool isInGame, bool isUsingScanner)
     }
     MaineMenuButtonArt scannerArt;
     MaineMenuButtonArt closeArt;
-    if (maineMenuButton(window, {100, 435, 136, 39},
+    if (maineMenuButton(window, {32, 435, 136, 39},
             "Scanner", KEY_LOWERCASE_S, scannerArt) == -1
-        || maineMenuButton(window, {264, 435, 136, 39},
+        || maineMenuButton(window, {187, 435, 136, 39},
             "Close", KEY_ESCAPE, closeArt) == -1) {
         windowDestroy(window);
         fontSetCurrent(oldFont);
         return;
     }
 
-    int switchBtn = buttonCreate(window,
-        457,
-        340,
-        42,
-        74,
-        -1,
-        -1,
-        KEY_LOWERCASE_L,
-        KEY_LOWERCASE_H,
-        frmImages[AUTOMAP_FRM_SWITCH_UP].getData(),
-        frmImages[AUTOMAP_FRM_SWITCH_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT | BUTTON_FLAG_0x01);
-    if (switchBtn != -1) {
-        buttonSetCallbacks(switchBtn, _gsound_toggle_butt_press_, _gsound_toggle_butt_press_);
-    }
-
-    if ((gAutomapFlags & AUTOMAP_WTH_HIGH_DETAILS) == 0) {
-        _win_set_button_rest_state(switchBtn, 1, 0);
+    constexpr int toggleDetail = 505;
+    MaineMenuButtonArt detailArt;
+    if (maineMenuButton(window, {342, 435, 136, 39},
+            "Map Detail", toggleDetail, detailArt) == -1) {
+        windowDestroy(window);
+        fontSetCurrent(oldFont);
+        return;
     }
 
     int elevation = gElevation;
@@ -915,8 +903,6 @@ void automapShow(bool isInGame, bool isUsingScanner)
 
         bool needsRefresh = false;
 
-        // FIXME: There is minor bug in the interface - pressing H/L to toggle
-        // high/low details does not update switch state.
         int keyCode = inputGetInput();
         switch (keyCode) {
         case KEY_TAB:
@@ -924,6 +910,10 @@ void automapShow(bool isInGame, bool isUsingScanner)
         case KEY_UPPERCASE_A:
         case KEY_LOWERCASE_A:
             done = true;
+            break;
+        case toggleDetail:
+            gAutomapFlags ^= AUTOMAP_WTH_HIGH_DETAILS;
+            needsRefresh = true;
             break;
         case KEY_UPPERCASE_H:
         case KEY_LOWERCASE_H:
@@ -1023,6 +1013,13 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
 
     unsigned char* windowBuffer = windowGetBuffer(window);
     blitBufferToBuffer(backgroundData, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT, AUTOMAP_WINDOW_WIDTH, windowBuffer, AUTOMAP_WINDOW_WIDTH);
+    mainePaintWindow(windowBuffer, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT);
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    fontDrawText(windowBuffer + 414 * AUTOMAP_WINDOW_WIDTH + 350,
+        (flags & AUTOMAP_WTH_HIGH_DETAILS) != 0 ? "Detail: High" : "Detail: Low",
+        125, AUTOMAP_WINDOW_WIDTH, _colorTable[32328]);
+    fontSetCurrent(oldFont);
 
     for (Object* object = objectFindFirstAtElevation(elevation); object != nullptr; object = objectFindNextAtElevation()) {
         if (object->tile == -1) {

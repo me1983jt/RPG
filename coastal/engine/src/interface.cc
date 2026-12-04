@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "actions.h"
 #include "animation.h"
 #include "art.h"
 #include "color.h"
@@ -26,13 +27,16 @@
 #include "input.h"
 #include "item.h"
 #include "kb.h"
+#include "map.h"
 #include "memory.h"
 #include "mouse.h"
 #include "object.h"
+#include "party_member.h"
 #include "platform_compat.h"
 #include "proto.h"
 #include "proto_instance.h"
 #include "proto_types.h"
+#include "scripts.h"
 #include "skill.h"
 #include "stat.h"
 #include "svga.h"
@@ -262,10 +266,142 @@ static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
 static int gMaineMinimapButton = -1;
 constexpr int kHudMapSize = 96;
+constexpr int kHudMapHeight = kHudMapSize + 43;
 constexpr int kHudShortcutWidth = 80;
 constexpr int kHudShortcutHeight = 6 * 44;
 constexpr int kHudGap = 6;
 constexpr int kHudMargin = 8;
+
+struct MaineCompanionCard {
+    int window = -1;
+    int objectId = -1;
+    int hp = -1;
+    int maxHp = -1;
+    int fid = -1;
+};
+static std::array<MaineCompanionCard, kMaineCompanionCards> gMaineCompanionCards;
+
+static bool maineCompanionVisible(const Object* actor)
+{
+    return actor != gDude && actor->tile >= 0 && actor->elevation == gDude->elevation;
+}
+
+void interfaceTalkToCompanion(int slot)
+{
+    if (!gDude || !interfaceBarEnabled() || gInterfaceBarHidden || isInCombat()
+        || slot < 0 || slot >= kMaineCompanionCards) {
+        return;
+    }
+    const auto& card = gMaineCompanionCards[slot];
+    if (card.window == -1) {
+        return;
+    }
+    for (auto* actor : get_all_party_members_objects(false)) {
+        if (actor->id == card.objectId && maineCompanionVisible(actor)) {
+            actionTalk(gDude, actor);
+            return;
+        }
+    }
+}
+
+static void maineHudClearCompanions()
+{
+    for (auto& card : gMaineCompanionCards) {
+        if (card.window != -1) {
+            windowDestroy(card.window);
+        }
+        card = MaineCompanionCard{};
+    }
+}
+
+static void maineHudRenderCompanions()
+{
+    constexpr int cardWidth = 64;
+    constexpr int cardHeight = 66;
+    int slot = 0;
+    for (auto* actor : get_all_party_members_objects(false)) {
+        if (!maineCompanionVisible(actor)) {
+            continue;
+        }
+        if (slot == kMaineCompanionCards) {
+            break;
+        }
+        const int cardIndex = slot++;
+        auto& card = gMaineCompanionCards[cardIndex];
+        if (card.window == -1) {
+            const int x = screenGetWidth() - kHudMargin - (cardIndex + 1) * cardWidth - cardIndex * kHudGap;
+            const int y = screenGetHeight() - INTERFACE_BAR_HEIGHT - cardHeight - kHudGap;
+            card.window = windowCreate(x, y, cardWidth, cardHeight, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
+            if (card.window == -1) {
+                continue;
+            }
+            if (buttonCreate(card.window, 0, 0, cardWidth, cardHeight, -1, -1, -1,
+                    kMaineFirstCompanionEvent + cardIndex, nullptr, nullptr, nullptr, 0) == -1) {
+                windowDestroy(card.window);
+                card = MaineCompanionCard{};
+                continue;
+            }
+        }
+
+        const int hp = critterGetHitPoints(actor);
+        const int maxHp = critterGetStat(actor, STAT_MAXIMUM_HIT_POINTS);
+        const int fid = buildFid(OBJ_TYPE_CRITTER, actor->fid & 0xFFF, ANIM_STAND, 0, 0);
+        if (card.objectId == actor->id && card.hp == hp && card.maxHp == maxHp && card.fid == fid) {
+            continue;
+        }
+        card.objectId = actor->id;
+        card.hp = hp;
+        card.maxHp = maxHp;
+        card.fid = fid;
+
+        static const auto panel = [] {
+            std::vector<uint8_t> art(128 * 132 * 4);
+            if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/companion.rgba", art)) {
+                art.clear();
+            }
+            return art;
+        }();
+        const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+        auto* pixels = windowGetBuffer(card.window);
+        bufferFill(pixels, cardWidth, cardHeight, cardWidth, rgb(5, 4, 3));
+        mainePaintIndexedArtwork(pixels, cardWidth, cardHeight, cardWidth, panel, 128, 132, 20, 20);
+
+        FrmImage sprite;
+        if (sprite.lock(fid) && sprite.getWidth() > 0 && sprite.getHeight() > 0) {
+            int w = std::min(40, sprite.getWidth());
+            int h = std::min(40, w * sprite.getHeight() / sprite.getWidth());
+            w = std::max(1, h * sprite.getWidth() / sprite.getHeight());
+            if (h > 0) {
+                blitBufferToBufferStretchTrans(sprite.getData(), sprite.getWidth(), sprite.getHeight(), sprite.getWidth(),
+                    pixels + 4 * cardWidth + (cardWidth - w) / 2, w, h, cardWidth);
+            }
+        }
+
+        const int font = fontGetCurrent();
+        fontSetCurrent(101);
+        if (const char* name = objectGetName(actor)) {
+            fontDrawText(pixels + 44 * cardWidth + 5, name, cardWidth - 10, cardWidth, rgb(30, 27, 21));
+        }
+        fontSetCurrent(font);
+        constexpr int trackWidth = cardWidth - 10;
+        auto* track = pixels + 58 * cardWidth + 5;
+        bufferFill(track, trackWidth, 3, cardWidth, rgb(4, 3, 2));
+        const int fill = maxHp > 0 ? trackWidth * std::clamp(hp, 0, maxHp) / maxHp : 0;
+        if (fill > 0) {
+            bufferFill(track, fill, 2, cardWidth, rgb(20, 23, 10));
+        }
+        windowShow(card.window);
+        windowRefresh(card.window);
+    }
+
+    for (; slot < kMaineCompanionCards; ++slot) {
+        auto& card = gMaineCompanionCards[slot];
+        if (card.window != -1) {
+            windowDestroy(card.window);
+            card = MaineCompanionCard{};
+        }
+    }
+}
 
 static void maineHudRenderVitals(bool redraw)
 {
@@ -356,6 +492,10 @@ static void maineHudRefreshMap()
     }
     lastRefresh = now;
     maineHudRenderVitals(false);
+    const int gameMode = GameMode::getCurrentGameMode();
+    if ((gameMode & ~(GameMode::kCombat | GameMode::kPlayerTurn)) == 0) {
+        maineHudRenderCompanions();
+    }
 
     constexpr int pitch = kHudMapSize;
     auto* map = windowGetBuffer(gMaineMinimapWindow);
@@ -396,10 +536,10 @@ static void maineHudRefreshMap()
         for (int x = 0; x < pitch; ++x)
             if (x < 5 || y < 5 || x >= pitch - 5 || y >= pitch - 5)
                 frameMask[y * pitch + x] = 1;
-    if (!::maine::true_color_ui::loadArtwork(gMaineMinimapWindow, pitch, pitch,
+    if (!::maine::true_color_ui::loadArtwork(gMaineMinimapWindow, pitch, kHudMapHeight,
             0, 0, pitch, pitch, map, pitch, "maine/art/ui/panels/minimap.rgba",
             frameMask.data(), 125, 106)) {
-        ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, pitch,
+        ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, kHudMapHeight,
             0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
             false, frameMask.data());
     }
@@ -421,8 +561,38 @@ static void maineHudRefreshMap()
             rgba[k] = uint8_t(r); rgba[k+1] = uint8_t(g); rgba[k+2] = uint8_t(b); rgba[k+3] = 255;
         }
     }
-    ::maine::true_color_ui::artwork(gMaineMinimapWindow, pitch, pitch,
+    ::maine::true_color_ui::artwork(gMaineMinimapWindow, pitch, kHudMapHeight,
         5, 5, inner, inner, map + 5 * pitch + 5, pitch, rgba);
+    constexpr int conditionsHeight = kHudMapHeight - kHudMapSize;
+    auto* conditions = map + kHudMapSize * pitch;
+    bufferFill(conditions, pitch, conditionsHeight, pitch, rgb(5, 4, 3));
+    static const auto conditionsArt = [] {
+        std::vector<uint8_t> art(160 * 104 * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/conditions.rgba", art)) {
+            art.clear();
+        }
+        return art;
+    }();
+    mainePaintIndexedArtwork(conditions, pitch, conditionsHeight, pitch, conditionsArt, 160, 104, 20, 16);
+
+    int month, day, year;
+    gameTimeGetDate(&month, &day, &year);
+    char date[20];
+    snprintf(date, sizeof(date), "%02d/%02d/%d", month, day, year);
+    const char* location = mapGetName(mapGetCurrentMap(), gDude->elevation);
+
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    const int lineHeight = fontGetLineHeight();
+    if (lineHeight <= 12) {
+        fontDrawText(conditions + 4 * pitch + 5, location ? location : "Local map",
+            pitch - 10, pitch, rgb(29, 26, 19));
+        fontDrawText(conditions + (4 + lineHeight) * pitch + 5, date,
+            pitch - 10, pitch, rgb(29, 26, 19));
+        fontDrawText(conditions + (4 + 2 * lineHeight) * pitch + 5, gameTimeGetTimeString(),
+            pitch - 10, pitch, rgb(29, 26, 19));
+    }
+    fontSetCurrent(oldFont);
     windowRefresh(gMaineMinimapWindow);
 }
 
@@ -571,7 +741,7 @@ int interfaceInit()
     }
 
     gMaineMinimapWindow = windowCreate(minimapX, kHudMargin,
-        kHudMapSize, kHudMapSize, rgb(8, 9, 6), WINDOW_HIDDEN);
+        kHudMapSize, kHudMapHeight, rgb(8, 9, 6), WINDOW_HIDDEN);
     if (gMaineMinimapWindow == -1) {
         return intface_fatal_error(-1);
     }
@@ -703,6 +873,7 @@ void interfaceFree()
         sidePanelsExit();
 
         tickersRemove(maineHudRefreshMap);
+        maineHudClearCompanions();
         displayMonitorExit();
 
         _redLightFrmImage.unlock();
@@ -864,6 +1035,7 @@ void interfaceBarHide()
     if (gInterfaceBarWindow != -1) {
         if (!gInterfaceBarHidden) {
             windowHide(gInterfaceBarWindow);
+            maineHudClearCompanions();
             if (gMaineNavigationToggleWindow != -1) {
                 windowHide(gMaineNavigationToggleWindow);
             }

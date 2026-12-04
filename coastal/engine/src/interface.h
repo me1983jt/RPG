@@ -31,6 +31,10 @@ extern int gInterfaceBarContentOffset;
 extern int gInterfaceSidePanelsImageId;
 extern bool gInterfaceSidePanelsExtendFromScreenEdge;
 
+constexpr int kMaineFirstCompanionEvent = -53;
+constexpr int kMaineCompanionCards = 4;
+void interfaceTalkToCompanion(int slot);
+
 int interfaceInit();
 void interfaceReset();
 void interfaceFree();

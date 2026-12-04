@@ -11,7 +11,9 @@ The bar now shows live HP, AP, XP and armor class in a painted panel, with anoth
 
 The painted window and modal frames now cover the tabbed character editor, Character Setup, normal inventory, the options and preferences windows, journal, save/load and common confirmations. Character tabs use the selected face. Dialogue Trade, Review and Party controls use labeled painted faces with their existing callbacks.
 
-Remaining work includes floating the individual bottom panels above the game world, recruited companion cards, the remaining menu layouts and state bindings, remaining legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+The HUD shows up to four recruited companions on the current elevation with their standing sprites and live health. Tapping a card starts the existing conversation for that actor. The minimap shows location, date, and time. The local map uses the painted frame and a labeled detail toggle.
+
+Remaining work includes floating the individual bottom panels above the game world, direct companion inventory access, the remaining menu layouts and state bindings, remaining legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
 
 ## UI artwork checkpoint
 
