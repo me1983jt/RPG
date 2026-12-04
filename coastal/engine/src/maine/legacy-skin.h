@@ -40,9 +40,9 @@ inline bool apply(int id,unsigned char* pixels,std::size_t size,int w,int h,cons
   int r=cmap[3*i]>>1,g=cmap[3*i+1]>>1,b=cmap[3*i+2]>>1;
   if(!eligible(i,r,g,b))continue;
   int l=(r+2*g+b)/4;
-  lut[i][0]=nearest(cmap,clamp5(l-3),clamp5(l-3),clamp5(l-4)); // dark gunmetal
-  lut[i][2]=nearest(cmap,clamp5(l-5),clamp5(l-5),clamp5(l-5)); // worn recess
-  lut[i][3]=nearest(cmap,clamp5(l-1),clamp5(l-1),clamp5(l-2)); // exposed metal
+  lut[i][0]=nearest(cmap,clamp5(l-2),clamp5(l-4),clamp5(l-6)); // warm dark steel
+  lut[i][2]=nearest(cmap,clamp5(l-4),clamp5(l-6),clamp5(l-7)); // worn recess
+  lut[i][3]=nearest(cmap,clamp5(l-1),clamp5(l-3),clamp5(l-5)); // exposed metal
   lut[i][1]=nearest(cmap,clamp5(l+5),clamp5(l-2),clamp5(l-5)); // rust
  }
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
