@@ -711,13 +711,6 @@ int interfaceInit()
         ::maine::material_ui::texture(gInterfaceWindowBuffer, width, width, height,
             {x, y, w, h}, steel, false, true);
     };
-    const int logWidth = 175 + offset;
-    recess(18, 19, logWidth, 70);
-    std::vector<uint8_t> logArtwork(400 * 120 * 4);
-    if (::maine::true_color_ui::readArtwork("maine/art/ui/panels/activity-log.rgba", logArtwork)) {
-        mainePaintIndexedArtwork(gInterfaceWindowBuffer + 19 * width + 18, logWidth,
-            70, width, logArtwork, 400, 120, 38, 18);
-    }
     recess(312 + offset, 11, 98, 11);
 
 
@@ -1035,6 +1028,7 @@ void interfaceBarHide()
     if (gInterfaceBarWindow != -1) {
         if (!gInterfaceBarHidden) {
             windowHide(gInterfaceBarWindow);
+            displayMonitorHide();
             maineHudClearCompanions();
             if (gMaineNavigationToggleWindow != -1) {
                 windowHide(gMaineNavigationToggleWindow);
@@ -1064,6 +1058,7 @@ void interfaceBarShow()
             interfaceRenderHitPoints(false);
             interfaceRenderArmorClass(false);
             windowShow(gInterfaceBarWindow);
+            displayMonitorShow();
             if (gMaineNavigationToggleWindow != -1) {
                 windowShow(gMaineNavigationToggleWindow);
             }

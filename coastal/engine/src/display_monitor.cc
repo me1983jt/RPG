@@ -1,6 +1,8 @@
 #include "display_monitor.h"
 
 #include <string.h>
+#include <algorithm>
+#include <vector>
 
 #include <fstream>
 
@@ -13,6 +15,9 @@
 #include "geometry.h"
 #include "input.h"
 #include "interface.h"
+#include "maine/material-ui.h"
+#include "maine/painted-button.h"
+#include "maine/true-color-ui.h"
 #include "memory.h"
 #include "sfall_config.h"
 #include "svga.h"
@@ -28,10 +33,9 @@ namespace fallout {
 // The maximum length of a string in display monitor (in characters).
 #define DISPLAY_MONITOR_LINE_LENGTH (80)
 
-#define DISPLAY_MONITOR_X (23)
-#define DISPLAY_MONITOR_Y (24)
-#define DISPLAY_MONITOR_WIDTH (167 + gInterfaceBarContentOffset)
+#define DISPLAY_MONITOR_WIDTH (200)
 #define DISPLAY_MONITOR_HEIGHT (60)
+#define DISPLAY_MONITOR_TEXT_WIDTH (162)
 
 #define DISPLAY_MONITOR_HALF_HEIGHT (DISPLAY_MONITOR_HEIGHT / 2)
 
@@ -55,6 +59,7 @@ static void consoleFileFlush();
 
 // 0x51850C
 static bool gDisplayMonitorInitialized = false;
+static int gDisplayMonitorWindow = -1;
 
 // The rectangle that display monitor occupies in the main interface window.
 //
@@ -101,36 +106,63 @@ static int gConsoleFilePrintCount = 0;
 int displayMonitorInit()
 {
     if (!gDisplayMonitorInitialized) {
+        const int panelX = 8 + 150 + 8;
+        const int panelY = std::max(8, screenGetHeight() - INTERFACE_BAR_HEIGHT - DISPLAY_MONITOR_HEIGHT - 8);
+        gDisplayMonitorWindow = windowCreate(panelX, panelY, DISPLAY_MONITOR_WIDTH,
+            DISPLAY_MONITOR_HEIGHT, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
+        if (gDisplayMonitorWindow == -1) {
+            return -1;
+        }
         gDisplayMonitorRect = {
-            DISPLAY_MONITOR_X,
-            DISPLAY_MONITOR_Y,
-            DISPLAY_MONITOR_X + DISPLAY_MONITOR_WIDTH - 1,
-            DISPLAY_MONITOR_Y + DISPLAY_MONITOR_HEIGHT - 1,
+            0,
+            0,
+            DISPLAY_MONITOR_WIDTH - 1,
+            DISPLAY_MONITOR_HEIGHT - 1,
         };
 
         int oldFont = fontGetCurrent();
         fontSetCurrent(DISPLAY_MONITOR_FONT);
 
         gDisplayMonitorLinesCapacity = DISPLAY_MONITOR_LINES_CAPACITY;
-        _max_disp = DISPLAY_MONITOR_HEIGHT / fontGetLineHeight();
+        _max_disp = (DISPLAY_MONITOR_HEIGHT - 18) / std::max(1, fontGetLineHeight());
         _disp_start = 0;
         _disp_curr = 0;
         fontSetCurrent(oldFont);
 
         gDisplayMonitorBackgroundFrmData = (unsigned char*)internal_malloc(DISPLAY_MONITOR_WIDTH * DISPLAY_MONITOR_HEIGHT);
         if (gDisplayMonitorBackgroundFrmData == nullptr) {
+            windowDestroy(gDisplayMonitorWindow);
+            gDisplayMonitorWindow = -1;
             return -1;
         }
 
-        _intface_full_width = gInterfaceBarWidth;
-        auto* background = windowGetBuffer(gInterfaceBarWindow);
-        blitBufferToBuffer(background + _intface_full_width * DISPLAY_MONITOR_Y + DISPLAY_MONITOR_X,
-            DISPLAY_MONITOR_WIDTH, DISPLAY_MONITOR_HEIGHT, _intface_full_width,
-            gDisplayMonitorBackgroundFrmData, DISPLAY_MONITOR_WIDTH);
+        _intface_full_width = DISPLAY_MONITOR_WIDTH;
+        auto* background = windowGetBuffer(gDisplayMonitorWindow);
+        if (background == nullptr) {
+            windowDestroy(gDisplayMonitorWindow);
+            gDisplayMonitorWindow = -1;
+            internal_free(gDisplayMonitorBackgroundFrmData);
+            gDisplayMonitorBackgroundFrmData = nullptr;
+            return -1;
+        }
+        const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+        const ::maine::material_ui::Colors steel{
+            rgb(4, 3, 2), rgb(10, 7, 5), rgb(15, 11, 8), rgb(5, 4, 3),
+            rgb(15, 8, 4), rgb(20, 12, 7), 0, 0, 0, rgb(21, 16, 10)
+        };
+        ::maine::material_ui::texture(background, DISPLAY_MONITOR_WIDTH, DISPLAY_MONITOR_WIDTH,
+            DISPLAY_MONITOR_HEIGHT, {0, 0, DISPLAY_MONITOR_WIDTH, DISPLAY_MONITOR_HEIGHT}, steel, false);
+        std::vector<uint8_t> panel(400 * 120 * 4);
+        if (::maine::true_color_ui::readArtwork("maine/art/ui/panels/activity-log.rgba", panel)) {
+            mainePaintIndexedArtwork(background, DISPLAY_MONITOR_WIDTH, DISPLAY_MONITOR_HEIGHT,
+                DISPLAY_MONITOR_WIDTH, panel, 400, 120, 38, 18);
+        }
+        blitBufferToBuffer(background, DISPLAY_MONITOR_WIDTH, DISPLAY_MONITOR_HEIGHT,
+            DISPLAY_MONITOR_WIDTH, gDisplayMonitorBackgroundFrmData, DISPLAY_MONITOR_WIDTH);
 
-        gDisplayMonitorScrollUpButton = buttonCreate(gInterfaceBarWindow,
-            DISPLAY_MONITOR_X,
-            DISPLAY_MONITOR_Y,
+        gDisplayMonitorScrollUpButton = buttonCreate(gDisplayMonitorWindow,
+            0,
+            0,
             DISPLAY_MONITOR_WIDTH,
             DISPLAY_MONITOR_HALF_HEIGHT,
             -1,
@@ -149,9 +181,9 @@ int displayMonitorInit()
                 nullptr);
         }
 
-        gDisplayMonitorScrollDownButton = buttonCreate(gInterfaceBarWindow,
-            DISPLAY_MONITOR_X,
-            DISPLAY_MONITOR_Y + DISPLAY_MONITOR_HALF_HEIGHT,
+        gDisplayMonitorScrollDownButton = buttonCreate(gDisplayMonitorWindow,
+            0,
+            DISPLAY_MONITOR_HALF_HEIGHT,
             DISPLAY_MONITOR_WIDTH,
             DISPLAY_MONITOR_HEIGHT - DISPLAY_MONITOR_HALF_HEIGHT,
             -1,
@@ -203,6 +235,13 @@ void displayMonitorExit()
         consoleFileExit();
 
         internal_free(gDisplayMonitorBackgroundFrmData);
+        gDisplayMonitorBackgroundFrmData = nullptr;
+        if (gDisplayMonitorWindow != -1) {
+            windowDestroy(gDisplayMonitorWindow);
+            gDisplayMonitorWindow = -1;
+        }
+        gDisplayMonitorScrollUpButton = -1;
+        gDisplayMonitorScrollDownButton = -1;
         gDisplayMonitorInitialized = false;
     }
 }
@@ -238,7 +277,7 @@ void displayMonitorAddMessage(char* str)
     // TODO: Refactor these two loops.
     char* v1 = nullptr;
     while (true) {
-        while (fontGetStringWidth(str) < DISPLAY_MONITOR_WIDTH - _max_disp - knobWidth) {
+        while (fontGetStringWidth(str) < DISPLAY_MONITOR_TEXT_WIDTH - knobWidth) {
             char* temp = gDisplayMonitorLines[_disp_start];
             int length;
             if (knob != '\0') {
@@ -325,12 +364,11 @@ static void displayMonitorRefresh()
         return;
     }
 
-    unsigned char* buf = windowGetBuffer(gInterfaceBarWindow);
+    unsigned char* buf = windowGetBuffer(gDisplayMonitorWindow);
     if (buf == nullptr) {
         return;
     }
 
-    buf += _intface_full_width * DISPLAY_MONITOR_Y + DISPLAY_MONITOR_X;
     blitBufferToBuffer(gDisplayMonitorBackgroundFrmData,
         DISPLAY_MONITOR_WIDTH,
         DISPLAY_MONITOR_HEIGHT,
@@ -343,7 +381,9 @@ static void displayMonitorRefresh()
 
     for (int index = 0; index < _max_disp; index++) {
         int stringIndex = (_disp_curr + gDisplayMonitorLinesCapacity + index - _max_disp) % gDisplayMonitorLinesCapacity;
-        fontDrawText(buf + index * _intface_full_width * fontGetLineHeight(), gDisplayMonitorLines[stringIndex], DISPLAY_MONITOR_WIDTH, _intface_full_width, _colorTable[(27 << 10) | (26 << 5) | 20]);
+        fontDrawText(buf + (9 + index * fontGetLineHeight()) * _intface_full_width + 19,
+            gDisplayMonitorLines[stringIndex], DISPLAY_MONITOR_TEXT_WIDTH, _intface_full_width,
+            _colorTable[(27 << 10) | (26 << 5) | 20]);
 
         // Even though the display monitor is rectangular, it's graphic is not.
         // To give a feel of depth it's covered by some metal canopy and
@@ -353,7 +393,7 @@ static void displayMonitorRefresh()
         buf++;
     }
 
-    windowRefreshRect(gInterfaceBarWindow, &gDisplayMonitorRect);
+    windowRefreshRect(gDisplayMonitorWindow, &gDisplayMonitorRect);
     fontSetCurrent(oldFont);
 }
 
@@ -410,6 +450,21 @@ void displayMonitorEnable()
         buttonEnable(gDisplayMonitorScrollDownButton);
         buttonEnable(gDisplayMonitorScrollUpButton);
         gDisplayMonitorEnabled = true;
+    }
+}
+
+void displayMonitorHide()
+{
+    if (gDisplayMonitorWindow != -1) {
+        windowHide(gDisplayMonitorWindow);
+    }
+}
+
+void displayMonitorShow()
+{
+    if (gDisplayMonitorWindow != -1) {
+        windowShow(gDisplayMonitorWindow);
+        displayMonitorRefresh();
     }
 }
 

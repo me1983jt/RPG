@@ -5,6 +5,8 @@ Use directory coastal/ on this artwork checkpoint, based on alpha32-york-playabl
 
 ## UI integration progress
 
+The activity log has now been moved out of the continuous interface bar into a separate 200x60 floating window. It uses the packaged painted log panel and keeps the existing message history, automatic scroll behavior, and tap-to-scroll callbacks. Its text is inset inside the artwork and the window follows the interface bar's existing hide/show lifecycle. Removed the old inset log frame from the shared bar. Local preflight C++ tests, data audits and the 55-artwork audit passed; this container has only a JRE (no `javac`) and lacks SDL headers, so the complete preflight and native compile need the Android CI workflow. Android visual/touch verification remains required.
+
 The first integration pass uses the original painted normal, pressed and disabled faces for the shared menu buttons and HUD shortcuts. Main Menu uses the painted normal and pressed faces. The active item panel uses the same art while preserving the native item and ammo overlay. The HUD shortcuts are now a single collapsible stack on the left. Tapping the live minimap opens the existing local map and follows the same enabled state as the Map button.
 
 The bar now shows live HP, AP, XP and armor class in a painted panel, with another painted frame around the scrolling activity log. The old rolling number sprites were replaced with live text. Existing combat AP lights and the native ammo indicator still draw in their usual regions.

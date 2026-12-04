@@ -9,6 +9,8 @@ void displayMonitorExit();
 void displayMonitorAddMessage(char* string);
 void displayMonitorDisable();
 void displayMonitorEnable();
+void displayMonitorHide();
+void displayMonitorShow();
 
 } // namespace fallout
 
