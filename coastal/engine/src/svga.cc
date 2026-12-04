@@ -26,6 +26,7 @@ static void destroyRenderer();
 static void createEnhancedTexture();
 static void freeEnhancedTexture();
 static bool enhancedRequested = true;
+static bool trueColorUiRequested = true;
 static SDL_Texture* enhancedTexture = nullptr;
 static SDL_Texture* hdTexture = nullptr;
 static int hdWidth=0,hdHeight=0;
@@ -123,6 +124,8 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
             int enabled;
             if (configGetInt(&graphicsConfig, "Maine", "EnhancedDisplay", &enabled))
                 enhancedRequested = enabled != 0;
+            if (configGetInt(&graphicsConfig, "Maine", "TrueColorUI", &enabled))
+                trueColorUiRequested = enabled != 0;
         }
         configFree(&graphicsConfig);
     }
@@ -522,7 +525,8 @@ static void renderHdPlayer() {
 
 // Present HD window cells only where the native window remains visible.
 static void renderHdWindows() {
-    if (!enhancedRequested || !gSdlSurface || SDL_MUSTLOCK(gSdlSurface)) return;
+    // True-color UI is independent of optional 2x world scaling.
+    if (!trueColorUiRequested || !gSdlSurface || SDL_MUSTLOCK(gSdlSurface)) return;
     const auto* pal=gSdlSurface->format->palette;
     if (!pal || pal->ncolors<256) return;
     const auto* screen=static_cast<const uint8_t*>(gSdlSurface->pixels);
