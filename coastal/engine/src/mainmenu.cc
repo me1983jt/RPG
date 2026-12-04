@@ -1,4 +1,5 @@
 #include "maine/material-ui.h"
+#include "maine/true-color-ui.h"
 #include "mainmenu.h"
 
 #include <algorithm>
@@ -123,6 +124,19 @@ int mainMenuWindowInit()
     const int buttonWidth = std::min(width / 2, 460);
     const int buttonHeight = std::clamp((height - 112) / MAIN_MENU_BUTTON_COUNT - 6, 44, 70);
     const int x = (width - buttonWidth) / 2;
+    // Protect title, footer and the complete interactive button column.
+    if (width <= 1024 && height <= 768) {
+        std::vector<uint8_t> mask(size_t(width) * height, 1);
+        for (int y = 0; y < height; ++y)
+            for (int px = 0; px < width; ++px)
+                if ((y >= 24 && y < 76) || y >= height - 32 ||
+                    (px >= x && px < x + buttonWidth && y >= 78 &&
+                     y < 78 + MAIN_MENU_BUTTON_COUNT * (buttonHeight + 6)))
+                    mask[size_t(y) * width + px] = 0;
+        ::maine::true_color_ui::panel(gMainMenuWindow, width, height,
+            0, 0, width, height, gMainMenuWindowBuffer, width,
+            ::maine::true_color_ui::wood, false, mask.data());
+    }
     fontSetCurrent(103);
     const char* fallbackLabels[] = {"Intro", "New game", "Load game", "Options", "Credits", "Exit"};
     for (int index = 0; index < MAIN_MENU_BUTTON_COUNT; ++index) {
