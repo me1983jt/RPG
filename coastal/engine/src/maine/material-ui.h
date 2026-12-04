@@ -29,7 +29,7 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
   else {
    const int right=r.w-1-u, bottom=r.h-1-v;
    const int dx=std::min(u,right), dy=std::min(v,bottom);
-   const int radius=std::min({7,r.w/4,r.h/4});
+   const int radius=std::min({10,r.w/4,r.h/4});
    int edge=std::min(dx,dy);
    if (dx<radius && dy<radius) {
     const int cornerX=radius-dx, cornerY=radius-dy;
@@ -42,23 +42,16 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
    if (edge==0) p=c.edge;
    else if (edge==1) p=(raised && (v<bottom || u<right))?c.rustLight:c.oliveDark;
    else if (edge==2) p=raised?c.oliveLight:c.oliveDark;
-   else if (raised && edge>=3) {
-    const int patina=weathering(u,v,22);
-    const int wear=(patina*3+weathering(u,v,6))/4;
-    const int grain=static_cast<int>(n&31u)-16;
-    if (wear+grain<91) p=c.oliveDark;
-    else if (wear+grain>174) p=c.oliveLight;
-
-    // Oxidation collects near seams and breaks into small pits over the plate.
-    const int corrosion=weathering(u+13,v+29,9)+grain;
-    if (patina<129 && corrosion>215 && (edge<10 || patina<84)) {
-     p=(n%7==0)?c.rustLight:c.rust;
-    }
+   else if (raised) {
+    // Keep the face quiet. Pits break up the surface at native resolution.
+    if (n%59==0) p=c.oliveDark;
+    else if (n%83==0) p=c.oliveLight;
+    if (edge<7 && n%9<3 && weathering(u+13,v+29,9)>168) p=c.rust;
    }
    if (raised && edge>=1 && edge<=3 && hash(u/5,v/3)%17==0) p=edge==1?c.rustLight:c.rust;
    if (selected && raised && edge==2) p=c.rivet;
   }
-  if(enabled&&r.w>=24&&r.h>=18&&(u==5||u==r.w-6)&&(v==5||v==r.h-6))p=c.rivet;
+  if(enabled&&r.w>=24&&r.h>=18&&(u==6||u==r.w-7)&&(v==6||v==r.h-7))p=c.rivet;
   b[y*pitch+x]=p;
  }
 }
