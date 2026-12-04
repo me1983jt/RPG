@@ -10,7 +10,7 @@ inline RGB shade(RGB c,int delta) {
 }
 // Generate a true-color material layer with a native indexed fallback.
 // Caller supplies the final native background before drawing text/buttons.
-inline bool panel(int owner,int ww,int wh,int x,int y,int w,int h,const uint8_t* native,int pitch,RGB base,bool pressed=false) {
+inline bool panel(int owner,int ww,int wh,int x,int y,int w,int h,const uint8_t* native,int pitch,RGB base,bool pressed=false,const uint8_t* mask=nullptr) {
  if(!native||w<2||h<2||w>1024||h>768||pitch<w||ww<1||wh<1||ww>1024||wh>768||x<0||y<0||w>ww-x||h>wh-y)return false;
  std::vector<uint8_t> rgba(size_t(w)*h*16);
  for(int j=0;j<h*2;++j)for(int i=0;i<w*2;++i){
@@ -21,7 +21,7 @@ inline bool panel(int owner,int ww,int wh,int x,int y,int w,int h,const uint8_t*
   light+=edge<2?-35:edge<5?(j<h?22:-22):0;
   RGB c=shade(base,light);
   size_t k=(size_t(j)*w*2+i)*4;
-  rgba[k]=c.r;rgba[k+1]=c.g;rgba[k+2]=c.b;rgba[k+3]=255;
+  rgba[k]=c.r;rgba[k+1]=c.g;rgba[k+2]=c.b;rgba[k+3]=mask && !mask[size_t(j/2)*w+i/2] ? 0 : 255;
  }
  std::vector<hd_ui::Pixel> pixels;
  return hd_ui::capture(rgba,w,h,native,pitch,pixels)&&hd_ui::put(owner,ww,wh,x,y,w,h,pixels);
