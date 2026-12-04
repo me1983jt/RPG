@@ -1393,8 +1393,8 @@ static int lsgWindowInit(int windowType)
     gLoadSaveWindowBuffer = windowGetBuffer(gLoadSaveWindow);
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(8, 8, 7), rgb(13, 12, 10), rgb(4, 4, 3),
-        rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     ::maine::material_ui::texture(gLoadSavePanelBackground, LS_WINDOW_WIDTH,
         LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, {0, 0, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT}, metal, false);
@@ -2078,8 +2078,8 @@ static void _DrawInfoBox(int slot)
     constexpr int panelHeight = 80;
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(7, 7, 6), rgb(11, 11, 10), rgb(4, 5, 4),
-        rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     ::maine::material_ui::texture(gLoadSaveWindowBuffer, LS_WINDOW_WIDTH,
         LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, {panelX, panelY, panelWidth, panelHeight}, metal, false);
@@ -2182,8 +2182,8 @@ static int _GetComment(int slot)
     const int dialogHeight = windowGetHeight(window);
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(8, 8, 7), rgb(13, 12, 10), rgb(4, 4, 3),
-        rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     ::maine::material_ui::texture(windowBuffer, dialogWidth, dialogWidth, dialogHeight,
         {0, 0, dialogWidth, dialogHeight}, metal, false);

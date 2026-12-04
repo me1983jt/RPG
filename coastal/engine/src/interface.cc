@@ -310,9 +310,12 @@ static void maineHudRefreshMap()
     constexpr int pitch = kHudMapSize;
     auto* map = windowGetBuffer(gMaineMinimapWindow);
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    bufferFill(map, kHudMapSize, kHudMapSize, pitch, rgb(5, 5, 4));
-    bufferDrawRect(map, pitch, 1, 1, kHudMapSize - 2, kHudMapSize - 2, rgb(18, 15, 10));
-    bufferDrawRect(map, pitch, 3, 3, kHudMapSize - 4, kHudMapSize - 4, rgb(11, 10, 8));
+    const ::maine::material_ui::Colors frame{
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
+    };
+    ::maine::material_ui::texture(map, pitch, kHudMapSize, kHudMapSize,
+        {0, 0, kHudMapSize, kHudMapSize}, frame, false);
     bufferFill(map + 5 * pitch + 5, kHudMapSize - 10, kHudMapSize - 10, pitch, rgb(6, 8, 5));
 
     constexpr int center = kHudMapSize / 2;
@@ -429,8 +432,8 @@ int interfaceInit()
     const int offset = gInterfaceBarContentOffset;
     ::maine::material_ui::texture(gInterfaceWindowBuffer, width, width, height, {0, 0, width, height}, steel, false);
     auto recess = [&](int x, int y, int w, int h) {
-        bufferFill(gInterfaceWindowBuffer + y * width + x, w, h, width, steel.edge);
-        bufferFill(gInterfaceWindowBuffer + (y + 1) * width + x + 1, w - 2, h - 2, width, steel.oliveDark);
+        ::maine::material_ui::texture(gInterfaceWindowBuffer, width, width, height,
+            {x, y, w, h}, steel, false, true);
     };
     recess(18, 19, 174 + offset, 70);
     recess(312 + offset, 11, 98, 11);

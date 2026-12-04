@@ -284,8 +284,8 @@ static int optionsWindowInit()
     const int panelHeight = _optionsFrmImages[OPTIONS_WINDOW_FRM_BACKGROUND].getHeight() + extraHeight;
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(7, 7, 6), rgb(11, 11, 10), rgb(4, 5, 4),
-        rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     ::maine::material_ui::texture(gOptionsWindowBuffer, panelWidth, panelWidth, panelHeight,
         {0, 0, panelWidth, panelHeight}, metal, false);

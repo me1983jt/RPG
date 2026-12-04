@@ -767,8 +767,8 @@ static bool _setup_inventory(int inventoryWindowType)
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
             const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
             const ::maine::material_ui::Colors metal{
-                rgb(5, 5, 4), rgb(8, 8, 7), rgb(13, 12, 10), rgb(4, 4, 3),
-                rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
+                rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+                rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
             };
             const int width = windowDescription->width;
             const int height = windowDescription->height;
@@ -1580,8 +1580,8 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
 
         const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
         const ::maine::material_ui::Colors metal{
-            rgb(5, 5, 4), rgb(7, 7, 6), rgb(11, 11, 9), rgb(4, 4, 3),
-            rgb(12, 7, 4), rgb(16, 9, 5), 0, 0, 0, rgb(18, 15, 10)
+            rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+            rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
         };
         const int height = windowGetHeight(gInventoryWindow);
         const auto slot = [&](int x, int y, int width, int rowHeight) {
@@ -2850,8 +2850,8 @@ static void inventoryRenderSummary()
 
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(6, 6, 5), rgb(10, 10, 8), rgb(4, 4, 3),
-        rgb(12, 7, 4), rgb(16, 9, 5), 0, 0, 0, rgb(18, 15, 10)
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     ::maine::material_ui::texture(windowBuffer, INVENTORY_WINDOW_WIDTH,
         INVENTORY_WINDOW_WIDTH, windowGetHeight(gInventoryWindow),

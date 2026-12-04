@@ -24,7 +24,7 @@ inline int maineMenuButton(int window, ::maine::material_ui::Rect rect,
     }
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
-        rgb(5, 5, 4), rgb(8, 8, 7), rgb(13, 12, 10), rgb(5, 5, 4),
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
         rgb(12, 7, 4), rgb(17, 10, 5), 0, 0, 0, rgb(18, 15, 10)
     };
     const int oldFont = fontGetCurrent();
