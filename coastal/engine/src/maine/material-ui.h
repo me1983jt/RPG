@@ -4,6 +4,16 @@ namespace maine::material_ui {
 struct Rect {int x,y,w,h;};
 struct Colors {unsigned char edge,olive,oliveLight,oliveDark,rust,rustLight,pine,pineLight,pineDark,rivet;};
 inline unsigned hash(unsigned x,unsigned y){unsigned n=x*374761393u+y*668265263u;n=(n^(n>>13))*1274126177u;return n^(n>>16);}
+inline int weathering(int x, int y, int scale)
+{
+ const int cellX=x/scale, cellY=y/scale;
+ const int weightX=x%scale, weightY=y%scale;
+ const auto sample=[](int u,int v){return static_cast<int>(hash(u,v)&255u);};
+ const int top=sample(cellX,cellY)*(scale-weightX)+sample(cellX+1,cellY)*weightX;
+ const int bottom=sample(cellX,cellY+1)*(scale-weightX)+sample(cellX+1,cellY+1)*weightX;
+ return (top*(scale-weightY)+bottom*weightY)/(scale*scale);
+}
+
 inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool wood,bool pressed=false,bool selected=false,bool enabled=true){
  if(!b||w<=0||h<=0||pitch<w||r.w<2||r.h<2)return;
  for(int y=std::max(0,r.y);y<std::min(h,r.y+r.h);++y)for(int x=std::max(0,r.x);x<std::min(w,r.x+r.w);++x){
@@ -17,7 +27,19 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
    p=raised?c.olive:c.oliveDark;
    if (raised && (v==1||u==1)) p=c.oliveLight;
    else if (right==1||bottom==1) p=c.oliveDark;
-   else if (edge>=5 && hash(u/9,v)%53==0) p=raised?c.oliveLight:c.oliveDark;
+   else if (raised && edge>=3) {
+    const int patina=weathering(u,v,22);
+    const int wear=(patina*3+weathering(u,v,6))/4;
+    const int grain=static_cast<int>(n&31u)-16;
+    if (wear+grain<91) p=c.oliveDark;
+    else if (wear+grain>174) p=c.oliveLight;
+
+    // Oxidation collects near seams and breaks into small pits over the plate.
+    const int corrosion=weathering(u+13,v+29,9)+grain;
+    if (patina<129 && corrosion>215 && (edge<10 || patina<84)) {
+     p=(n%7==0)?c.rustLight:c.rust;
+    }
+   }
    if (raised && edge<=3 && hash(u/5,v/3)%17==0) p=edge==1?c.rustLight:c.rust;
    if (selected && raised && edge==2) p=c.rivet;
   }
