@@ -12,6 +12,7 @@
 #include "interface.h"
 #include "kb.h"
 #include "maine/menu-button.h"
+#include "maine/true-color-ui.h"
 #include "map.h"
 #include "object.h"
 #include "skill.h"
@@ -59,6 +60,15 @@ int skilldexOpen()
     };
     ::maine::material_ui::texture(pixels, width, width, height,
         {0, 0, width, height}, steel, false);
+    // Keep the title and interactive controls native; paint the exposed frame.
+    using namespace ::maine::true_color_ui;
+    panel(win, width, height, 0, 0, width, 10, pixels, width, ::maine::true_color_ui::steel);
+    panel(win, width, height, 0, 10, 8, height - 20, pixels + 10 * width, width, olive);
+    panel(win, width, height, width - 8, 10, 8, height - 20,
+        pixels + 10 * width + width - 8, width, olive);
+    panel(win, width, height, 0, height - 10, width, 10,
+        pixels + (height - 10) * width, width, ::maine::true_color_ui::steel);
+
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);
     fontDrawText(pixels + 13 * width + margin, "FIELD SKILLS", width - 2 * margin,
