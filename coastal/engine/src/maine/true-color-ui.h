@@ -8,6 +8,13 @@ inline constexpr RGB olive{80,88,61}, steel{48,56,59}, rust{136,81,55}, wood{105
 inline RGB shade(RGB c,int delta) {
  return {uint8_t(std::clamp(int(c.r)+delta,0,255)),uint8_t(std::clamp(int(c.g)+delta,0,255)),uint8_t(std::clamp(int(c.b)+delta,0,255))};
 }
+// Register decoded 2x RGBA artwork without palette quantization.
+inline bool artwork(int owner,int ww,int wh,int x,int y,int w,int h,
+ const uint8_t* native,int pitch,const std::vector<uint8_t>& rgba) {
+ std::vector<hd_ui::Pixel> pixels;
+ return hd_ui::capture(rgba,w,h,native,pitch,pixels)
+     && hd_ui::put(owner,ww,wh,x,y,w,h,pixels);
+}
 // Generate a true-color material layer with a native indexed fallback.
 // Caller supplies the final native background before drawing text/buttons.
 inline bool panel(int owner,int ww,int wh,int x,int y,int w,int h,const uint8_t* native,int pitch,RGB base,bool pressed=false,const uint8_t* mask=nullptr) {
