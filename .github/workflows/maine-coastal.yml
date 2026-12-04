@@ -1,0 +1,41 @@
+name: Build Maine Coastal APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Run coastal preflight
+        working-directory: coastal
+        run: python3 tests/preflight.py
+      - name: Install Android tools
+        run: sdkmanager 'platforms;android-32' 'build-tools;32.0.0' 'ndk;23.1.7779620' 'cmake;3.22.1'
+      - name: Build ARM64 debug APK
+        working-directory: coastal/engine/os/android
+        run: bash gradlew --no-daemon assembleDebug
+      - name: Verify and stage tester files
+        run: |
+          APK=coastal/engine/os/android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/32.0.0/apksigner" verify --verbose "$APK"
+          unzip -Z1 "$APK" | grep -Fx 'lib/arm64-v8a/libfallout2-ce.so'
+          mkdir -p tester/Game-Data
+          cp "$APK" tester/MFW-Coastal-debug.apk
+          cp coastal/Game-Data/{patch001.dat,ddraw.ini} tester/Game-Data/
+          cd tester
+          sha256sum MFW-Coastal-debug.apk Game-Data/{patch001.dat,ddraw.ini} > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MFW-Coastal-Android-${{ github.sha }}
+          path: tester/
+          if-no-files-found: error
