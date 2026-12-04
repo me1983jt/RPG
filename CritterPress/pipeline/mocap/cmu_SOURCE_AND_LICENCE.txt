@@ -1,0 +1,9 @@
+Motion source: CMU Graphics Lab Motion Capture Database, subject 08, trial 01 ("walk"), 120 fps.
+  http://mocap.cs.cmu.edu/  (BVH conversion by B. Hahne / cgspeed, mirrored at https://github.com/una-dinosauria/cmu-mocap)
+Licence (from the database's own terms, quoted in READMEFIRST.txt of the BVH release):
+  "This data is free for use in research and commercial projects worldwide."
+  Requested acknowledgment: "The data used in this project was obtained from mocap.cs.cmu.edu.
+  The database was created with funding from NSF EIA-0196217."
+Used here: one gait cycle (BVH frames 78-200, 1.02 s) extracted by mocap_cycle.py, loop-closed, time-scaled to the
+vanilla 8 frames @ 10 fps and stride-scaled to the vanilla HMJMPSAB pace, then retargeted (act_walk_mocap.py) onto the
+MPFB game_engine rig. No vanilla pixels are used.

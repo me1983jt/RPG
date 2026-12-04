@@ -1,0 +1,9 @@
+MakeHuman system assets and MPFB2 (MakeHuman Plugin For Blender 2) assets
+used for the body, skin, eyes, brows, hair, clothes and shoes in the bundled
+GLB models are published as CC0 (public domain / Creative Commons Zero).
+
+See: https://github.com/makehumancommunity/ and the MPFB2 / MakeHuman asset licence notices.
+
+This repo does not include the MakeHuman application or the full asset pack,
+only models exported from those CC0 assets plus original clothing pieces
+(hood, cap, hat, scarf, jacket shell) modelled for this project.

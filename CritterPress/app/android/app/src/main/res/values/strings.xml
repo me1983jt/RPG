@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Critter Press</string>
+    <string name="title_activity_main">Critter Press</string>
+    <string name="package_name">com.me1983jt.critterpress</string>
+    <string name="custom_url_scheme">com.me1983jt.critterpress</string>
+</resources>
