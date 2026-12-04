@@ -573,6 +573,7 @@ static int pipboyWindowInit(int intent)
             PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT, rect, metal, false);
     };
     plate({0, 0, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT});
+    mainePaintWindow(gPipboyWindowBuffer, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT);
     plate({12, 45, 224, 423});
     plate({242, 42, 386, 422});
     bufferFill(gPipboyWindowBuffer + PIPBOY_WINDOW_CONTENT_VIEW_Y * PIPBOY_WINDOW_WIDTH

@@ -773,6 +773,7 @@ static bool _setup_inventory(int inventoryWindowType)
             const int width = windowDescription->width;
             const int height = windowDescription->height;
             ::maine::material_ui::texture(dest, width, width, height, {0, 0, width, height}, metal, false);
+            mainePaintWindow(dest, width, height);
             ::maine::material_ui::texture(dest, width, width, height,
                 {INVENTORY_PC_BODY_VIEW_X - 4, INVENTORY_PC_BODY_VIEW_Y - 4,
                     INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8},

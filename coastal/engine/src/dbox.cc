@@ -190,6 +190,7 @@ int showDialogBox(const char* title, const char** body, int bodyLength, int x, i
 
     unsigned char* windowBuf = windowGetBuffer(win);
     memcpy(windowBuf, backgroundFrmImage.getData(), backgroundFrmImage.getWidth() * backgroundFrmImage.getHeight());
+    mainePaintWindow(windowBuf, backgroundFrmImage.getWidth(), backgroundFrmImage.getHeight(), true);
 
     MaineMenuButtonArt confirmArt;
     MaineMenuButtonArt secondaryArt;

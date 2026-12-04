@@ -289,6 +289,7 @@ static int optionsWindowInit()
     };
     ::maine::material_ui::texture(gOptionsWindowBuffer, panelWidth, panelWidth, panelHeight,
         {0, 0, panelWidth, panelHeight}, metal, false);
+    mainePaintWindow(gOptionsWindowBuffer, panelWidth, panelHeight, true);
     fontSetCurrent(103);
 
     const int buttonWidth = _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getWidth();
@@ -307,6 +308,8 @@ static int optionsWindowInit()
             auto* pixels = _opbtns[index + state];
             ::maine::material_ui::texture(pixels, buttonWidth, buttonWidth, buttonHeight,
                 {0, 0, buttonWidth, buttonHeight}, metal, false, state != 0);
+            mainePaintButton(pixels, buttonWidth, buttonHeight,
+                state ? MaineButtonState::Pressed : MaineButtonState::Normal);
             if (textY >= 0) {
                 fontDrawText(pixels + buttonWidth * textY + textX, text,
                     buttonWidth - textX - 4, buttonWidth, rgb(30, 27, 21));

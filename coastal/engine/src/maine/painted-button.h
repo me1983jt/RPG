@@ -7,7 +7,7 @@
 
 namespace fallout {
 
-enum class MaineButtonState { Normal, Pressed, Disabled };
+enum class MaineButtonState { Normal, Pressed, Disabled, Selected };
 
 inline void mainePaintIndexedArtwork(unsigned char* pixels, int width, int height, int pitch,
     const std::vector<uint8_t>& image, int sourceWidth, int sourceHeight,
@@ -41,9 +41,28 @@ inline void mainePaintIndexedArtwork(unsigned char* pixels, int width, int heigh
     }
 }
 
+// Draw over existing native panel buffers before labels and hit targets are added.
+inline void mainePaintWindow(unsigned char* pixels, int width, int height, bool modal = false)
+{
+    const auto load = [](const char* path, int w, int h) {
+        std::vector<uint8_t> art(static_cast<size_t>(w) * h * 4);
+        if (!::maine::true_color_ui::readArtwork(path, art)) {
+            art.clear();
+        }
+        return art;
+    };
+    static const auto window = load("maine/art/ui/panels/window.rgba", 640, 420);
+    static const auto dialog = load("maine/art/ui/panels/modal.rgba", 520, 272);
+    if (modal) {
+        mainePaintIndexedArtwork(pixels, width, height, width, dialog, 520, 272, 32, 20);
+    } else {
+        mainePaintIndexedArtwork(pixels, width, height, width, window, 640, 420, 38, 34);
+    }
+}
+
 // Convert the painted faces to the active palette so the native button manager
 // can switch states and redraw them through its normal input path.
-inline void mainePaintButton(unsigned char* pixels, int width, int height, MaineButtonState state)
+inline void mainePaintButton(unsigned char* pixels, int width, int height, MaineButtonState state, int pitch = 0)
 {
     constexpr int sourceWidth = 320;
     constexpr int sourceHeight = 80;
@@ -51,6 +70,7 @@ inline void mainePaintButton(unsigned char* pixels, int width, int height, Maine
         "maine/art/ui/controls/normal.rgba",
         "maine/art/ui/controls/pressed.rgba",
         "maine/art/ui/controls/disabled.rgba",
+        "maine/art/ui/controls/selected.rgba",
     };
     static const auto faces = [&] {
         std::array<std::vector<uint8_t>, paths.size()> images;
@@ -68,7 +88,7 @@ inline void mainePaintButton(unsigned char* pixels, int width, int height, Maine
         return;
     }
 
-    mainePaintIndexedArtwork(pixels, width, height, width, image, sourceWidth, sourceHeight, 36, 16);
+    mainePaintIndexedArtwork(pixels, width, height, pitch ? pitch : width, image, sourceWidth, sourceHeight, 36, 16);
 }
 
 } // namespace fallout

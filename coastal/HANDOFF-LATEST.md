@@ -9,7 +9,9 @@ The first integration pass uses the original painted normal, pressed and disable
 
 The bar now shows live HP, AP, XP and armor class in a painted panel, with another painted frame around the scrolling activity log. The old rolling number sprites were replaced with live text. Existing combat AP lights and the native ammo indicator still draw in their usual regions.
 
-Remaining work includes floating the individual bottom panels above the game world, recruited companion cards, full menu layouts and selected states, remaining legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+The painted window and modal frames now cover the tabbed character editor, Character Setup, normal inventory, the options and preferences windows, journal, save/load and common confirmations. Character tabs use the selected face. Dialogue Trade, Review and Party controls use labeled painted faces with their existing callbacks.
+
+Remaining work includes floating the individual bottom panels above the game world, recruited companion cards, the remaining menu layouts and state bindings, remaining legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
 
 ## UI artwork checkpoint
 

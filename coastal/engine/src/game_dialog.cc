@@ -1,3 +1,4 @@
+#include "maine/menu-button.h"
 #include "maine/hd-ui-art.h"
 #include "game_dialog.h"
 
@@ -4358,8 +4359,10 @@ int _gdialog_window_create()
                 _gdialog_scroll_subwin(gGameDialogWindow, true, backgroundFrmData, windowBuf, nullptr, _dialogue_subwin_len, false);
             }
 
+            // These buffers follow the dialogue window's button lifetime.
+            static std::array<MaineMenuButtonArt, 3> dialogueArt;
             // BARTER/TRADE
-            _gdialog_buttons[0] = buttonCreate(gGameDialogWindow, 593, 41, 14, 14, -1, -1, -1, -1, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
+            _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {590, 33, 47, 29}, "Trade", -1, dialogueArt[0]);
             if (_gdialog_buttons[0] != -1) {
                 buttonSetMouseCallbacks(_gdialog_buttons[0], nullptr, nullptr, nullptr, gameDialogBarterButtonUpMouseUp);
                 buttonSetCallbacks(_gdialog_buttons[0], _gsound_med_butt_press, _gsound_med_butt_release);
@@ -4371,10 +4374,9 @@ int _gdialog_window_create()
                     int downFid = buildFid(OBJ_TYPE_INTERFACE, 98, 0, 0, 0);
                     if (_reviewButtonPressedFrmImage.lock(downFid)) {
                         // REVIEW
-                        _gdialog_buttons[1] = buttonCreate(gGameDialogWindow, 13, 154, 51, 29, -1, -1, -1, -1, _reviewButtonNormalFrmImage.getData(), _reviewButtonPressedFrmImage.getData(), nullptr, 0);
+                        _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {13, 154, 59, 29}, "Review", -1, dialogueArt[1]);
                         if (_gdialog_buttons[1] != -1) {
                             buttonSetMouseCallbacks(_gdialog_buttons[1], nullptr, nullptr, nullptr, gameDialogReviewButtonOnMouseUp);
-                            buttonSetCallbacks(_gdialog_buttons[1], _gsound_red_butt_press, _gsound_red_butt_release);
 
                             if (!gGameDialogSpeakerIsPartyMember) {
                                 _gdialog_window_created = true;
@@ -4382,7 +4384,7 @@ int _gdialog_window_create()
                             }
 
                             // COMBAT CONTROL
-                            _gdialog_buttons[2] = buttonCreate(gGameDialogWindow, 593, 116, 14, 14, -1, -1, -1, -1, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
+                            _gdialog_buttons[2] = maineMenuButton(gGameDialogWindow, {590, 108, 47, 29}, "Party", -1, dialogueArt[2]);
                             if (_gdialog_buttons[2] != -1) {
                                 buttonSetMouseCallbacks(_gdialog_buttons[2], nullptr, nullptr, nullptr, gameDialogCombatControlButtonOnMouseUp);
                                 buttonSetCallbacks(_gdialog_buttons[2], _gsound_med_butt_press, _gsound_med_butt_release);

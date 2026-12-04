@@ -940,6 +940,7 @@ static int characterEditorShowFieldRecord(bool creation)
 
         if (redraw) {
             plate({0, 0, width, height});
+            mainePaintWindow(pixels, width, height);
             char text[128];
             snprintf(text, sizeof(text), "Field Record   |   Level %d", pcGetStat(PC_STAT_LEVEL));
             const Rect titleBand{header.x + header.w / 5, header.y,
@@ -951,7 +952,10 @@ static int characterEditorShowFieldRecord(bool creation)
                 label(nameBox, "Edit name", true);
             }
             for (int i = 0; i < 3; ++i) {
-                plate(tabBox(i), tab == i);
+                const Rect button = tabBox(i);
+                plate(button, tab == i);
+                mainePaintButton(pixels + button.y * width + button.x, button.w, button.h,
+                    tab == i ? MaineButtonState::Selected : MaineButtonState::Normal, width);
                 label(tabBox(i), tabs[i], true);
             }
             const int bodyHeight = footerY - bodyY + 5;
@@ -4196,6 +4200,7 @@ static int characterEditorShowOptions()
             fontSetCurrent(103);
             ::maine::material_ui::texture(pixels, width, width, height,
                 {0, 0, width, height}, steel, false);
+            mainePaintWindow(pixels, width, height, true);
             const auto text = [&](int x, int y, const char* label) {
                 fontDrawText(pixels + y * width + x, label, width - x - 14,
                     width, rgb(29, 27, 21));

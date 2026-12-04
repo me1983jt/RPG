@@ -1036,6 +1036,7 @@ static int preferencesWindowInit()
             PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT, rect, metal, false);
     };
     plate({0, 0, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT});
+    mainePaintWindow(gPreferencesPanelBackground, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT);
     plate({10, 5, 620, 36});
     plate({10, 43, 185, 375});
     plate({197, 43, 176, 375});
