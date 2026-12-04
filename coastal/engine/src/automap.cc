@@ -1,5 +1,7 @@
 #include "automap.h"
 
+#include "maine/menu-button.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -854,38 +856,19 @@ void automapShow(bool isInGame, bool isUsingScanner)
     int automapWindowY = (screenGetHeight() - AUTOMAP_WINDOW_HEIGHT) / 2;
     int window = windowCreate(automapWindowX, automapWindowY, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT, color, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
 
-    int scannerBtn = buttonCreate(window,
-        111,
-        454,
-        15,
-        16,
-        -1,
-        -1,
-        -1,
-        KEY_LOWERCASE_S,
-        frmImages[AUTOMAP_FRM_BUTTON_UP].getData(),
-        frmImages[AUTOMAP_FRM_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (scannerBtn != -1) {
-        buttonSetCallbacks(scannerBtn, _gsound_red_butt_press, _gsound_red_butt_release);
+    if (window == -1) {
+        fontSetCurrent(oldFont);
+        return;
     }
-
-    int cancelBtn = buttonCreate(window,
-        277,
-        454,
-        15,
-        16,
-        -1,
-        -1,
-        -1,
-        KEY_ESCAPE,
-        frmImages[AUTOMAP_FRM_BUTTON_UP].getData(),
-        frmImages[AUTOMAP_FRM_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (cancelBtn != -1) {
-        buttonSetCallbacks(cancelBtn, _gsound_red_butt_press, _gsound_red_butt_release);
+    MaineMenuButtonArt scannerArt;
+    MaineMenuButtonArt closeArt;
+    if (maineMenuButton(window, {100, 435, 136, 39},
+            "Scanner", KEY_LOWERCASE_S, scannerArt) == -1
+        || maineMenuButton(window, {264, 435, 136, 39},
+            "Close", KEY_ESCAPE, closeArt) == -1) {
+        windowDestroy(window);
+        fontSetCurrent(oldFont);
+        return;
     }
 
     int switchBtn = buttonCreate(window,
