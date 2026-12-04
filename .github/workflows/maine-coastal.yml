@@ -2,6 +2,11 @@ name: Build Maine Coastal APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [alpha32-york-playable]
+    paths:
+      - 'coastal/**'
+      - '.github/workflows/maine-coastal.yml'
 
 permissions:
   contents: read
