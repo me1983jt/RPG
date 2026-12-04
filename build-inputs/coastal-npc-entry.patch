@@ -1,0 +1,67 @@
+--- a/engine/src/map.cc
++++ b/engine/src/map.cc
+@@ -869,32 +869,33 @@
+             continue;
+         }
+ 
+-        const bool hasPreferredTile = tileIsValid(entry.preferredTile);
+-        const int anchor = hasPreferredTile ? entry.preferredTile : gDude->tile;
++        // Explore from the player's entrance. Several authored tiles are beyond
++        // the native pathfinder's search limit on the expanded village map.
++        constexpr int maxSteps = 24;
++        std::vector<unsigned char> visited(HEX_GRID_SIZE);
++        std::vector<std::pair<int, int>> frontier{{gDude->tile, 0}};
++        visited[gDude->tile] = 1;
++        int bestScore = 0;
+         int destination = -1;
+-        // A hex step changes its row and column by at most one.
+-        // Find the closest reachable position without walking the whole map.
+-        constexpr int radius = 18;
+-        const int cx = anchor % HEX_GRID_WIDTH;
+-        const int cy = anchor / HEX_GRID_WIDTH;
+-        std::vector<std::pair<int, int>> candidates;
+-        for (int y = std::max(0, cy - radius); y <= std::min(HEX_GRID_HEIGHT - 1, cy + radius); ++y) {
+-            for (int x = std::max(0, cx - radius); x <= std::min(HEX_GRID_WIDTH - 1, cx + radius); ++x) {
+-                const int tile = y * HEX_GRID_WIDTH + x;
+-                const int distance = tileDistanceBetween(tile, anchor);
+-                if (distance <= radius) {
+-                    candidates.emplace_back(hasPreferredTile ? distance : abs(distance - 8), tile);
++        for (size_t i = 0; i < frontier.size(); ++i) {
++            const auto [tile, steps] = frontier[i];
++            if (steps >= 4) {
++                const int score = tileIsValid(entry.preferredTile)
++                    ? tileDistanceBetween(tile, entry.preferredTile)
++                    : abs(steps - 8);
++                if (destination < 0 || score < bestScore) {
++                    destination = tile;
++                    bestScore = score;
++                    if (score == 0) break;
+                 }
+             }
+-        }
+-        std::sort(candidates.begin(), candidates.end());
+-        for (const auto& position : candidates) {
+-            const int candidate = position.second;
+-            if (!isExitGridAt(candidate, 0) && _obj_blocking_at(nullptr, candidate, 0) == nullptr
+-                && tileDistanceBetween(candidate, gDude->tile) >= 4
+-                && pathfinderFindPath(gDude, gDude->tile, candidate, nullptr, 1, _obj_blocking_at) > 0) {
+-                destination = candidate;
+-                break;
++            if (steps == maxSteps) continue;
++            for (int direction = 0; direction < ROTATION_COUNT; ++direction) {
++                const int next = tileGetTileInDirection(tile, direction, 1);
++                if (!tileIsValid(next) || visited[next]) continue;
++                visited[next] = 1;
++                if (!isExitGridAt(next, 0) && !_obj_blocking_at(gDude, next, 0))
++                    frontier.emplace_back(next, steps + 1);
+             }
+         }
+         if (destination == -1) {
+@@ -935,6 +936,7 @@
+         script->index = entry.scriptIndex;
+         script->ownerId = npc->id;
+         script->owner = npc;
++        debugPrint("Maine: placed %s at tile %d on %s.\n", entry.script, destination, entry.map);
+     }
+ }
+ 

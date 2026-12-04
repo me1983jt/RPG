@@ -28,6 +28,7 @@ jobs:
           test -f maine-source/CMakeLists.txt
           echo '62111e5b95d7272820003fb4349832bb9ed23a1a387d3055bb9906a3136cba6f  build-inputs/coastal-player-source.zip' | sha256sum -c -
           unzip -oq build-inputs/coastal-player-source.zip -d maine-source
+          patch -d maine-source -p1 < build-inputs/coastal-npc-entry.patch
           cp build-inputs/coastal-dinput.cc maine-source/engine/src/dinput.cc
           cp build-inputs/coastal-town-network-test.py maine-source/tests/town-network.py
       - uses: actions/setup-java@v4
