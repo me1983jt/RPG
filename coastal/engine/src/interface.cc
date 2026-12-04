@@ -1,4 +1,5 @@
 #include "maine/material-ui.h"
+#include "maine/true-color-ui.h"
 
 #include <array>
 #include "interface.h"
@@ -439,6 +440,12 @@ int interfaceInit()
     recess(312 + offset, 11, 98, 11);
     recess(469 + offset, 24, 38, 69);
 
+    // Register only static HUD material; dynamic controls retain native drawing.
+    // Native pixel matching and window ownership protect subsequent updates.
+    ::maine::true_color_ui::panel(gInterfaceBarWindow, width, height,
+        0, 0, width, 10, gInterfaceWindowBuffer, width,
+        ::maine::true_color_ui::steel);
+    
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
     fontDrawText(gInterfaceWindowBuffer + 27 * width + 474 + offset, "HP", 31, width, rgb(27, 26, 21));
