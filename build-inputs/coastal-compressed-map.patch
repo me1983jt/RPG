@@ -1,0 +1,66 @@
+--- a/engine/src/xfile.cc
++++ b/engine/src/xfile.cc
+@@ -1,6 +1,7 @@
+ #include "xfile.h"
+ 
+ #include <assert.h>
++#include <climits>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -149,6 +150,10 @@
+ 
+             stream->type = XFILE_TYPE_GZFILE;
+             stream->gzfile = compat_gzopen(path, mode);
++            if (stream->gzfile == nullptr) {
++                free(stream);
++                return nullptr;
++            }
+         } else {
+             // File is not gzipped.
+             rewind(stream->file);
+@@ -302,12 +307,11 @@
+         elementsRead = dfileRead(ptr, size, count, stream->dfile);
+         break;
+     case XFILE_TYPE_GZFILE:
+-        // FIXME: There is a bug in the return value. Both [dfileRead] and
+-        // [fread] returns number of elements read, but [gzwrite] have no such
+-        // concept, it works with bytes, and returns number of bytes read.
+-        // Depending on the [size] and [count] parameters this function can
+-        // return wrong result.
+-        elementsRead = gzread(stream->gzfile, ptr, size * count);
++        if (size == 0 || count > INT_MAX / size) return 0;
++        {
++            const int bytes = gzread(stream->gzfile, ptr, static_cast<unsigned>(size * count));
++            elementsRead = bytes > 0 ? static_cast<size_t>(bytes) / size : 0;
++        }
+         break;
+     default:
+         elementsRead = fread(ptr, size, count, stream->file);
+@@ -440,9 +444,24 @@
+     case XFILE_TYPE_DFILE:
+         fileSize = dfileGetSize(stream->dfile);
+         break;
+-    case XFILE_TYPE_GZFILE:
+-        fileSize = 0;
++    case XFILE_TYPE_GZFILE: {
++        // gztell reports the uncompressed offset. Scan to EOF and restore the
++        // caller's position, including when a map loader is already mid-stream.
++        const z_off_t position = gztell(stream->gzfile);
++        if (position < 0) return -1;
++        unsigned char buffer[32768];
++        int bytes;
++        do {
++            bytes = gzread(stream->gzfile, buffer, sizeof(buffer));
++        } while (bytes > 0);
++        const z_off_t end = gztell(stream->gzfile);
++        int status;
++        gzerror(stream->gzfile, &status);
++        if (gzseek(stream->gzfile, position, SEEK_SET) != position
++            || bytes < 0 || (status != Z_OK && status != Z_STREAM_END) || end < 0 || end > LONG_MAX) return -1;
++        fileSize = static_cast<long>(end);
+         break;
++    }
+     default:
+         fileSize = getFileSize(stream->file);
+         break;
