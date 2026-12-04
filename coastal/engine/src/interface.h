@@ -33,7 +33,9 @@ extern bool gInterfaceSidePanelsExtendFromScreenEdge;
 
 constexpr int kMaineFirstCompanionEvent = -53;
 constexpr int kMaineCompanionCards = 4;
+constexpr int kMaineFirstCompanionInventoryEvent = -57;
 void interfaceTalkToCompanion(int slot);
+void interfaceOpenCompanionInventory(int slot);
 
 int interfaceInit();
 void interfaceReset();

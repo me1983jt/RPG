@@ -25,6 +25,7 @@
 #include "game_sound.h"
 #include "geometry.h"
 #include "input.h"
+#include "inventory.h"
 #include "item.h"
 #include "kb.h"
 #include "map.h"
@@ -189,9 +190,6 @@ static int gEndTurnButton = -1;
 // 0x518FBC
 static int gEndCombatButton = -1;
 
-// 0x518FD4
-static Rect gInterfaceBarActionPointsBarRect;
-
 // 0x518FE8
 static IndicatorDescription gIndicatorDescriptions[INDICATOR_COUNT] = {
     { 102, true, nullptr }, // ADDICT
@@ -227,21 +225,8 @@ static unsigned char _itemButtonUp[188 * 67];
 // 0x59D3F4
 static unsigned char* gInterfaceWindowBuffer;
 
-// A slice of main interface background containing 10 shadowed action point
-// dots. In combat mode individual colored dots are rendered on top of this
-// background.
-//
-// This buffer is initialized once and does not change throughout the game.
-//
-// 0x59D40C
-static unsigned char gInterfaceActionPointsBarBackground[90 * 5];
-
 // Should the game window stretch all the way to the bottom or sit at the top of the interface bar (default)
 bool gInterfaceBarMode = false;
-
-static FrmImage _greenLightFrmImage;
-static FrmImage _yellowLightFrmImage;
-static FrmImage _redLightFrmImage;
 
 int gInterfaceBarContentOffset = 0;
 int gInterfaceBarWidth = -1;
@@ -305,6 +290,24 @@ void interfaceTalkToCompanion(int slot)
     }
 }
 
+void interfaceOpenCompanionInventory(int slot)
+{
+    if (!gDude || !interfaceBarEnabled() || gInterfaceBarHidden || isInCombat()
+        || slot < 0 || slot >= kMaineCompanionCards) {
+        return;
+    }
+    const auto& card = gMaineCompanionCards[slot];
+    if (card.window == -1) {
+        return;
+    }
+    for (auto* actor : get_all_party_members_objects(false)) {
+        if (actor->id == card.objectId && maineCompanionVisible(actor)) {
+            inventoryOpenLooting(gDude, actor);
+            return;
+        }
+    }
+}
+
 static void maineHudClearCompanions()
 {
     for (auto& card : gMaineCompanionCards) {
@@ -338,6 +341,12 @@ static void maineHudRenderCompanions()
             }
             if (buttonCreate(card.window, 0, 0, cardWidth, cardHeight, -1, -1, -1,
                     kMaineFirstCompanionEvent + cardIndex, nullptr, nullptr, nullptr, 0) == -1) {
+                windowDestroy(card.window);
+                card = MaineCompanionCard{};
+                continue;
+            }
+            if (buttonCreate(card.window, 40, 3, 24, 24, -1, -1, -1,
+                    kMaineFirstCompanionInventoryEvent + cardIndex, nullptr, nullptr, nullptr, 0) == -1) {
                 windowDestroy(card.window);
                 card = MaineCompanionCard{};
                 continue;
@@ -377,6 +386,16 @@ static void maineHudRenderCompanions()
                     pixels + 4 * cardWidth + (cardWidth - w) / 2, w, h, cardWidth);
             }
         }
+
+        static const auto inventoryIcon = [] {
+            std::vector<uint8_t> art(48 * 48 * 4);
+            if (!::maine::true_color_ui::readArtwork("maine/art/ui/icons/inventory.rgba", art)) {
+                art.clear();
+            }
+            return art;
+        }();
+        mainePaintIndexedArtwork(pixels + 3 * cardWidth + 40, 24, 24, cardWidth,
+            inventoryIcon, 48, 48, 0, 0);
 
         const int font = fontGetCurrent();
         fontSetCurrent(101);
@@ -669,15 +688,12 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
 
 int interfaceInit()
 {
-    int fid;
-
     if (gInterfaceBarWindow != -1) {
         return -1;
     }
 
     customInterfaceBarInit();
 
-    gInterfaceBarActionPointsBarRect = { 316 + gInterfaceBarContentOffset, 14, 406 + gInterfaceBarContentOffset, 19 };
     gInterfaceBarEndButtonsRect = { 580 + gInterfaceBarContentOffset, 38, 637 + gInterfaceBarContentOffset, 96 };
     gInterfaceBarMainActionRect = { 267 + gInterfaceBarContentOffset, 26, 455 + gInterfaceBarContentOffset, 93 };
 
@@ -806,26 +822,6 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    fid = buildFid(OBJ_TYPE_INTERFACE, 83, 0, 0, 0);
-    if (!_greenLightFrmImage.lock(fid)) {
-        // NOTE: Uninline.
-        return intface_fatal_error(-1);
-    }
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 84, 0, 0, 0);
-    if (!_yellowLightFrmImage.lock(fid)) {
-        // NOTE: Uninline.
-        return intface_fatal_error(-1);
-    }
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 85, 0, 0, 0);
-    if (!_redLightFrmImage.lock(fid)) {
-        // NOTE: Uninline.
-        return intface_fatal_error(-1);
-    }
-
-    blitBufferToBuffer(gInterfaceWindowBuffer + gInterfaceBarWidth * 14 + 316 + gInterfaceBarContentOffset, 90, 5, gInterfaceBarWidth, gInterfaceActionPointsBarBackground, 90);
-
     if (indicatorBarInit() == -1) {
         // NOTE: Uninline.
         return intface_fatal_error(-1);
@@ -876,10 +872,6 @@ void interfaceFree()
         tickersRemove(maineHudRefreshMap);
         maineHudClearCompanions();
         displayMonitorExit();
-
-        _redLightFrmImage.unlock();
-        _yellowLightFrmImage.unlock();
-        _greenLightFrmImage.unlock();
 
         if (gChangeHandsButton != -1) {
             buttonDestroy(gChangeHandsButton);
@@ -1173,52 +1165,10 @@ void interfaceRenderArmorClass(bool /*animate*/)
 }
 
 // 0x45EE0C
-void interfaceRenderActionPoints(int actionPointsLeft, int bonusActionPoints)
+void interfaceRenderActionPoints(int /*actionPointsLeft*/, int /*bonusActionPoints*/)
 {
-    unsigned char* frmData;
-
-    if (gInterfaceBarWindow == -1) {
-        return;
-    }
-
-    blitBufferToBuffer(gInterfaceActionPointsBarBackground, 90, 5, 90, gInterfaceWindowBuffer + 14 * gInterfaceBarWidth + gInterfaceBarContentOffset + 316, gInterfaceBarWidth);
-
-    if (actionPointsLeft == -1) {
-        frmData = _redLightFrmImage.getData();
-        actionPointsLeft = 10;
-        bonusActionPoints = 0;
-    } else {
-        frmData = _greenLightFrmImage.getData();
-
-        if (actionPointsLeft < 0) {
-            actionPointsLeft = 0;
-        }
-
-        if (actionPointsLeft > 10) {
-            actionPointsLeft = 10;
-        }
-
-        if (bonusActionPoints >= 0) {
-            if (actionPointsLeft + bonusActionPoints > 10) {
-                bonusActionPoints = 10 - actionPointsLeft;
-            }
-        } else {
-            bonusActionPoints = 0;
-        }
-    }
-
-    int index;
-    for (index = 0; index < actionPointsLeft; index++) {
-        blitBufferToBuffer(frmData, 5, 5, 5, gInterfaceWindowBuffer + 14 * gInterfaceBarWidth + 316 + index * 9 + gInterfaceBarContentOffset, gInterfaceBarWidth);
-    }
-
-    for (; index < (actionPointsLeft + bonusActionPoints); index++) {
-        blitBufferToBuffer(_yellowLightFrmImage.getData(), 5, 5, 5, gInterfaceWindowBuffer + 14 * gInterfaceBarWidth + 316 + gInterfaceBarContentOffset + index * 9, gInterfaceBarWidth);
-    }
-
-    if (!gInterfaceBarInitialized) {
-        windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarActionPointsBarRect);
-    }
+    // The floating vitals card replaces the classic row of colored AP lamps.
+    maineHudRenderVitals(true);
 }
 
 // 0x45EF6C

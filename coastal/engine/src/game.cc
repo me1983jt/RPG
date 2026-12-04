@@ -554,6 +554,12 @@ int gameHandleKey(int eventCode, bool isInCombatMode)
     case kMaineFirstCompanionEvent + 3:
         interfaceTalkToCompanion(eventCode - kMaineFirstCompanionEvent);
         break;
+    case kMaineFirstCompanionInventoryEvent:
+    case kMaineFirstCompanionInventoryEvent + 1:
+    case kMaineFirstCompanionInventoryEvent + 2:
+    case kMaineFirstCompanionInventoryEvent + 3:
+        interfaceOpenCompanionInventory(eventCode - kMaineFirstCompanionInventoryEvent);
+        break;
     case -20:
         if (interfaceBarEnabled()) {
             _intface_use_item();
