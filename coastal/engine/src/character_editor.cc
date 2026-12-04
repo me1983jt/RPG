@@ -1051,7 +1051,22 @@ static int characterEditorShowFieldRecord(bool creation)
         int key = inputGetInput();
         convertMouseWheelToArrowKey(&key);
         if ((key == exitEvent || key == KEY_RETURN) && (!creation || ready)) {
-            result = creation ? 2 : 0;
+            if (creation && compat_stricmp(critterGetName(gDude), "None") == 0) {
+                char warning[128];
+                snprintf(warning, sizeof(warning), "%s",
+                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 160));
+                const char* prompt[] = {
+                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 161)
+                };
+                soundPlayFile("iisxxxx1");
+                if (showDialogBox(warning, prompt, 1, 192, 126, _colorTable[32328],
+                        nullptr, _colorTable[32328], DIALOG_BOX_YES_NO) == 0) {
+                    redraw = true;
+                    sharedFpsLimiter.throttle();
+                    continue;
+                }
+            }
+            result = 0;
             break;
         }
         if (key == cancelEvent || key == KEY_ESCAPE || _game_user_wants_to_quit != 0) {
@@ -1156,17 +1171,11 @@ int characterEditorShow(bool isCreationMode)
     }
 
     int rc = characterEditorShowFieldRecord(isCreationMode);
-    bool confirmCreation = rc == 2;
-    if (confirmCreation) {
-        rc = -1;
-    }
     while (rc == -1) {
         sharedFpsLimiter.mark();
 
         _frame_time = getTicks();
-        const bool fromTabbedCreation = confirmCreation;
-        int keyCode = confirmCreation ? 500 : inputGetInput();
-        confirmCreation = false;
+        int keyCode = inputGetInput();
 
         convertMouseWheelToArrowKey(&keyCode);
 
@@ -1250,11 +1259,7 @@ int characterEditorShow(bool isCreationMode)
                     if (showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_YES_NO) == 0) {
                         windowRefresh(gCharacterEditorWindow);
 
-                        rc = fromTabbedCreation ? characterEditorShowFieldRecord(true) : -1;
-                        confirmCreation = rc == 2;
-                        if (confirmCreation) {
-                            rc = -1;
-                        }
+                        rc = -1;
                         continue;
                     }
                 }
