@@ -2,7 +2,7 @@
 
 ## Merchant and companion trading
 
-The trade panel now uses the Maine painted frame, labeled inventory and offer columns, and larger Trade and Back controls. The original barter and companion exchange handlers compute prices or weights and move the items. Scroll and Take All buttons across the inventory screens now use painted button states, and trade drag targets align with the visible columns. Android trade interactions still need device verification.
+The trade panel now uses the Maine painted frame, labeled inventory and offer columns, and larger Trade and Back controls. The original barter and companion exchange handlers compute prices or weights and move the items. Scroll and Take All buttons across the inventory screens now use painted button states, and trade drag targets align with the visible columns. The layout check found no overlap among the 640×190 trade columns, portrait areas, and controls. GitHub Actions run [47459781578](https://github.com/me1983jt/RPG/actions/runs/47459781578) passed full preflight, ARM64 APK build and signature verification for `e3ec75b8a16b1052c64bb4480899f84f0a61a995`. Artifact `15906308465` archive SHA-256 `2e703504e2938abc6dd918bcd267e6ebc76dfaa98e65e913a210b21e21e98e3f` and all three staged checksums matched. Tester package `MFW-Coastal-Android-test-v7.zip` includes the v6 changes. Android trade and inventory interactions still need device verification. The debug certificate differs from both v5 and v6. Back up existing saves before uninstalling either build to install v7.
 
 ## Inventory picker and quantity controls
 
