@@ -1,3 +1,6 @@
+#include "worldmap.h"
+#include "maine/native.h"
+#include "mouse.h"
 #include "proto.h"
 #include "tile.h"
 #include "automap.h"
@@ -864,10 +867,13 @@ void automapShow(bool isInGame, bool isUsingScanner)
     }
     MaineMenuButtonArt scannerArt;
     MaineMenuButtonArt closeArt;
-    if (maineMenuButton(window, {32, 435, 136, 39},
+    MaineMenuButtonArt journalArt;
+    constexpr int travelJournal = 506;
+    if (maineMenuButton(window, {16, 435, 116, 39},
             "Scanner", KEY_LOWERCASE_S, scannerArt) == -1
-        || maineMenuButton(window, {187, 435, 136, 39},
-            "Close", KEY_ESCAPE, closeArt) == -1) {
+        || maineMenuButton(window, {387, 435, 116, 39},
+            "Close", KEY_ESCAPE, closeArt) == -1
+        || maineMenuButton(window, {140, 435, 116, 39}, "Travel Journal", travelJournal, journalArt) == -1) {
         windowDestroy(window);
         fontSetCurrent(oldFont);
         return;
@@ -875,7 +881,7 @@ void automapShow(bool isInGame, bool isUsingScanner)
 
     constexpr int toggleDetail = 505;
     MaineMenuButtonArt detailArt;
-    if (maineMenuButton(window, {342, 435, 136, 39},
+    if (maineMenuButton(window, {263, 435, 116, 39},
             "Map Detail", toggleDetail, detailArt) == -1) {
         windowDestroy(window);
         fontSetCurrent(oldFont);
@@ -907,6 +913,35 @@ void automapShow(bool isInGame, bool isUsingScanner)
 
         int keyCode = inputGetInput();
         switch (keyCode) {
+        case travelJournal:
+            maineTravelJournal();
+            needsRefresh = true;
+            break;
+        case -2:
+            if (isInGame && (mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_UP) != 0) {
+                int x, y;
+                mouseGetPositionInWindow(window, &x, &y);
+                for (auto* obj = objectFindFirstAtElevation(elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
+                    if (obj->tile < 0 || obj->tile >= 40000 || !isExitGridPid(obj->pid)
+                        || (obj->flags & OBJECT_SEEN) == 0) continue;
+                    const int markerX = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (obj->tile % 200);
+                    const int markerY = 8 + 2 * (obj->tile / 200);
+                    if (std::abs(x - markerX - 1) > 6 || std::abs(y - markerY - 1) > 6) continue;
+                    const int target = obj->data.misc.map;
+                    char label[100];
+                    if (target < 0) {
+                        snprintf(label, sizeof(label), "%s", target == -1 ? "Town Map" : "World Map");
+                    } else {
+                        const char* name = target < wmMapMaxCount() ? mapGetName(target, obj->data.misc.elevation) : nullptr;
+                        snprintf(label, sizeof(label), "%s%s", target == mainePreviousDistrict() ? "Return to " : "To ",
+                            name && *name ? name : "a nearby district");
+                    }
+                    showDialogBox(label, nullptr, 0, 165, 140, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                    needsRefresh = true;
+                    break;
+                }
+            }
+            break;
         case KEY_TAB:
         case KEY_ESCAPE:
         case KEY_UPPERCASE_A:
@@ -1032,21 +1067,13 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
     fontSetCurrent(oldFont);
 
     if ((flags & AUTOMAP_IN_GAME) != 0) {
-        for (auto* obj = objectFindFirstAtElevation(elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
-            if (obj->tile < 0 || obj->tile >= 40000 || (obj->flags & OBJECT_SEEN) == 0
-                || (obj->flags & OBJECT_HIDDEN) != 0) {
-                continue;
-            }
-            const int type = FID_TYPE(obj->fid);
-            if (type != OBJ_TYPE_SCENERY && type != OBJ_TYPE_WALL) {
-                continue;
-            }
-            const int ground = tileMapGroundColor(obj->tile, elevation);
-            if (ground != 0) {
-                const int x = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (obj->tile % 200);
-                const int y = 8 + 2 * (obj->tile / 200);
-                bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, 2, 2, AUTOMAP_WINDOW_WIDTH, _colorTable[ground]);
-            }
+        for (int tile = 0; tile < 40000; ++tile) {
+            if (!maineWalked(tile, elevation)) continue;
+            const int ground = tileMapGroundColor(tile, elevation);
+            const int x = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (tile % 200);
+            const int y = 8 + 2 * (tile / 200);
+            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, 2, 2, AUTOMAP_WINDOW_WIDTH,
+                _colorTable[ground ? ground : (13 << 10) | (11 << 5) | 8]);
         }
     }
 
@@ -1138,6 +1165,7 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
     }
 
     if ((flags & AUTOMAP_IN_GAME) != 0) {
+        const int priorDistrict = mainePreviousDistrict();
         for (auto* obj = objectFindFirstAtElevation(elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
             if (obj->tile < 0 || obj->tile >= 40000 || !isExitGridPid(obj->pid)
                 || (obj->flags & OBJECT_SEEN) == 0 || (gDude != nullptr && obj->tile == gDude->tile)) {
@@ -1145,7 +1173,9 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
             }
             const int x = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (obj->tile % 200);
             const int y = 8 + 2 * (obj->tile / 200);
-            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, 3, 3, AUTOMAP_WINDOW_WIDTH, exitColor);
+            const bool returning = priorDistrict >= 0 && obj->data.misc.map == priorDistrict;
+            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, returning ? 5 : 3,
+                returning ? 5 : 3, AUTOMAP_WINDOW_WIDTH, exitColor);
         }
     }
 

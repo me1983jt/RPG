@@ -3,6 +3,8 @@
 #include "field-ui.h"
 #include "material-ui.h"
 #include <deque>
+#include <map>
+#include "../proto_types.h"
 #include <vector>
 #include "shared/native-integration/runtime.h"
 #include "shared/native-integration/test-lab.h"
@@ -38,6 +40,81 @@ namespace fallout {
 static std::optional<maine::integration::Runtime> session;
 static int origin=0, profession=0;
 static bool clockError=false;
+using Trail = std::array<char, 5000>;
+static std::map<int, Trail> trails;
+static unsigned travelFlags;
+static int currentDistrict = -1;
+static int previousDistrict = -1;
+int mainePreviousDistrict() { return previousDistrict; }
+
+struct Lead { int pid, firstMap, lastMap; const char* town; const char* hint; };
+static constexpr Lead leads[] = {
+    {16777763, 219, 222, "Portland", "Start at the port and ask the dock trader about supplies."},
+    {16777755, 205, 206, "Kittery", "Follow the yard road through town toward the row of houses."},
+    {16777864, 294, 294, "Biddeford", "Follow the district road to the mill side of Biddeford."},
+    {16777935, 347, 347, "Old Orchard Beach", "Follow the road to the other coastal district."},
+};
+constexpr int trailLimit = 512 * ELEVATION_COUNT;
+static int trailKey(int elevation)
+{
+    const int map = mapGetCurrentMap();
+    return map >= 0 && map < 512 && elevation >= 0 && elevation < ELEVATION_COUNT
+        ? map * ELEVATION_COUNT + elevation : -1;
+}
+bool maineWalked(int tile, int elevation)
+{
+    if (tile < 0 || tile >= 40000) return false;
+    const auto it = trails.find(trailKey(elevation));
+    return it != trails.end() && (it->second[tile / 8] & (1 << (tile % 8))) != 0;
+}
+void maineRecordLead(int pid)
+{
+    for (unsigned i = 0; i < std::size(leads); ++i) {
+        if (leads[i].pid == pid) travelFlags |= 1u << (i * 2);
+    }
+}
+bool maineStockTrader(Object* trader)
+{
+    const unsigned bit = trader->pid == 16777755 ? 1u << 8
+        : trader->pid == 16777792 ? 1u << 9 : 0;
+    if (!bit) return false;
+    if (!(travelFlags & bit)) {
+        Object* stock = nullptr;
+        const int supply = trader->pid == 16777755 ? PROTO_ID_STIMPACK : PROTO_ID_RADAWAY;
+        if (objectCreateWithFidPid(&stock, -1, supply) == -1) return false;
+        if (itemAdd(trader, stock, 4) == -1) {
+            objectDestroy(stock, nullptr);
+            return false;
+        }
+        travelFlags |= bit;
+    }
+    return true;
+}
+static void trackTravel()
+{
+    if (gDude == nullptr || gDude->tile < 0 || gDude->tile >= 40000) return;
+    const int key = trailKey(gDude->elevation);
+    if (key < 0) return;
+    const int map = mapGetCurrentMap();
+    if (map != currentDistrict) {
+        previousDistrict = currentDistrict;
+        currentDistrict = map;
+    }
+    auto& bytes = trails[key];
+    // Reveal a small area around the route while clipping the map grid.
+    const int x = gDude->tile % 200;
+    const int y = gDude->tile / 200;
+    for (int row = std::max(0, y - 4); row <= std::min(199, y + 4); ++row) {
+        for (int col = std::max(0, x - 4); col <= std::min(199, x + 4); ++col) {
+            const int tile = row * 200 + col;
+            bytes[tile / 8] |= 1 << (tile % 8);
+        }
+    }
+    for (unsigned i = 0; i < std::size(leads); ++i) {
+        if (map >= leads[i].firstMap && map <= leads[i].lastMap) travelFlags |= 2u << (i * 2);
+    }
+}
+
 static std::optional<maine::lab::Lab> testLab;
 // Native palette-indexed field journal. Button image memory lives until
 // after windowDestroy (graphic buttons do not own their image buffers).
@@ -130,14 +207,109 @@ bool maineChooseOrigin(){
     paletteFadeTo(gPaletteBlack);if(hidden)mouseHideCursor();fontSetCurrent(oldFont);return accepted;
 }
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
-void maineReset(){session.reset();testLab.reset();clockError=false;}
+void maineReset(){trails.clear();travelFlags=0;currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
 void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());}}
-void maineUpdate(){if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
+void maineUpdate(){trackTravel();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.
-bool maineWriteSave(File* stream){try{if(clockError)return false;if(!session)return true;maineUpdate();if(clockError)return false;auto data=maine::integration::frame(*session);return fileWrite(data.data(),1,data.size(),stream)==data.size();}catch(const std::exception& e){debugPrint("Maine extension save failed: %s\n",e.what());return false;}}
-void maineReadSave(File* stream){maineReset();try{long pos=fileTell(stream), size=fileGetSize(stream);if(pos<0||size<pos)throw std::runtime_error("save size");if(size==pos)return; // Legacy saves have no extension; do not guess from stale sidecars.
- if(size-pos>16396)throw std::runtime_error("extension too large");std::string data(size-pos,'\0');if(fileRead(data.data(),1,data.size(),stream)!=data.size())throw std::runtime_error("extension truncated");auto next=maine::integration::unframe(data);if(next.absoluteHour!=hour())throw std::runtime_error("extension clock mismatch");next.region=maine::integration::knownRegion(mapGetCurrentMap());session=std::move(next);
- }catch(const std::exception& e){debugPrint("Maine extension load failed; further saves blocked: %s\n",e.what());clockError=true;}}
+bool maineWriteSave(File* stream)
+{
+    if (clockError) return false;
+    if (!session) return true;
+    try {
+        maineUpdate();
+        if (clockError) return false;
+        auto data = maine::integration::frame(*session);
+        std::string trailData;
+        maine::integration::put32(trailData, travelFlags);
+        for (const auto& [key, trail] : trails) {
+            maine::integration::put32(trailData, key);
+            trailData.append(trail.data(), trail.size());
+        }
+        data += "TRV1";
+        maine::integration::put32(data, maine::integration::checksum(trailData));
+        data += trailData;
+        return fileWrite(data.data(), 1, data.size(), stream) == data.size();
+    } catch (const std::exception& e) {
+        debugPrint("Maine extension save failed: %s\n", e.what());
+        return false;
+    }
+}
+void maineReadSave(File* stream)
+{
+    maineReset();
+    try {
+        const long pos = fileTell(stream);
+        const long size = fileGetSize(stream);
+        if (pos < 0 || size < pos) throw std::runtime_error("save size");
+        if (size == pos) return;
+        constexpr size_t entrySize = 4 + Trail{}.size();
+        if (size - pos < 12 || size - pos > 16396 + 12 + trailLimit * entrySize) {
+            throw std::runtime_error("extension size");
+        }
+        std::string data(size - pos, '\0');
+        if (fileRead(data.data(), 1, data.size(), stream) != data.size()) throw std::runtime_error("extension truncated");
+        const size_t end = size_t{12} + maine::integration::get32(data, 4);
+        if (end > data.size() || end > 16396) throw std::runtime_error("extension frame size");
+        auto next = maine::integration::unframe(data.substr(0, end));
+        if (next.absoluteHour != hour()) throw std::runtime_error("extension clock mismatch");
+        if (end != data.size()) {
+            if (data.size() - end < 12 || data.compare(end, 4, "TRV1") != 0
+                || (data.size() - end - 12) % entrySize != 0) throw std::runtime_error("travel frame size");
+            const auto payload = data.substr(end + 8);
+            if (maine::integration::checksum(payload) != maine::integration::get32(data, end + 4)) {
+                throw std::runtime_error("travel checksum");
+            }
+            travelFlags = maine::integration::get32(payload, 0);
+            std::map<int, Trail> loaded;
+            for (size_t offset = 4; offset < payload.size(); offset += entrySize) {
+                const auto key = maine::integration::get32(payload, offset);
+                if (key >= trailLimit || loaded.count(key)) throw std::runtime_error("travel map key");
+                std::copy_n(payload.data() + offset + 4, Trail{}.size(), loaded[key].data());
+            }
+            trails = std::move(loaded);
+        }
+        next.region = maine::integration::knownRegion(mapGetCurrentMap());
+        session = std::move(next);
+    } catch (const std::exception& e) {
+        maineReset();
+        debugPrint("Maine extension load failed; further saves blocked: %s\n", e.what());
+        clockError = true;
+    }
+}
+void maineTravelJournal()
+{
+    constexpr int width = 600;
+    constexpr int height = 300;
+    const int window = windowCreate((screenGetWidth() - width) / 2,
+        (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (window == -1) return;
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    FieldPanel ui(window, height);
+    ui.line(8, "Travel Journal");
+    int y = 46;
+    for (unsigned i = 0; i < std::size(leads); ++i) {
+        if (!(travelFlags & (1u << (i * 2)))) continue;
+        char title[90];
+        snprintf(title, sizeof(title), "%s - %s", leads[i].town,
+            (travelFlags & (2u << (i * 2))) ? "Reached" : "Lead");
+        ui.line(y, title);
+        ui.line(y + 20, leads[i].hint);
+        y += 48;
+    }
+    if (y == 46) ui.line(y, "Talk to coastal residents to record travel leads.");
+    if (ui.button({435, 251, 148, 38}, KEY_ESCAPE, "Back")) {
+        windowRefresh(window);
+        while (!_game_user_wants_to_quit) {
+            sharedFpsLimiter.mark();
+            if (inputGetInput() == KEY_ESCAPE) break;
+            renderPresent();
+            sharedFpsLimiter.throttle();
+        }
+    }
+    windowDestroy(window);
+    fontSetCurrent(oldFont);
+}
 void maineStatus(){maineUpdate();char buf[160];if(!session||clockError){snprintf(buf,sizeof(buf),"Maine regional extension unavailable for this save.");displayMonitorAddMessage(buf);return;}auto& r=*session;snprintf(buf,sizeof(buf),"Maine: day %d | %s | %s",r.world.day,maine::backgrounds[r.world.background],maine::professions[r.world.primary]);displayMonitorAddMessage(buf);if(r.region>=0){auto& t=r.world.towns[r.region];snprintf(buf,sizeof(buf),"Regional snow %d%% | supplies %d | population %d",r.world.snow[r.region],t.stock,t.population);displayMonitorAddMessage(buf);}else {snprintf(buf,sizeof(buf),"No verified regional mapping for this map.");displayMonitorAddMessage(buf);}}
 // Live career actions use the existing engine's skill point accounting.
 class NativeCareerPlayer final : public maine::integration::CareerPlayer {

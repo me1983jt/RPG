@@ -19,4 +19,17 @@ int main() {
     assert(shoulder.first==variant(2,1010,100));
     assert(shoulder.second==variant(4,0,18));
     assert(shoulder.weight>=24 && shoulder.weight<=75);
+    int snow = 0;
+    int asphalt = 0;
+    for (unsigned y = 0; y < 30; ++y) {
+        for (unsigned x = 0; x < 30; ++x) {
+            const auto base = terrainBlend(4, 18, false, false, x, y, 42, 0, y * 100 + x);
+            const auto finish = yorkPavement(base, 18, x, y, 42);
+            assert(finish.first == base.first);
+            assert(finish.weight >= 0 && finish.weight <= 255);
+            snow += finish.second >= ranges[1][0] && finish.second < ranges[1][0] + ranges[1][1];
+            asphalt += finish.second >= ranges[4][0] && finish.second < ranges[4][0] + ranges[4][1];
+        }
+    }
+    assert(snow > 0 && asphalt > 0);
 }

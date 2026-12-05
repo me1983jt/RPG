@@ -4545,6 +4545,12 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
         return;
     }
 
+    Object* hiddenBox = nullptr;
+    if (objectCreateWithFidPid(&hiddenBox, 0, PROTO_ID_JESSE_CONTAINER) == -1) {
+        inventoryCommonFree();
+        return;
+    }
+
     Object* armor = critterGetArmor(barterer);
     if (armor != nullptr) {
         itemRemove(barterer, armor, 1);
@@ -4561,11 +4567,6 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                 itemRemove(barterer, item1, 1);
             }
         }
-    }
-
-    Object* hiddenBox = nullptr;
-    if (objectCreateWithFidPid(&hiddenBox, 0, PROTO_ID_JESSE_CONTAINER) == -1) {
-        return;
     }
 
     _pud = &(_inven_dude->data.inventory);

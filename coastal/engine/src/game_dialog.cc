@@ -3032,6 +3032,26 @@ int _gdialog_barter_create_win()
     return -1;
 }
 
+bool gameDialogTradeCoastal(Object* trader)
+{
+    if (gGameDialogWindow != -1 || trader == nullptr || isInCombat()) return false;
+    Object* const previous = gGameDialogSpeaker;
+    const bool previousParty = gGameDialogSpeakerIsPartyMember;
+    const int previousState = _dialogue_state;
+    gGameDialogSpeaker = trader;
+    gGameDialogSpeakerIsPartyMember = false;
+    const bool opened = _gdialog_barter_create_win() == 0;
+    if (opened) {
+        inventoryOpenTrade(gGameDialogWindow, trader, _peon_table_obj, _barterer_table_obj, 0);
+        _gdialog_barter_cleanup_tables();
+        _gdialog_barter_destroy_win();
+    }
+    _dialogue_state = previousState;
+    gGameDialogSpeakerIsPartyMember = previousParty;
+    gGameDialogSpeaker = previous;
+    return opened;
+}
+
 // 0x44854C
 void _gdialog_barter_destroy_win()
 {
@@ -3062,7 +3082,7 @@ void _gdialog_barter_cleanup_tables()
 
     inventory = &(_peon_table_obj->data.inventory);
     length = inventory->length;
-    for (int index = 0; index < length; index++) {
+    while (--length >= 0) {
         Object* item = inventory->items->item;
         int quantity = itemGetQuantity(_peon_table_obj, item);
         itemMoveForce(_peon_table_obj, gDude, item, quantity);
@@ -3070,7 +3090,7 @@ void _gdialog_barter_cleanup_tables()
 
     inventory = &(_barterer_table_obj->data.inventory);
     length = inventory->length;
-    for (int index = 0; index < length; index++) {
+    while (--length >= 0) {
         Object* item = inventory->items->item;
         int quantity = itemGetQuantity(_barterer_table_obj, item);
         itemMoveForce(_barterer_table_obj, gGameDialogSpeaker, item, quantity);
@@ -3079,7 +3099,7 @@ void _gdialog_barter_cleanup_tables()
     if (_barterer_temp_obj != nullptr) {
         inventory = &(_barterer_temp_obj->data.inventory);
         length = inventory->length;
-        for (int index = 0; index < length; index++) {
+        while (--length >= 0) {
             Object* item = inventory->items->item;
             int quantity = itemGetQuantity(_barterer_temp_obj, item);
             itemMoveForce(_barterer_temp_obj, gGameDialogSpeaker, item, quantity);

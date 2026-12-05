@@ -827,7 +827,8 @@ static int characterEditorShowFieldRecord(bool creation)
     const int leftWidth = (width - 2 * margin - gap) / 2;
     const int rightX = margin + leftWidth + gap;
     const int rightWidth = width - margin - rightX;
-    const int tabWidth = (width - 2 * margin - 2 * gap) / 3;
+    const int tabCount = creation ? 3 : 4;
+    const int tabWidth = (width - 2 * margin - (tabCount - 1) * gap) / tabCount;
     const int footerWidth = (width - 2 * margin - 2 * gap) / 3;
 
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
@@ -881,7 +882,7 @@ static int characterEditorShowFieldRecord(bool creation)
     const Rect nameBox{width - margin - 150, 5, 150, 44};
     bool registered = hit(previous, prevEvent) && hit(next, nextEvent) && hit(upgrade, upgradeEvent)
         && hit(footerBox(0), cancelEvent) && hit(footerBox(1), detailsEvent) && hit(footerBox(2), exitEvent);
-    for (int i = 0; i < 3 && registered; ++i) {
+    for (int i = 0; i < tabCount && registered; ++i) {
         registered = hit(tabBox(i), tabEvent + i);
     }
     for (int i = 0; i < rows && registered; ++i) {
@@ -909,19 +910,25 @@ static int characterEditorShowFieldRecord(bool creation)
         }
     }
 
-    int tab = creation ? 0 : 1;
+    int tab = 0;
     int first = 0;
     int selected = 0;
     int result = -1;
     const int oldFont = fontGetCurrent();
-    const char* tabs[] = {"SPECIAL", "Skills", "Traits"};
+    std::vector<int> perks;
+    if (!creation) {
+        for (int perk = 0; perk < PERK_COUNT; ++perk) {
+            if (perkGetRank(gDude, perk) > 0) perks.push_back(perk);
+        }
+    }
+    const char* tabs[] = {"SPECIAL", "Skills", "Traits", "Perks"};
 
     bool redraw = true;
     windowShow(win);
     while (true) {
         sharedFpsLimiter.mark();
         fontSetCurrent(103);
-        const int total = tab == 0 ? PRIMARY_STAT_COUNT : tab == 1 ? SKILL_COUNT : creation ? TRAIT_COUNT : traitCount;
+        const int total = tab == 0 ? PRIMARY_STAT_COUNT : tab == 1 ? SKILL_COUNT : tab == 3 ? static_cast<int>(perks.size()) : creation ? TRAIT_COUNT : traitCount;
         const int points = pcGetStat(PC_STAT_UNSPENT_SKILL_POINTS);
         const int skillValue = tab == 1 ? skillGetValue(gDude, selected) : 0;
         const int cost = tab == 1 ? skillsGetCost(skillValue) : 0;
@@ -951,7 +958,7 @@ static int characterEditorShowFieldRecord(bool creation)
                 plate(nameBox);
                 label(nameBox, "Edit name", true);
             }
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < tabCount; ++i) {
                 const Rect button = tabBox(i);
                 plate(button, tab == i);
                 mainePaintButton(pixels + button.y * width + button.x, button.w, button.h,
@@ -965,7 +972,7 @@ static int characterEditorShowFieldRecord(bool creation)
                 const int n = first + i;
                 const Rect box = rowBox(i);
                 plate(box, selected == n);
-                const char* name = tab == 0 ? statGetName(n) : tab == 1 ? skillGetName(n) : traitGetName(creation ? n : activeTraits[n]);
+                const char* name = tab == 0 ? statGetName(n) : tab == 1 ? skillGetName(n) : tab == 3 ? perkGetName(perks[n]) : traitGetName(creation ? n : activeTraits[n]);
                 const bool statControls = creation && tab == 0;
                 const bool marked = creation && (tab == 1 ? tagged(n) : tab == 2 && chosenTrait(n));
                 label({box.x, box.y, box.w - (statControls ? 138 : 68), box.h}, name);
@@ -975,9 +982,9 @@ static int characterEditorShowFieldRecord(bool creation)
                     plate(statButton(i, true));
                     label(statButton(i, true), "+", true);
                 }
-                if (tab != 2) {
-                    snprintf(text, sizeof(text), tab == 0 ? "%d" : "%d%%",
-                        tab == 0 ? critterGetStat(gDude, n) : skillGetValue(gDude, n));
+                if (tab == 0 || tab == 1 || tab == 3) {
+                    snprintf(text, sizeof(text), tab == 1 ? "%d%%" : "%d",
+                        tab == 3 ? perkGetRank(gDude, perks[n]) : tab == 0 ? critterGetStat(gDude, n) : skillGetValue(gDude, n));
                     label({box.x + box.w - (statControls ? 88 : 68), box.y, statControls ? 44 : 68, box.h}, text, true);
                 }
                 if (marked) {
@@ -1008,9 +1015,11 @@ static int characterEditorShowFieldRecord(bool creation)
             }
             const char* title = tab == 0 ? statGetName(selected)
                 : tab == 1 ? skillGetName(selected)
+                : tab == 3 ? (perks.empty() ? "No perks yet" : perkGetName(perks[selected]))
                 : (creation || traitCount) ? traitGetName(creation ? selected : activeTraits[selected]) : "No traits selected";
             const char* description = tab == 0 ? statGetDescription(selected)
                 : tab == 1 ? skillGetDescription(selected)
+                : tab == 3 ? (perks.empty() ? nullptr : perkGetDescription(perks[selected]))
                 : (creation || traitCount) ? traitGetDescription(creation ? selected : activeTraits[selected]) : nullptr;
             label({rightX + 8, bodyY + 52, rightWidth - 16, 32}, title);
             bufferFill(pixels + (bodyY + 84) * width + rightX + 16,
@@ -1108,7 +1117,7 @@ static int characterEditorShowFieldRecord(bool creation)
                 critterUpdateDerivedStats(gDude);
             }
         }
-        if (key >= tabEvent && key < tabEvent + 3) {
+        if (key >= tabEvent && key < tabEvent + tabCount) {
             tab = key - tabEvent;
             first = selected = 0;
             redraw = true;

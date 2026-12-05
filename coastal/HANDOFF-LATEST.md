@@ -1,5 +1,13 @@
 # Maine Frozen Wasteland — resume here
 
+## Travel and character-record pass
+
+The trail records a nine-by-nine neighborhood around the player's path by map and elevation. Local Map and HUD Minimap shade the explored ground even without a scenery object. Tap an amber exit to identify its destination. An exit to the previous district gets a larger mark during the current session. Travel Journal opens from the local map and tracks four coastal leads when the existing residents mention them.
+
+The York pavement pass blends a second worn asphalt texture and patches of slush while leaving marked native tiles protected. The Kittery yard foreman and Portland dock trader open the existing barter window with a one-time supply stock. The in-game Field Record now opens on SPECIAL and includes a Perks tab with ranks and descriptions. Existing level-up and detailed-record paths remain available.
+
+Travel and trader state append a checksummed section after the existing Maine save extension. Older Maine saves load with an empty trail and journal. Keep a copy before saving in this version if you plan to return to an earlier APK. Verify physical touch on exits and journal buttons, a return trip between districts, barter purchases and closing with items on either offer table, level-up, and save/load from both older and newly written saves.
+
 ## Map, road shoulders and coastal dialogue
 
 The local map and HUD minimap mark explored exits in amber. Terrain colors sample ground under seen static objects using the live tile registry. Empty areas without seen map objects can still have gaps. Road shoulders vary between exposed grit and snow cover using the existing weathering field and regional bias. Native road markings are retained. Twelve existing contacts in Kittery, Portland, Biddeford, Wells, Ogunquit and Old Orchard Beach offer local observations or directions through their existing greeting path. This pass adds no new vendors or quest chains.

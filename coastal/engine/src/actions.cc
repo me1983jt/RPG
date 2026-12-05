@@ -1,3 +1,5 @@
+#include "game_dialog.h"
+#include "maine/native.h"
 #include "actions.h"
 #include "maine/population-dialogue.h"
 #include "maine/town-life.h"
@@ -1890,6 +1892,10 @@ int _talk_to(Object* a1, Object* a2)
             char line[256];
             snprintf(line, sizeof(line), "%s", greeting);
             displayMonitorAddMessage(line);
+            maineRecordLead(a2->pid);
+            if (maineStockTrader(a2) && gameDialogTradeCoastal(a2)) {
+                return 0;
+            }
             if (const char* ambient = ::maine::town_life::ambient(a2->pid, gameTimeGetHour(), gameTimeGetTime() / 600)) {
                 char speech[128];
                 snprintf(speech, sizeof(speech), "%s", ambient);

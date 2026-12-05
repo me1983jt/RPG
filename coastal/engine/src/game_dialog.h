@@ -37,6 +37,7 @@ void _gdialogUpdatePartyStatus();
 void _talk_to_critter_reacts(int a1);
 void gameDialogSetBarterModifier(int modifier);
 int gameDialogBarter(int modifier);
+bool gameDialogTradeCoastal(Object* trader);
 void _barter_end_to_talk_to();
 
 } // namespace fallout

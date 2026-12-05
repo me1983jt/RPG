@@ -1726,7 +1726,11 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         unsigned seed = 2166136261u;
         for (unsigned char c : mapName) seed = (seed ^ c) * 16777619u;
         if (roadEdge && family == 0) family = 2;
-        const auto blend = ::maine::floor_library::terrainBlend(family, fid & 0xFFF, indoor, roadEdge, gx, gy, seed, ::maine::floor_library::regionalBias(mapName), squareTile);
+        auto blend = ::maine::floor_library::terrainBlend(family, fid & 0xFFF, indoor, roadEdge, gx, gy, seed, ::maine::floor_library::regionalBias(mapName), squareTile);
+        if (!indoor && family == 4 && mapName.size() >= 2 && mapName[0] == 'y'
+            && mapName[1] >= '1' && mapName[1] <= '5') {
+            blend = ::maine::floor_library::yorkPavement(blend, fid & 0xFFF, gx, gy, seed);
+        }
         replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement, frameWidth, frameHeight, _cmap, _mappedColor, _colorTable, blend.second, blend.weight);
         if (replaced) floorPixels = replacement;
     }

@@ -1,3 +1,4 @@
+#include "maine/native.h"
 #include "maine/material-ui.h"
 #include "maine/true-color-ui.h"
 #include "maine/painted-button.h"
@@ -486,6 +487,18 @@ static void maineHudRefreshMap()
     constexpr int center = kHudMapSize / 2;
     const int col = gDude->tile % 200;
     const int row = gDude->tile / 200;
+    for (int y = 5; y < pitch - 6; y += 2) {
+        const int tileY = row + (y - center) / 2;
+        if (tileY < 0 || tileY >= 200) continue;
+        for (int x = 5; x < pitch - 6; x += 2) {
+            const int tileX = col - (x - center) / 2;
+            if (tileX < 0 || tileX >= 200) continue;
+            const int tile = tileY * 200 + tileX;
+            if (!maineWalked(tile, gDude->elevation)) continue;
+            const int ground = tileMapGroundColor(tile, gDude->elevation);
+            bufferFill(map + y * pitch + x, 2, 2, pitch, ground ? _colorTable[ground] : rgb(13, 11, 8));
+        }
+    }
     for (auto* obj = objectFindFirstAtElevation(gDude->elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
         if (obj->tile < 0 || obj->tile >= 40000 || (obj->flags & OBJECT_SEEN) == 0
             || (obj->flags & OBJECT_HIDDEN) != 0) {
@@ -541,7 +554,8 @@ static void maineHudRefreshMap()
     for (int y = 0; y < inner * 2; ++y) {
         for (int x = 0; x < inner * 2; ++x) {
             const uint8_t native = map[(5 + y / 2) * pitch + 5 + x / 2];
-            int r = 72, g = 57, b = 43;
+            int r = 50, g = 41, b = 33;
+            if (native == rgb(13, 11, 8)) { r = 102; g = 87; b = 67; }
             if (native == rgb(19, 15, 11)) { r = 157; g = 125; b = 92; }
             else if (native == rgb(12, 13, 8)) { r = 96; g = 108; b = 65; }
             else if (native == rgb(29, 20, 7)) { r = 222; g = 161; b = 56; }
