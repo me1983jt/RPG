@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
         run([sys.executable,'tests/'+name])
     java=list((root/'engine/os/android/app/src/main/java').rglob('MaineData.java'))
     assert len(java)==1
-    run(['javac','-d',tmp,str(java[0]),'tests/Check.java','tests/ImportCheck.java'])
-    for name in ['Check','ImportCheck']:
+    run(['javac','-d',tmp,str(java[0]),str(java[0].with_name('SaveArchive.java')),'tests/Check.java','tests/ImportCheck.java','tests/SaveArchiveCheck.java'])
+    for name in ['Check','ImportCheck','SaveArchiveCheck']:
         run(['java','-cp',tmp,'com.alexbatalov.fallout2ce.'+name,'Game-Data'])
 print('Portable preflight passed; Android build and runtime remain unverified.')

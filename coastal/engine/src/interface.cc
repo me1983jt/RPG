@@ -472,18 +472,20 @@ static void maineHudRenderVitals(bool redraw)
     const std::array barColors{rgb(24, 9, 7), rgb(21, 23, 10), rgb(29, 20, 8)};
     constexpr std::array labels{"HP", "AP", "XP"};
     for (int row = 0; row < 3; ++row) {
-        char label[40];
+        char value[32];
         const int current = values[row * 2];
         const int maximum = values[row * 2 + 1];
         if (row == 2 && xpSpan <= 0) {
-            snprintf(label, sizeof(label), "XP  %d", current);
+            snprintf(value, sizeof(value), "%d", current);
         } else {
-            snprintf(label, sizeof(label), "%s  %d/%d", labels[row], current, maximum);
+            snprintf(value, sizeof(value), "%d/%d", current, maximum);
         }
-        auto* line = pixels + (4 + row * 15) * pitch + 8;
-        fontDrawText(line, label, panelWidth - 16, pitch, rgb(30, 27, 21));
-        auto* track = line + 10 * pitch;
-        constexpr int trackWidth = panelWidth - 16;
+        auto* line = pixels + (5 + row * 16) * pitch;
+        fontDrawText(line + 9, labels[row], 26, pitch, barColors[row]);
+        const int valueWidth = std::min(panelWidth - 47, fontGetStringWidth(value));
+        fontDrawText(line + panelWidth - 9 - valueWidth, value, valueWidth, pitch, rgb(30, 27, 21));
+        auto* track = line + 10 * pitch + 9;
+        constexpr int trackWidth = panelWidth - 18;
         bufferFill(track, trackWidth, 3, pitch, rgb(4, 3, 2));
         const int base = row == 2 ? xpBase : 0;
         const int span = maximum - base;
@@ -495,8 +497,13 @@ static void maineHudRenderVitals(bool redraw)
         }
     }
     char armor[24];
-    snprintf(armor, sizeof(armor), "AC  %d", values[6]);
-    fontDrawText(pixels + 56 * pitch + 8, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
+    snprintf(armor, sizeof(armor), "ARMOR %d", values[6]);
+    fontDrawText(pixels + 58 * pitch + 9, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
+    char levelLabel[20];
+    snprintf(levelLabel, sizeof(levelLabel), "LVL %d", level);
+    const int levelWidth = std::min(53, fontGetStringWidth(levelLabel));
+    fontDrawText(pixels + 58 * pitch + panelWidth - 9 - levelWidth, levelLabel,
+        levelWidth, pitch, rgb(24, 23, 17));
     fontSetCurrent(oldFont);
     windowRefresh(gMaineVitalsWindow);
 }

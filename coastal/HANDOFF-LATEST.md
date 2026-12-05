@@ -1,5 +1,13 @@
 # Maine Frozen Wasteland — resume here
 
+## Save backups and HUD readability
+
+The Android launch menu can export save slots to a ZIP and restore into empty default save storage after game-data setup. This preserves slot files and companion prototypes. Restore stages and validates paths and headers before publication. Existing saves are protected. Custom master patch directories are outside the backup scope. Keep the export on shared storage before uninstalling an older build.
+
+The coastal workflow reads a reusable debug keystore from the repository's `MFW_TEST_KEYSTORE_BASE64` Actions secret if configured. The key must use alias `androiddebugkey` and Android's standard debug store and key password. Keep the private key and its backup outside the repository. Without the secret, GitHub uses its normal runner debug key, so signature compatibility varies by build.
+
+The HUD aligns the numbers beside the color-coded health, action and experience meters and groups armor and level along the bottom. The character record shows current SPECIAL with its bonus and brings unspent skill points onto the other tabs. The perk picker has a painted control strip with larger Choose and Back buttons. Verify text and touch on Android as well as the first export and restore through the device file picker.
+
 ## Companion commands, portrait frames and tap-to-offer
 
 The companion portrait opens a command panel with Talk, Inventory and two supported combat-distance commands. The panel shows the current combat distance and disables unsupported actions. The separate inventory shortcut remains available. These commands change combat tactics only.

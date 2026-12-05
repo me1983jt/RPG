@@ -1008,8 +1008,13 @@ static int characterEditorShowFieldRecord(bool creation)
                 }
                 plate(pointsBox, true);
                 label(pointsBox, text, true);
-            } else if (tab == 1) {
-                snprintf(text, sizeof(text), "%d skill points available", points);
+            } else {
+                if (tab == 0) {
+                    const int bonus = critterGetBonusStat(gDude, selected);
+                    snprintf(text, sizeof(text), "Current %d  |  Bonus %+d", critterGetStat(gDude, selected), bonus);
+                } else {
+                    snprintf(text, sizeof(text), "%d unspent skill points", points);
+                }
                 plate(pointsBox, true);
                 label(pointsBox, text, true);
             }
@@ -6191,42 +6196,24 @@ static int perkDialogShow()
     gPerkDialogWindowBuffer = windowGetBuffer(gPerkDialogWindow);
     memcpy(gPerkDialogWindowBuffer, _perkDialogBackgroundFrmImage.getData(), PERK_WINDOW_WIDTH * PERK_WINDOW_HEIGHT);
 
+    const ::maine::material_ui::Colors controls{
+        _colorTable[3170], _colorTable[8580], _colorTable[12676], _colorTable[5283],
+        _colorTable[12516], _colorTable[17733], 0, 0, 0, _colorTable[19818]
+    };
+    ::maine::material_ui::texture(gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH,
+        PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, {18, 174, 244, 48}, controls, false);
+
+    static MaineMenuButtonArt confirmArt;
+    static MaineMenuButtonArt backArt;
+    if (maineMenuButton(gPerkDialogWindow, {45, 177, 92, 38}, "Choose", 500, confirmArt) == -1
+        || maineMenuButton(gPerkDialogWindow, {147, 177, 92, 38}, "Back", 502, backArt) == -1) {
+        windowDestroy(gPerkDialogWindow);
+        gPerkDialogWindow = -1;
+        _perkDialogBackgroundFrmImage.unlock();
+        return -1;
+    }
+
     int btn;
-
-    btn = buttonCreate(gPerkDialogWindow,
-        48,
-        186,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        500,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    btn = buttonCreate(gPerkDialogWindow,
-        153,
-        186,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        502,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
     btn = buttonCreate(gPerkDialogWindow,
         25,
         46,
@@ -6282,14 +6269,6 @@ static int perkDialogShow()
     // PICK A NEW PERK
     msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 152);
     fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
-
-    // DONE
-    msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 100);
-    fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 186 + 69, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
-
-    // CANCEL
-    msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 102);
-    fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 186 + 171, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
 
     int count = perkDialogDrawPerks();
 

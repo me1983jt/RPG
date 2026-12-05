@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +21,8 @@ public class ImportActivity extends Activity {
     private static final int IMPORT_REQUEST_CODE = 1;
     private static final int ART_REQUEST_CODE = 2;
     private static final int ATLAS_REQUEST_CODE = 3;
+    private static final int EXPORT_SAVES = 4;
+    private static final int RESTORE_SAVES = 5;
     private boolean pickerOpen;
 
     @Override protected void onCreate(Bundle state) {
@@ -47,7 +50,7 @@ public class ImportActivity extends Activity {
     }
     private void showPlayMenu() {
         new AlertDialog.Builder(this).setTitle("Maine Frozen Wasteland")
-            .setItems(new String[]{"Play Maine world", "Import artwork", "Restore default artwork", "Preview Maine Gazetteer"},(d,w)->{
+            .setItems(new String[]{"Play Maine world", "Import artwork", "Restore default artwork", "Preview Maine Gazetteer", "Export saves", "Restore saves"},(d,w)->{
                 if(w==0) startMainActivity();
                 else if(w==1) {
                     pickerOpen=true;
@@ -55,6 +58,13 @@ public class ImportActivity extends Activity {
                     startActivityForResult(picker, ART_REQUEST_CODE);
                 } else if(w==3) {
                     startActivityForResult(new Intent(this, AtlasActivity.class), ATLAS_REQUEST_CODE);
+                } else if (w == 4 || w == 5) {
+                    boolean export = w == 4;
+                    Intent picker = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip");
+                    if (export) picker.putExtra(Intent.EXTRA_TITLE, "Maine-Frozen-Wasteland-saves.zip");
+                    pickerOpen = true;
+                    startActivityForResult(picker, export ? EXPORT_SAVES : RESTORE_SAVES);
                 } else new AlertDialog.Builder(this).setTitle("Restore default artwork?")
                     .setMessage("Remove the imported standard and HD artwork packs only. Keep a copy of the pack you downloaded. Game archives and saves stay unchanged.")
                     .setPositiveButton("Restore",(dd,ww)->{
@@ -101,12 +111,54 @@ public class ImportActivity extends Activity {
             });
         }).start();
     }
+    private void transferSaves(Uri uri, boolean export) {
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setMessage(export ? "Exporting saves…" : "Checking and restoring saves…");
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(() -> {
+            String message;
+            try {
+                File root = getExternalFilesDir(null);
+                if (root == null) throw new IOException("Game storage is unavailable.");
+                File game = MaineData.activeDirectory(root);
+                if (export) {
+                    try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+                        if (output == null) throw new IOException("Cannot write backup.");
+                        SaveArchive.exportSaves(game, output);
+                    }
+                } else {
+                    try (InputStream input = getContentResolver().openInputStream(uri)) {
+                        if (input == null) throw new IOException("Cannot read backup.");
+                        SaveArchive.restoreSaves(game, input);
+                    }
+                }
+                message = export ? "Saves exported." : "Saves restored.";
+            } catch (IOException | RuntimeException e) {
+                message = (export ? "Export failed: " : "Restore failed: ") + e.getMessage();
+            }
+            final String result = message;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                progress.dismiss();
+                new AlertDialog.Builder(this).setTitle("Maine saves").setMessage(result)
+                    .setPositiveButton("Back", (d, w) -> showPlayMenu()).setCancelable(false).show();
+            });
+        }).start();
+    }
     private void chooseFolder() {
         pickerOpen = true;
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), IMPORT_REQUEST_CODE);
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == EXPORT_SAVES || request == RESTORE_SAVES) {
+            pickerOpen = false;
+            Uri file = data == null ? null : data.getData();
+            if (result == RESULT_OK && file != null) transferSaves(file, request == EXPORT_SAVES);
+            else showPlayMenu();
+            return;
+        }
         if(request==ATLAS_REQUEST_CODE) { showPlayMenu(); return; }
         if(request==ART_REQUEST_CODE) {
             pickerOpen=false;
