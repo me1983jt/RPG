@@ -3159,66 +3159,20 @@ int partyMemberControlWindowInit()
 
     _control_buttons_start = 4;
 
-    int v21 = 3;
-
-    for (int index = 0; index < 5; index++) {
-        GameDialogButtonData* buttonData = &(gGameDialogDispositionButtonsData[index]);
-        int fid;
-
-        fid = buildFid(OBJ_TYPE_INTERFACE, buttonData->upFrmId, 0, 0, 0);
-        Art* upButtonFrm = artLock(fid, &(buttonData->upFrmHandle));
-        if (upButtonFrm == nullptr) {
+    static std::array<MaineMenuButtonArt, 5> dispositionArt;
+    constexpr const char* dispositions[] = {"Berserk", "Aggressive", "Defensive", "Cautious", "Custom"};
+    for (int index = 0; index < 5; ++index) {
+        const auto& data = gGameDialogDispositionButtonsData[index];
+        const int slot = _control_buttons_start + index;
+        _gdialog_buttons[slot] = maineMenuButton(gGameDialogWindow, {data.x, data.y, 108, 26},
+            dispositions[index], data.keyCode, dispositionArt[index], true,
+            BUTTON_FLAG_0x04 | BUTTON_FLAG_0x01);
+        if (_gdialog_buttons[slot] == -1) {
             partyMemberControlWindowFree();
             return -1;
         }
-
-        int width = artGetWidth(upButtonFrm, 0, 0);
-        int height = artGetHeight(upButtonFrm, 0, 0);
-        unsigned char* upButtonFrmData = artGetFrameData(upButtonFrm, 0, 0);
-
-        fid = buildFid(OBJ_TYPE_INTERFACE, buttonData->downFrmId, 0, 0, 0);
-        Art* downButtonFrm = artLock(fid, &(buttonData->downFrmHandle));
-        if (downButtonFrm == nullptr) {
-            partyMemberControlWindowFree();
-            return -1;
-        }
-
-        unsigned char* downButtonFrmData = artGetFrameData(downButtonFrm, 0, 0);
-
-        fid = buildFid(OBJ_TYPE_INTERFACE, buttonData->disabledFrmId, 0, 0, 0);
-        Art* disabledButtonFrm = artLock(fid, &(buttonData->disabledFrmHandle));
-        if (disabledButtonFrm == nullptr) {
-            partyMemberControlWindowFree();
-            return -1;
-        }
-
-        unsigned char* disabledButtonFrmData = artGetFrameData(disabledButtonFrm, 0, 0);
-
-        v21++;
-
-        _gdialog_buttons[v21] = buttonCreate(gGameDialogWindow,
-            buttonData->x,
-            buttonData->y,
-            width,
-            height,
-            -1,
-            -1,
-            buttonData->keyCode,
-            -1,
-            upButtonFrmData,
-            downButtonFrmData,
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT | BUTTON_FLAG_0x04 | BUTTON_FLAG_0x01);
-        if (_gdialog_buttons[v21] == -1) {
-            partyMemberControlWindowFree();
-            return -1;
-        }
-
-        _win_register_button_disable(_gdialog_buttons[v21], disabledButtonFrmData, disabledButtonFrmData, disabledButtonFrmData);
-        buttonSetCallbacks(_gdialog_buttons[v21], _gsound_med_butt_press, _gsound_med_butt_release);
-
-        if (!partyMemberSupportsDisposition(gGameDialogSpeaker, buttonData->value)) {
-            buttonDisable(_gdialog_buttons[v21]);
+        if (!partyMemberSupportsDisposition(gGameDialogSpeaker, data.value)) {
+            buttonDisable(_gdialog_buttons[slot]);
         }
     }
 
@@ -3920,16 +3874,10 @@ static int talk_to_create_background_window()
 // 0x44AB18
 int gameDialogWindowRenderBackground()
 {
-    FrmImage backgroundFrmImage;
-    // alltlk.frm - dialog screen background
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 103, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        return -1;
-    }
-
-    int windowWidth = GAME_DIALOG_WINDOW_WIDTH;
-    unsigned char* windowBuffer = windowGetBuffer(gGameDialogBackgroundWindow);
-    blitBufferToBuffer(backgroundFrmImage.getData(), windowWidth, 480, windowWidth, windowBuffer, windowWidth);
+    auto* pixels = windowGetBuffer(gGameDialogBackgroundWindow);
+    paintDialoguePanel(pixels, GAME_DIALOG_WINDOW_WIDTH, GAME_DIALOG_WINDOW_HEIGHT);
+    paintDialoguePanel(pixels + 14 * GAME_DIALOG_WINDOW_WIDTH + 126, 388, 200,
+        true, GAME_DIALOG_WINDOW_WIDTH);
 
     if (!_dialogue_just_started) {
         windowRefresh(gGameDialogBackgroundWindow);

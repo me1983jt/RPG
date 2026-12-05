@@ -4283,6 +4283,8 @@ static int _barter_attempt_transaction(Object* dude, Object* offerTable, Object*
 // 0x474DAC
 static void _barter_move_inventory(Object* item, int quantity, int slotIndex, int indexOffset, Object* npc, Object* sourceTable, bool fromDude)
 {
+    int startX, startY;
+    mouseGetPosition(&startX, &startY);
     Rect rect;
     rect.left = fromDude ? INVENTORY_TRADE_LEFT_SCROLLER_X : INVENTORY_TRADE_RIGHT_SCROLLER_X;
     rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + (fromDude ? INVENTORY_TRADE_LEFT_SCROLLER_Y : INVENTORY_TRADE_RIGHT_SCROLLER_Y);
@@ -4326,10 +4328,23 @@ static void _barter_move_inventory(Object* item, int quantity, int slotIndex, in
         soundPlayFile("iputdown");
     }
 
+    int endX, endY;
+    mouseGetPosition(&endX, &endY);
+    bool approvedTap = false;
+    if (!_game_user_wants_to_quit && (mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_UP) != 0
+        && std::abs(endX - startX) < 8 && std::abs(endY - startY) < 8) {
+        inventorySetCursor(INVENTORY_WINDOW_CURSOR_ARROW);
+        char details[128];
+        snprintf(details, sizeof(details), "Stack: %d  |  Base value: %d caps", quantity, itemGetCost(item));
+        const char* summary[] = {itemGetName(item), details};
+        approvedTap = showDialogBox("Move to offer?", summary, 2, 160, 120, _colorTable[31381],
+            nullptr, _colorTable[31381], DIALOG_BOX_YES_NO) == 1 && !_game_user_wants_to_quit;
+    }
+
     MessageListItem messageListItem;
 
     if (fromDude) {
-        if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_X, INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_Y, INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_MAX_X, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_Y)) {
+        if (approvedTap || mouseHitTestInWindow(gInventoryWindow, INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_X, INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_Y, INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_MAX_X, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_Y)) {
             int quantityToMove = quantity > 1 ? inventoryQuantitySelect(INVENTORY_WINDOW_TYPE_MOVE_ITEMS, item, quantity) : 1;
             if (quantityToMove != -1) {
                 if (itemMoveForce(_inven_dude, sourceTable, item, quantityToMove) == -1) {
@@ -4342,7 +4357,7 @@ static void _barter_move_inventory(Object* item, int quantity, int slotIndex, in
             }
         }
     } else {
-        if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_X, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_Y, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_MAX_X, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_Y)) {
+        if (approvedTap || mouseHitTestInWindow(gInventoryWindow, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_X, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_Y, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_MAX_X, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_Y)) {
             int quantityToMove = quantity > 1 ? inventoryQuantitySelect(INVENTORY_WINDOW_TYPE_MOVE_ITEMS, item, quantity) : 1;
             if (quantityToMove != -1) {
                 if (itemMoveForce(npc, sourceTable, item, quantityToMove) == -1) {

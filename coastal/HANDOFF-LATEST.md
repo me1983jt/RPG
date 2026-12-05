@@ -1,5 +1,11 @@
 # Maine Frozen Wasteland — resume here
 
+## Companion commands, portrait frames and tap-to-offer
+
+The companion portrait opens a command panel with Talk, Inventory and two supported combat-distance commands. The panel shows the current combat distance and disables unsupported actions. The separate inventory shortcut remains available. These commands change combat tactics only.
+
+Conversations use a painted portrait surround and companion dispositions use painted controls with native radio state. In trade hand mode, tap a player or merchant item to see its stack count and base value, then confirm to move it to the offer. Stacks still use the quantity picker. Dragging and final barter still use the native transfer and price checks. Device checks should cover a cancelled offer, a split stack, a swipe, and combat distance choices on multiple companions.
+
 ## Missing Shipment and pinned leads
 
 Talk to Blair Clarke at Kittery yard, ask Avery Frost at the Portland docks for the damaged tally, and return to Blair. Repair 45 or higher resolves the ledger at the final conversation. Other characters can finish by reporting the diversion. The journal records the outcome. The tally is tracked as quest state.

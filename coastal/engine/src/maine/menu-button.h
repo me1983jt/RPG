@@ -18,7 +18,7 @@ struct MaineMenuButtonArt {
 
 // Keep art alive for the lifetime of the window.
 inline int maineMenuButton(int window, ::maine::material_ui::Rect rect,
-    const char* label, int event, MaineMenuButtonArt& art, bool activateOnPress = false)
+    const char* label, int event, MaineMenuButtonArt& art, bool activateOnPress = false, int flags = 0)
 {
     if (label == nullptr || rect.w < 12 || rect.h < 2 || rect.x < 0 || rect.y < 0
         || rect.w > windowGetWidth(window) - rect.x || rect.h > windowGetHeight(window) - rect.y) {
@@ -52,7 +52,7 @@ inline int maineMenuButton(int window, ::maine::material_ui::Rect rect,
     }
     fontSetCurrent(oldFont);
     const int id = buttonCreate(window, rect.x, rect.y, rect.w, rect.h,
-        -1, -1, activateOnPress ? event : -1, activateOnPress ? -1 : event, art.normal.data(), art.pressed.data(), nullptr, 0);
+        -1, -1, activateOnPress ? event : -1, activateOnPress ? -1 : event, art.normal.data(), art.pressed.data(), nullptr, flags);
     if (id != -1) {
         _win_register_button_disable(id, art.disabled.data(), art.disabled.data(), art.disabled.data());
         buttonSetCallbacks(id, _gsound_med_butt_press, _gsound_med_butt_release);

@@ -1,3 +1,5 @@
+#include "maine/menu-button.h"
+#include "combat_ai.h"
 #include "maine/native.h"
 #include "maine/material-ui.h"
 #include "maine/true-color-ui.h"
@@ -229,6 +231,51 @@ static bool maineCompanionVisible(const Object* actor)
     return actor != gDude && actor->tile >= 0 && actor->elevation == gDude->elevation;
 }
 
+static void maineCompanionCommands(Object* actor)
+{
+    constexpr int width = 390;
+    constexpr int height = 192;
+    const int window = windowCreate((screenGetWidth() - width) / 2,
+        (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (window == -1) return;
+    mainePaintWindow(windowGetBuffer(window), width, height, true);
+    windowDrawText(window, objectGetName(actor), 350, 20, 13, _colorTable[31381] | 0x2000000);
+    const int distance = aiGetDistance(actor);
+    const char* order = distance == DISTANCE_STAY_CLOSE ? "Combat distance: Stay close"
+        : distance == DISTANCE_STAY ? "Combat distance: Hold position"
+        : "Combat distance: Uses current tactics";
+    windowDrawText(window, order, 350, 20, 37, _colorTable[31381] | 0x2000000);
+    std::array<MaineMenuButtonArt, 5> art;
+    const int talk = maineMenuButton(window, {20, 58, 170, 38}, "Talk", 18100, art[0]);
+    const int inventory = maineMenuButton(window, {200, 58, 170, 38}, "Inventory", 18101, art[1]);
+    const int close = maineMenuButton(window, {20, 104, 170, 38}, "Stay close in combat", 18102, art[2]);
+    const int hold = maineMenuButton(window, {200, 104, 170, 38}, "Hold in combat", 18103, art[3]);
+    const int back = maineMenuButton(window, {200, 148, 170, 34}, "Back", KEY_ESCAPE, art[4]);
+    const bool canStayClose = partyMemberSupportsDistance(actor, DISTANCE_STAY_CLOSE);
+    const bool canHold = partyMemberSupportsDistance(actor, DISTANCE_STAY);
+    int choice = KEY_ESCAPE;
+    if (talk != -1 && inventory != -1 && close != -1 && hold != -1 && back != -1) {
+        if (!canStayClose) buttonDisable(close);
+        if (!canHold) buttonDisable(hold);
+        windowRefresh(window);
+        while (!_game_user_wants_to_quit) {
+            sharedFpsLimiter.mark();
+            const int event = inputGetInput();
+            if (event == KEY_ESCAPE || (event >= 18100 && event <= 18103)) {
+                choice = event;
+                break;
+            }
+            renderPresent();
+            sharedFpsLimiter.throttle();
+        }
+    }
+    windowDestroy(window);
+    if (choice == 18100) actionTalk(gDude, actor);
+    else if (choice == 18101) inventoryOpenLooting(gDude, actor);
+    else if (choice == 18102 && canStayClose) aiSetDistance(actor, DISTANCE_STAY_CLOSE);
+    else if (choice == 18103 && canHold) aiSetDistance(actor, DISTANCE_STAY);
+}
+
 void interfaceTalkToCompanion(int slot)
 {
     if (!gDude || !interfaceBarEnabled() || gInterfaceBarHidden || isInCombat()
@@ -241,7 +288,7 @@ void interfaceTalkToCompanion(int slot)
     }
     for (auto* actor : get_all_party_members_objects(false)) {
         if (actor->id == card.objectId && maineCompanionVisible(actor)) {
-            actionTalk(gDude, actor);
+            maineCompanionCommands(actor);
             return;
         }
     }
