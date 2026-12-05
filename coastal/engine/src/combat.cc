@@ -5350,7 +5350,7 @@ void _combat_anim_finished()
                 ammoSetQuantity(weapon, ammoQuantity - _main_ctd.ammoQuantity);
 
                 if (_main_ctd.attacker == gDude) {
-                    _intface_update_ammo_lights();
+                    interfaceRefreshEquipment();
                 }
             }
         }

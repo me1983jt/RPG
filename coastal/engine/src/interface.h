@@ -6,10 +6,6 @@
 
 namespace fallout {
 
-#define INDICATOR_BOX_WIDTH 130
-#define INDICATOR_BOX_HEIGHT 21
-
-#define INTERFACE_BAR_WIDTH 640
 #define INTERFACE_BAR_HEIGHT 100
 
 typedef enum InterfaceItemAction {
@@ -22,14 +18,6 @@ typedef enum InterfaceItemAction {
     INTERFACE_ITEM_ACTION_RELOAD,
     INTERFACE_ITEM_ACTION_COUNT,
 } InterfaceItemAction;
-
-extern int gInterfaceBarWindow;
-extern bool gInterfaceBarMode;
-extern int gInterfaceBarWidth;
-extern bool gInterfaceBarIsCustom;
-extern int gInterfaceBarContentOffset;
-extern int gInterfaceSidePanelsImageId;
-extern bool gInterfaceSidePanelsExtendFromScreenEdge;
 
 constexpr int kMaineFirstCompanionEvent = -53;
 constexpr int kMaineCompanionCards = 4;
@@ -59,7 +47,7 @@ int interfaceCycleItemAction();
 void _intface_use_item();
 int interfaceGetCurrentHand();
 int interfaceGetActiveItem(Object** a1);
-int _intface_update_ammo_lights();
+int interfaceRefreshEquipment();
 void interfaceBarEndButtonsShow(bool animated);
 void interfaceBarEndButtonsHide(bool animated);
 void interfaceBarEndButtonsRenderGreenLights();
@@ -69,7 +57,6 @@ bool indicatorBarShow();
 bool indicatorBarHide();
 bool interface_get_current_attack_mode(int* hit_mode);
 
-unsigned char* customInterfaceBarGetBackgroundImageData();
 
 } // namespace fallout
 

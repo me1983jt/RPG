@@ -106,8 +106,8 @@ static int gConsoleFilePrintCount = 0;
 int displayMonitorInit()
 {
     if (!gDisplayMonitorInitialized) {
-        const int panelX = 8 + 80 + 8 + 150 + 8;
-        const int panelY = std::max(8, screenGetHeight() - INTERFACE_BAR_HEIGHT - DISPLAY_MONITOR_HEIGHT - 8);
+        const int panelX = 8 + 150 + 8;
+        const int panelY = std::max(8, screenGetHeight() - DISPLAY_MONITOR_HEIGHT - 8);
         gDisplayMonitorWindow = windowCreate(panelX, panelY, DISPLAY_MONITOR_WIDTH,
             DISPLAY_MONITOR_HEIGHT, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
         if (gDisplayMonitorWindow == -1) {

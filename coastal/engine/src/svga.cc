@@ -159,11 +159,6 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
                     height /= scale;
                 }
             }
-
-            configGetBool(&resolutionConfig, "IFACE", "IFACE_BAR_MODE", &gInterfaceBarMode);
-            configGetInt(&resolutionConfig, "IFACE", "IFACE_BAR_WIDTH", &gInterfaceBarWidth);
-            configGetInt(&resolutionConfig, "IFACE", "IFACE_BAR_SIDE_ART", &gInterfaceSidePanelsImageId);
-            configGetBool(&resolutionConfig, "IFACE", "IFACE_BAR_SIDES_ORI", &gInterfaceSidePanelsExtendFromScreenEdge);
         }
         configFree(&resolutionConfig);
     }
@@ -390,12 +385,7 @@ int screenGetHeight()
 
 int screenGetVisibleHeight()
 {
-    int windowBottomMargin = 0;
-
-    if (!gInterfaceBarMode) {
-        windowBottomMargin = INTERFACE_BAR_HEIGHT;
-    }
-    return screenGetHeight() - windowBottomMargin;
+    return screenGetHeight();
 }
 
 static bool createRenderer(int width, int height)

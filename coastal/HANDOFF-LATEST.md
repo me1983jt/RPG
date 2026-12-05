@@ -1,5 +1,11 @@
 # Maine Frozen Wasteland — resume here, 2026-12-04 evening
 
+## Floating equipment and combat HUD
+
+The world viewport now extends to the bottom edge. Vitals and the log moved to the lower left, the equipment card and its Swap and Mode touch buttons sit on the lower right, and recruited companion cards sit one row above. Maine panel art replaces the connected interface bar, combat curtains and lamps, and condition connectors. Condition badges appear below the minimap. The equipment card shows the active item sprite, action mode, AP cost, ammunition or item charges from live state. Its primary action uses the existing item path, and both Mode and right-click cycle the existing modes. Combat, End Turn and End Fight use the same game events as their keyboard equivalents. HUD input is separated from map input using visible window hit testing. The saved interface fields retain their existing order and types.
+
+This pass retires the legacy high-resolution interface bar width, side art and reserved viewport options. Device checks should cover both minimum-width and wider layouts, tapping exposed map between cards, combat turn transitions, swapping hands, cycling action modes, changing ammunition and leaving combat. Full CI and Android device verification are pending for this checkpoint.
+
 ## Dec 5 UI continuation — companion loot window
 
 The shared companion/loot inventory now opens with Maine's painted window frame, inset worn-metal body wells, and two matching item columns. Slot and body-view redraws during transfers/rotation, plus the carried-weight readouts, use the new surfaces so the old interface 114 background is no longer needed in these paths. Existing inventory data, controls, drag/drop behavior and event handling are preserved. This is the first companion inventory skin pass; its layout and live Android touch behavior still need review.
@@ -29,7 +35,7 @@ The painted window and modal frames now cover the tabbed character editor, Chara
 
 The HUD shows up to four recruited companions on the current elevation with their standing sprites and live health. Tapping a card starts the existing conversation for that actor; a separate inventory icon is wired to open that companion's inventory. The minimap shows location, date, and time. The local map uses the painted frame and a labeled detail toggle.
 
-Remaining work includes floating the active-equipment and contextual-action panels, finishing the companion inventory layout and remaining menus, binding pressed/selected/disabled states throughout the remaining screens, removing other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+Remaining work includes finishing the companion inventory layout and remaining menus, binding pressed/selected/disabled states throughout the remaining screens, removing other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
 
 ## UI artwork checkpoint
 

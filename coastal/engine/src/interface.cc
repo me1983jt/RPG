@@ -47,11 +47,8 @@
 
 namespace fallout {
 
-// The width of connectors in the indicator box.
-//
-// There are male connectors on the left, and female connectors on the right.
-// When displaying series of boxes they appear to be plugged into a chain.
-#define INDICATOR_BOX_CONNECTOR_WIDTH 3
+constexpr int kConditionWidth = 100;
+constexpr int kConditionHeight = 25;
 
 // Minimum radiation amount to display RADIATED indicator.
 #define RADATION_INDICATOR_THRESHOLD 65
@@ -59,12 +56,6 @@ namespace fallout {
 // Minimum poison amount to display POISONED indicator.
 #define POISON_INDICATOR_THRESHOLD 0
 
-// The maximum number of indicator boxes the indicator bar can display.
-//
-// For unknown reason this number is 6, even though there are only 5 different
-// indicator types. In addition to that, default screen width 640px cannot hold
-// 6 boxes 130px each.
-#define INDICATOR_SLOTS_COUNT (6)
 
 // Available indicators.
 //
@@ -111,11 +102,6 @@ static int _intface_change_fid_callback(Object* a1, Object* a2);
 static void interfaceBarSwapHandsAnimatePutAwayTakeOutSequence(int previousWeaponAnimationCode, int weaponAnimationCode);
 static int intface_init_items();
 static int interfaceBarRefreshMainAction();
-static int endTurnButtonInit();
-static int endTurnButtonFree();
-static int endCombatButtonInit();
-static int endCombatButtonFree();
-static void interfaceUpdateAmmoBar(int x, int ratio);
 static int _intface_item_reload();
 static int intface_fatal_error(int rc);
 static int indicatorBarInit();
@@ -124,18 +110,6 @@ static void indicatorBarReset();
 static int indicatorBoxCompareByPosition(const void* a, const void* b);
 static void indicatorBarRender(int count);
 static bool indicatorBarAdd(int indicator);
-
-static void customInterfaceBarInit();
-static void customInterfaceBarExit();
-
-static void sidePanelsInit();
-static void sidePanelsExit();
-static void sidePanelsHide();
-static void sidePanelsShow();
-static void sidePanelsDraw(const char* path, int win, bool isLeading);
-
-// 0x518F08
-static bool gInterfaceBarInitialized = false;
 
 // 0x518F0C
 static bool gInterfaceBarSwapHandsInProgress = false;
@@ -170,19 +144,13 @@ static int gSingleAttackButton = -1;
 // 0x518F78
 static int gInterfaceCurrentHand = HAND_LEFT;
 
-// 0x518F7C
-static Rect gInterfaceBarMainActionRect;
-
 // 0x518F8C
 static int gChangeHandsButton = -1;
 
 // 0x518F9C
 static bool gInterfaceBarEndButtonsIsVisible = false;
 
-// Combat mode curtains rect.
-//
-// 0x518FA0
-static Rect gInterfaceBarEndButtonsRect;
+static bool gMainePlayerTurn = false;
 
 // 0x518FB0
 static int gEndTurnButton = -1;
@@ -200,7 +168,7 @@ static IndicatorDescription gIndicatorDescriptions[INDICATOR_COUNT] = {
 };
 
 // 0x519024
-int gInterfaceBarWindow = -1;
+static int gInterfaceBarWindow = -1;
 
 // 0x519028
 static int gIndicatorBarWindow = -1;
@@ -208,7 +176,7 @@ static int gIndicatorBarWindow = -1;
 // Each slot contains one of indicators or -1 if slot is empty.
 //
 // 0x5970E0
-static int gIndicatorSlots[INDICATOR_SLOTS_COUNT];
+static int gIndicatorSlots[INDICATOR_COUNT];
 
 // 0x5970F8
 static InterfaceItemState gInterfaceItemStates[HAND_COUNT];
@@ -216,35 +184,23 @@ static InterfaceItemState gInterfaceItemStates[HAND_COUNT];
 // 0x597138
 static bool gIndicatorBarIsVisible;
 
-// 0x597154
-static unsigned char _itemButtonDown[188 * 67];
-
-// 0x59A2B4
-static unsigned char _itemButtonUp[188 * 67];
-
-// 0x59D3F4
-static unsigned char* gInterfaceWindowBuffer;
-
-// Should the game window stretch all the way to the bottom or sit at the top of the interface bar (default)
-bool gInterfaceBarMode = false;
-
-int gInterfaceBarContentOffset = 0;
-int gInterfaceBarWidth = -1;
-bool gInterfaceBarIsCustom = false;
-static Art* gCustomInterfaceBarBackground = nullptr;
-
-int gInterfaceSidePanelsImageId = 2;
-bool gInterfaceSidePanelsExtendFromScreenEdge = false;
-static int gInterfaceSidePanelsLeadingWindow = -1;
-static int gInterfaceSidePanelsTrailingWindow = -1;
+constexpr int kEquipmentWidth = 188;
+constexpr int kEquipmentHeight = 67;
 
 // intface_init
 // 0x45D880
 template <int Width, int Height>
 using HudButtonArt = std::array<std::array<unsigned char, Width * Height>, 3>;
 
-static HudButtonArt<55, 23> gEndTurnButtonArt;
-static HudButtonArt<55, 23> gEndCombatButtonArt;
+static HudButtonArt<kEquipmentWidth, kEquipmentHeight> gEquipmentArt;
+static HudButtonArt<84, 36> gCombatStartArt;
+static HudButtonArt<84, 36> gEndTurnButtonArt;
+static HudButtonArt<84, 36> gEndCombatButtonArt;
+static int gMaineEquipmentControlsWindow = -1;
+static int gMaineCombatStartWindow = -1;
+static int gMaineCombatWindow = -1;
+static int gMaineCombatStartButton = -1;
+static int gMaineItemModeButton = -1;
 static int gMaineShortcutsWindow = -1;
 static int gMaineNavigationToggleWindow = -1;
 static bool gMaineNavigationExpanded = true;
@@ -334,7 +290,7 @@ static void maineHudRenderCompanions()
         auto& card = gMaineCompanionCards[cardIndex];
         if (card.window == -1) {
             const int x = screenGetWidth() - kHudMargin - (cardIndex + 1) * cardWidth - cardIndex * kHudGap;
-            const int y = screenGetHeight() - INTERFACE_BAR_HEIGHT - cardHeight - kHudGap;
+            const int y = screenGetHeight() - 74 - cardHeight - kHudMargin - kHudGap;
             card.window = windowCreate(x, y, cardWidth, cardHeight, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
             if (card.window == -1) {
                 continue;
@@ -632,28 +588,11 @@ static HudButtonArt<69, 38> gSkilldexButtonArt;
 static HudButtonArt<80, 44> gMapButtonArt;
 static HudButtonArt<80, 44> gPipboyButtonArt;
 static HudButtonArt<80, 44> gCharacterButtonArt;
-static HudButtonArt<72, 42> gChangeHandsButtonArt;
-
-static void drawActionPanel(bool disabled)
-{
-    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    const ::maine::material_ui::Colors metal{
-        rgb(4, 3, 2), rgb(8, 6, 4), rgb(13, 10, 7), rgb(5, 4, 3),
-        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(18, 13, 8)
-    };
-    ::maine::material_ui::texture(_itemButtonUp, 188, 188, 67,
-        {0, 0, 188, 67}, metal, false, false, false, !disabled);
-    ::maine::material_ui::texture(_itemButtonDown, 188, 188, 67,
-        {0, 0, 188, 67}, metal, false, true, false, !disabled);
-    mainePaintButton(_itemButtonUp, 188, 67,
-        disabled ? MaineButtonState::Disabled : MaineButtonState::Normal);
-    mainePaintButton(_itemButtonDown, 188, 67,
-        disabled ? MaineButtonState::Disabled : MaineButtonState::Pressed);
-}
-
+static HudButtonArt<64, 32> gChangeHandsButtonArt;
+static HudButtonArt<64, 32> gItemModeArt;
 
 template <int Width, int Height>
-static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt<Width, Height>& art, int window = -1)
+static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt<Width, Height>& art, int window, bool contextFace = false)
 {
     auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors colors{
@@ -667,17 +606,28 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
     for (int pressed = 0; pressed < 3; ++pressed) {
         auto* pixels = art[pressed].data();
         ::maine::material_ui::texture(pixels, Width, Width, Height, {0, 0, Width, Height}, colors, false, pressed == 1, false, pressed != 2);
-        mainePaintButton(pixels, Width, Height, static_cast<MaineButtonState>(pressed));
+        if (contextFace && pressed == 0) {
+            static const auto context = [] {
+                std::vector<uint8_t> pixels(144 * 108 * 4);
+                if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/context-action.rgba", pixels)) {
+                    pixels.clear();
+                }
+                return pixels;
+            }();
+            if (!context.empty()) {
+                mainePaintIndexedArtwork(pixels, Width, Height, Width, context, 144, 108, 20, 16);
+            } else {
+                mainePaintButton(pixels, Width, Height, MaineButtonState::Normal);
+            }
+        } else {
+            mainePaintButton(pixels, Width, Height, static_cast<MaineButtonState>(pressed));
+        }
         if (labelX >= 0 && labelY >= 0) {
             fontDrawText(pixels + labelY * Width + labelX, label, Width - labelX, Width, pressed == 2 ? rgb(16, 17, 14) : rgb(29, 29, 23));
         }
     }
     fontSetCurrent(oldFont);
 
-    if (window == -1) {
-        window = gInterfaceBarWindow;
-        x += gInterfaceBarContentOffset;
-    }
     const int id = buttonCreate(window, x, y, Width, Height, -1, -1, -1, key, art[0].data(), art[1].data(), nullptr, 0);
     if (id != -1) {
         _win_register_button_disable(id, art[2].data(), art[2].data(), art[2].data());
@@ -692,50 +642,23 @@ int interfaceInit()
         return -1;
     }
 
-    customInterfaceBarInit();
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const int bottom = screenGetHeight() - kHudMargin;
+    const int equipmentX = screenGetWidth() - kHudMargin - 64 - kHudGap - kEquipmentWidth;
+    const int equipmentY = bottom - kEquipmentHeight;
+    const int contextY = bottom - 74 - kHudGap - 36;
+    constexpr int panelFlags = WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP;
 
-    gInterfaceBarEndButtonsRect = { 580 + gInterfaceBarContentOffset, 38, 637 + gInterfaceBarContentOffset, 96 };
-    gInterfaceBarMainActionRect = { 267 + gInterfaceBarContentOffset, 26, 455 + gInterfaceBarContentOffset, 93 };
-
-    gInterfaceBarInitialized = true;
-
-    int interfaceBarWindowX = (screenGetWidth() - gInterfaceBarWidth) / 2;
-    int interfaceBarWindowY = screenGetHeight() - INTERFACE_BAR_HEIGHT;
-
-    gInterfaceBarWindow = windowCreate(interfaceBarWindowX, interfaceBarWindowY, gInterfaceBarWidth, INTERFACE_BAR_HEIGHT, _colorTable[0], WINDOW_HIDDEN);
-    if (gInterfaceBarWindow == -1) {
-        // NOTE: Uninline.
+    gInterfaceBarWindow = windowCreate(equipmentX, equipmentY, kEquipmentWidth, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
+    gMaineEquipmentControlsWindow = windowCreate(equipmentX + kEquipmentWidth + kHudGap,
+        equipmentY, 64, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
+    gMaineCombatStartWindow = windowCreate(kHudMargin, contextY, 84, 36, rgb(5, 4, 3), panelFlags);
+    gMaineCombatWindow = windowCreate(kHudMargin, contextY, 174, 36, rgb(5, 4, 3), panelFlags);
+    if (gInterfaceBarWindow == -1 || gMaineEquipmentControlsWindow == -1
+        || gMaineCombatStartWindow == -1 || gMaineCombatWindow == -1) {
         return intface_fatal_error(-1);
     }
 
-    gInterfaceWindowBuffer = windowGetBuffer(gInterfaceBarWindow);
-    if (gInterfaceWindowBuffer == nullptr) {
-        // NOTE: Uninline.
-        return intface_fatal_error(-1);
-    }
-
-    auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    const ::maine::material_ui::Colors steel{
-        rgb(4, 3, 2), rgb(10, 7, 5), rgb(15, 11, 8), rgb(5, 4, 3),
-        rgb(15, 8, 4), rgb(20, 12, 7), 0, 0, 0, rgb(21, 16, 10)
-    };
-    const int width = gInterfaceBarWidth;
-    constexpr int height = INTERFACE_BAR_HEIGHT;
-    const int offset = gInterfaceBarContentOffset;
-    ::maine::material_ui::texture(gInterfaceWindowBuffer, width, width, height, {0, 0, width, height}, steel, false);
-    auto recess = [&](int x, int y, int w, int h) {
-        ::maine::material_ui::texture(gInterfaceWindowBuffer, width, width, height,
-            {x, y, w, h}, steel, false, true);
-    };
-    recess(312 + offset, 11, 98, 11);
-
-
-    // Register only static HUD material; dynamic controls retain native drawing.
-    // Native pixel matching and window ownership protect subsequent updates.
-    ::maine::true_color_ui::panel(gInterfaceBarWindow, width, height,
-        0, 0, width, 10, gInterfaceWindowBuffer, width,
-        ::maine::true_color_ui::steel);
-    
     const int minimapX = screenGetWidth() - kHudMapSize - kHudMargin;
     gMaineNavigationExpanded = true;
     gMaineNavigationToggleWindow = windowCreate(kHudMargin, kHudMargin,
@@ -755,8 +678,8 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    const int vitalsX = kHudMargin + kHudShortcutWidth + kHudGap;
-    const int vitalsY = std::max(kHudMargin, screenGetHeight() - INTERFACE_BAR_HEIGHT - 74 - kHudGap);
+    const int vitalsX = kHudMargin;
+    const int vitalsY = bottom - 74;
     gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, 150, 74, rgb(5, 4, 3),
         WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
     if (gMaineVitalsWindow == -1) {
@@ -806,21 +729,27 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    drawActionPanel(false);
-
-    gSingleAttackButton = buttonCreate(gInterfaceBarWindow, 267 + gInterfaceBarContentOffset, 26, 188, 67, -1, -1, -1, -20, _itemButtonUp, _itemButtonDown, nullptr, 0);
+    gSingleAttackButton = buttonCreate(gInterfaceBarWindow, 0, 0, kEquipmentWidth, kEquipmentHeight,
+        -1, -1, -1, -20, gEquipmentArt[0].data(), gEquipmentArt[1].data(), nullptr, 0);
     if (gSingleAttackButton == -1) {
-        // NOTE: Uninline.
         return intface_fatal_error(-1);
     }
 
+    _win_register_button_disable(gSingleAttackButton, gEquipmentArt[2].data(), gEquipmentArt[2].data(), nullptr);
     buttonSetRightMouseCallbacks(gSingleAttackButton, -1, KEY_LOWERCASE_N, nullptr, nullptr);
     buttonSetCallbacks(gSingleAttackButton, _gsound_lrg_butt_press, _gsound_lrg_butt_release);
 
-    gChangeHandsButton = maineHudButton<72, 42>(193, 4, "SWAP", KEY_LOWERCASE_B, gChangeHandsButtonArt);
-    if (gChangeHandsButton == -1) {
+    gChangeHandsButton = maineHudButton<64, 32>(0, 0, "SWAP", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
+    gMaineItemModeButton = maineHudButton<64, 32>(0, 35, "MODE", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
+    gMaineCombatStartButton = maineHudButton<84, 36>(0, 0, "COMBAT", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true);
+    gEndTurnButton = maineHudButton<84, 36>(0, 0, "END TURN", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow);
+    gEndCombatButton = maineHudButton<84, 36>(90, 0, "END FIGHT", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
+    if (gChangeHandsButton == -1 || gMaineItemModeButton == -1 || gMaineCombatStartButton == -1
+        || gEndTurnButton == -1 || gEndCombatButton == -1) {
         return intface_fatal_error(-1);
     }
+    buttonDisable(gEndTurnButton);
+    buttonDisable(gEndCombatButton);
 
     if (indicatorBarInit() == -1) {
         // NOTE: Uninline.
@@ -835,11 +764,7 @@ int interfaceInit()
     displayMonitorInit();
     tickersAdd(maineHudRefreshMap);
 
-    // SFALL
-    sidePanelsInit();
-
     gInterfaceBarEnabled = true;
-    gInterfaceBarInitialized = false;
     gInterfaceBarHidden = true;
 
     return 0;
@@ -852,6 +777,7 @@ void interfaceReset()
 
     // NOTE: Uninline.
     interfaceBarHide();
+    interfaceBarEndButtonsHide(false);
 
     indicatorBarRefresh();
     displayMonitorReset();
@@ -865,19 +791,21 @@ void interfaceReset()
 // 0x45E440
 void interfaceFree()
 {
+    for (int* window : { &gMaineEquipmentControlsWindow, &gMaineCombatStartWindow, &gMaineCombatWindow }) {
+        if (*window != -1) {
+            windowDestroy(*window);
+            *window = -1;
+        }
+    }
+    gChangeHandsButton = gMaineItemModeButton = gMaineCombatStartButton = -1;
+    gEndTurnButton = gEndCombatButton = -1;
+    gInterfaceBarEndButtonsIsVisible = gMainePlayerTurn = false;
+
     if (gInterfaceBarWindow != -1) {
-        // SFALL
-        sidePanelsExit();
 
         tickersRemove(maineHudRefreshMap);
         maineHudClearCompanions();
         displayMonitorExit();
-
-        if (gChangeHandsButton != -1) {
-            buttonDestroy(gChangeHandsButton);
-            gChangeHandsButton = -1;
-        }
-
 
         if (gSingleAttackButton != -1) {
             buttonDestroy(gSingleAttackButton);
@@ -947,7 +875,6 @@ void interfaceFree()
         }
     }
 
-    customInterfaceBarExit();
 
     interfaceBarFree();
 }
@@ -1033,6 +960,9 @@ void interfaceBarHide()
     if (gInterfaceBarWindow != -1) {
         if (!gInterfaceBarHidden) {
             windowHide(gInterfaceBarWindow);
+            windowHide(gMaineEquipmentControlsWindow);
+            windowHide(gMaineCombatStartWindow);
+            windowHide(gMaineCombatWindow);
             displayMonitorHide();
             if (gMaineVitalsWindow != -1) windowHide(gMaineVitalsWindow);
             maineHudClearCompanions();
@@ -1049,9 +979,6 @@ void interfaceBarHide()
         }
     }
 
-    // SFALL
-    sidePanelsHide();
-
     indicatorBarRefresh();
 }
 
@@ -1064,6 +991,8 @@ void interfaceBarShow()
             interfaceRenderHitPoints(false);
             interfaceRenderArmorClass(false);
             windowShow(gInterfaceBarWindow);
+            windowShow(gMaineEquipmentControlsWindow);
+            windowShow(gInterfaceBarEndButtonsIsVisible ? gMaineCombatWindow : gMaineCombatStartWindow);
             displayMonitorShow();
             if (gMaineVitalsWindow != -1) windowShow(gMaineVitalsWindow);
             if (gMaineNavigationToggleWindow != -1) {
@@ -1075,14 +1004,10 @@ void interfaceBarShow()
             if (gMaineMinimapWindow != -1) {
                 windowShow(gMaineMinimapWindow);
             }
-            sidePanelsShow();
             gInterfaceBarHidden = false;
             maineHudRefreshMap();
         }
     }
-
-    // SFALL
-    sidePanelsShow();
 
     indicatorBarRefresh();
 }
@@ -1103,8 +1028,13 @@ void interfaceBarEnable()
             buttonEnable(gSingleAttackButton);
         }
 
-        buttonEnable(gEndTurnButton);
-        buttonEnable(gEndCombatButton);
+        buttonEnable(gChangeHandsButton);
+        buttonEnable(gMaineItemModeButton);
+        buttonEnable(gMaineCombatStartButton);
+        if (gMainePlayerTurn) {
+            buttonEnable(gEndTurnButton);
+            buttonEnable(gEndCombatButton);
+        }
         displayMonitorEnable();
 
         gInterfaceBarEnabled = true;
@@ -1126,6 +1056,9 @@ void interfaceBarDisable()
         if (gInterfaceItemStates[gInterfaceCurrentHand].isDisabled == 0) {
             buttonDisable(gSingleAttackButton);
         }
+        buttonDisable(gChangeHandsButton);
+        buttonDisable(gMaineItemModeButton);
+        buttonDisable(gMaineCombatStartButton);
         buttonDisable(gEndTurnButton);
         buttonDisable(gEndCombatButton);
         gInterfaceBarEnabled = false;
@@ -1504,188 +1437,64 @@ int interfaceGetActiveItem(Object** itemPtr)
 }
 
 // 0x45F838
-int _intface_update_ammo_lights()
+int interfaceRefreshEquipment()
 {
-    if (gInterfaceBarWindow == -1) {
-        return -1;
-    }
-
-    InterfaceItemState* p = &(gInterfaceItemStates[gInterfaceCurrentHand]);
-
-    int ratio = 0;
-
-    if (p->isWeapon != 0) {
-        int maximum = ammoGetCapacity(p->item);
-        if (maximum > 0) {
-            int current = ammoGetQuantity(p->item);
-            ratio = (int)((double)current / (double)maximum * 70.0);
-        }
-    } else {
-        if (itemGetType(p->item) == ITEM_TYPE_MISC) {
-            int maximum = miscItemGetMaxCharges(p->item);
-            if (maximum > 0) {
-                int current = miscItemGetCharges(p->item);
-                ratio = (int)((double)current / (double)maximum * 70.0);
-            }
-        }
-    }
-
-    interfaceUpdateAmmoBar(463 + gInterfaceBarContentOffset, ratio);
-
-    return 0;
+    return interfaceBarRefreshMainAction();
 }
 
-// 0x45F96C
 void interfaceBarEndButtonsShow(bool animated)
 {
-    if (gInterfaceBarWindow == -1) {
+    if (gInterfaceBarWindow == -1 || gInterfaceBarEndButtonsIsVisible) {
         return;
     }
-
-    if (gInterfaceBarEndButtonsIsVisible) {
-        return;
-    }
-
-    int fid = buildFid(OBJ_TYPE_INTERFACE, 104, 0, 0, 0);
-    CacheEntry* handle;
-    Art* art = artLock(fid, &handle);
-    if (art == nullptr) {
-        return;
-    }
-
-    int frameCount = artGetFrameCount(art);
-    soundPlayFile("iciboxx1");
-
-    if (animated) {
-        unsigned int delay = 1000 / artGetFramesPerSecond(art);
-        int time = 0;
-        int frame = 0;
-        while (frame < frameCount) {
-            sharedFpsLimiter.mark();
-
-            if (getTicksSince(time) >= delay) {
-                unsigned char* src = artGetFrameData(art, frame, 0);
-                if (src != nullptr) {
-                    blitBufferToBuffer(src, 57, 58, 57, gInterfaceWindowBuffer + gInterfaceBarWidth * 38 + 580 + gInterfaceBarContentOffset, gInterfaceBarWidth);
-                    windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarEndButtonsRect);
-                }
-
-                time = getTicks();
-                frame++;
-            }
-            gameMouseRefresh();
-
-            renderPresent();
-            sharedFpsLimiter.throttle();
-        }
-    } else {
-        unsigned char* src = artGetFrameData(art, frameCount - 1, 0);
-        blitBufferToBuffer(src, 57, 58, 57, gInterfaceWindowBuffer + gInterfaceBarWidth * 38 + 580 + gInterfaceBarContentOffset, gInterfaceBarWidth);
-        windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarEndButtonsRect);
-    }
-
-    artUnlock(handle);
-
     gInterfaceBarEndButtonsIsVisible = true;
-    endTurnButtonInit();
-    endCombatButtonInit();
     interfaceBarEndButtonsRenderRedLights();
+    if (!gInterfaceBarHidden) {
+        windowHide(gMaineCombatStartWindow);
+        windowShow(gMaineCombatWindow);
+    }
+    if (animated) {
+        soundPlayFile("iciboxx1");
+    }
 }
 
-// 0x45FAC0
 void interfaceBarEndButtonsHide(bool animated)
 {
-    if (gInterfaceBarWindow == -1) {
-        return;
-    }
-
     if (!gInterfaceBarEndButtonsIsVisible) {
         return;
     }
-
-    int fid = buildFid(OBJ_TYPE_INTERFACE, 104, 0, 0, 0);
-    CacheEntry* handle;
-    Art* art = artLock(fid, &handle);
-    if (art == nullptr) {
-        return;
-    }
-
-    endTurnButtonFree();
-    endCombatButtonFree();
-    soundPlayFile("icibcxx1");
-
-    if (animated) {
-        unsigned int delay = 1000 / artGetFramesPerSecond(art);
-        unsigned int time = 0;
-        int frame = artGetFrameCount(art);
-
-        while (frame != 0) {
-            sharedFpsLimiter.mark();
-
-            if (getTicksSince(time) >= delay) {
-                unsigned char* src = artGetFrameData(art, frame - 1, 0);
-                unsigned char* dest = gInterfaceWindowBuffer + gInterfaceBarWidth * 38 + 580 + gInterfaceBarContentOffset;
-                if (src != nullptr) {
-                    blitBufferToBuffer(src, 57, 58, 57, dest, gInterfaceBarWidth);
-                    windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarEndButtonsRect);
-                }
-
-                time = getTicks();
-                frame--;
-            }
-            gameMouseRefresh();
-
-            renderPresent();
-            sharedFpsLimiter.throttle();
-        }
-    } else {
-        unsigned char* dest = gInterfaceWindowBuffer + gInterfaceBarWidth * 38 + 580 + gInterfaceBarContentOffset;
-        unsigned char* src = artGetFrameData(art, 0, 0);
-        blitBufferToBuffer(src, 57, 58, 57, dest, gInterfaceBarWidth);
-        windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarEndButtonsRect);
-    }
-
-    artUnlock(handle);
     gInterfaceBarEndButtonsIsVisible = false;
+    gMainePlayerTurn = false;
+    buttonDisable(gEndTurnButton);
+    buttonDisable(gEndCombatButton);
+    if (!gInterfaceBarHidden) {
+        windowHide(gMaineCombatWindow);
+        windowShow(gMaineCombatStartWindow);
+    }
+    if (animated) {
+        soundPlayFile("icibcxx1");
+    }
 }
 
-// 0x45FC04
 void interfaceBarEndButtonsRenderGreenLights()
 {
     if (gInterfaceBarEndButtonsIsVisible) {
-        buttonEnable(gEndTurnButton);
-        buttonEnable(gEndCombatButton);
-
-        FrmImage lightsFrmImage;
-        // endltgrn.frm - green lights around end turn/combat window
-        int lightsFid = buildFid(OBJ_TYPE_INTERFACE, 109, 0, 0, 0);
-        if (!lightsFrmImage.lock(lightsFid)) {
-            return;
+        gMainePlayerTurn = true;
+        if (gInterfaceBarEnabled) {
+            buttonEnable(gEndTurnButton);
+            buttonEnable(gEndCombatButton);
         }
-
         soundPlayFile("icombat2");
-        blitBufferToBufferTrans(lightsFrmImage.getData(), 57, 58, 57, gInterfaceWindowBuffer + 38 * gInterfaceBarWidth + 580 + gInterfaceBarContentOffset, gInterfaceBarWidth);
-        windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarEndButtonsRect);
     }
 }
 
-// 0x45FC98
 void interfaceBarEndButtonsRenderRedLights()
 {
     if (gInterfaceBarEndButtonsIsVisible) {
+        gMainePlayerTurn = false;
         buttonDisable(gEndTurnButton);
         buttonDisable(gEndCombatButton);
-
-        FrmImage lightsFrmImage;
-        // endltred.frm - red lights around end turn/combat window
-        int lightsFid = buildFid(OBJ_TYPE_INTERFACE, 110, 0, 0, 0);
-        if (!lightsFrmImage.lock(lightsFid)) {
-            return;
-        }
-
         soundPlayFile("icombat1");
-        blitBufferToBufferTrans(lightsFrmImage.getData(), 57, 58, 57, gInterfaceWindowBuffer + 38 * gInterfaceBarWidth + 580 + gInterfaceBarContentOffset, gInterfaceBarWidth);
-        windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarEndButtonsRect);
     }
 }
 
@@ -1703,255 +1512,131 @@ static int intface_init_items()
 }
 
 // 0x45FD88
+static const char* maineAttackName(int mode)
+{
+    switch (mode) {
+    case HIT_MODE_STRONG_PUNCH: return "Strong punch";
+    case HIT_MODE_HAMMER_PUNCH: return "Hammer punch";
+    case HIT_MODE_HAYMAKER: return "Lightning punch";
+    case HIT_MODE_JAB: return "Chop punch";
+    case HIT_MODE_PALM_STRIKE: return "Dragon punch";
+    case HIT_MODE_PIERCING_STRIKE: return "Force punch";
+    case HIT_MODE_STRONG_KICK: return "Strong kick";
+    case HIT_MODE_SNAP_KICK: return "Snap kick";
+    case HIT_MODE_POWER_KICK: return "Roundhouse";
+    case HIT_MODE_HIP_KICK: return "Hip kick";
+    case HIT_MODE_HOOK_KICK: return "Jump kick";
+    case HIT_MODE_PIERCING_KICK: return "Death blossom";
+    }
+
+    switch (critterGetAnimationForHitMode(gDude, mode)) {
+    case ANIM_THROW_PUNCH: return "Punch";
+    case ANIM_KICK_LEG: return "Kick";
+    case ANIM_THROW_ANIM: return "Throw";
+    case ANIM_THRUST_ANIM: return "Thrust";
+    case ANIM_SWING_ANIM: return "Swing";
+    case ANIM_FIRE_SINGLE: return "Single";
+    case ANIM_FIRE_BURST:
+    case ANIM_FIRE_CONTINUOUS: return "Burst";
+    default: return "Attack";
+    }
+}
+
 static int interfaceBarRefreshMainAction()
 {
-    if (gInterfaceBarWindow == -1) {
+    if (gInterfaceBarWindow == -1 || gDude == nullptr) {
         return -1;
     }
 
-    buttonEnable(gSingleAttackButton);
-
-    InterfaceItemState* itemState = &(gInterfaceItemStates[gInterfaceCurrentHand]);
+    const auto& equipped = gInterfaceItemStates[gInterfaceCurrentHand];
+    const char* action = "Equipped";
     int actionPoints = -1;
+    int capacity = 0;
+    int quantity = 0;
+    bool aimed = false;
 
-    if (itemState->isDisabled == 0) {
-        drawActionPanel(false);
-
-        if (itemState->isWeapon == 0) {
-            int fid;
-            if (_proto_action_can_use_on(itemState->item->pid)) {
-                // USE ON
-                fid = buildFid(OBJ_TYPE_INTERFACE, 294, 0, 0, 0);
-            } else if (_obj_action_can_use(itemState->item)) {
-                // USE
-                fid = buildFid(OBJ_TYPE_INTERFACE, 292, 0, 0, 0);
-            } else {
-                fid = -1;
+    if (equipped.isWeapon) {
+        if (equipped.item != nullptr) {
+            capacity = ammoGetCapacity(equipped.item);
+            if (capacity > 0) {
+                quantity = ammoGetQuantity(equipped.item);
             }
+        }
 
-            if (fid != -1) {
-                FrmImage useTextFrmImage;
-                if (useTextFrmImage.lock(fid)) {
-                    int width = useTextFrmImage.getWidth();
-                    int height = useTextFrmImage.getHeight();
-                    unsigned char* data = useTextFrmImage.getData();
-                    blitBufferToBufferTrans(data, width, height, width, _itemButtonUp + 188 * 7 + 181 - width, 188);
-                    _dark_trans_buf_to_buf(data, width, height, width, _itemButtonDown, 181 - width + 1, 5, 188, 59641);
-                }
-
-                actionPoints = itemGetActionPointCost(gDude, itemState->primaryHitMode, false);
-            }
+        if (equipped.action == INTERFACE_ITEM_ACTION_RELOAD) {
+            action = "Reload";
+            const int mode = gInterfaceCurrentHand == HAND_LEFT ? HIT_MODE_LEFT_WEAPON_RELOAD : HIT_MODE_RIGHT_WEAPON_RELOAD;
+            actionPoints = itemGetActionPointCost(gDude, mode, false);
         } else {
-            int primaryFid = -1;
-            int bullseyeFid = -1;
-            int hitMode = -1;
-
-            // NOTE: This value is decremented at 0x45FEAC, probably to build
-            // jump table.
-            switch (itemState->action) {
-            case INTERFACE_ITEM_ACTION_PRIMARY_AIMING:
-                bullseyeFid = buildFid(OBJ_TYPE_INTERFACE, 288, 0, 0, 0);
-                // FALLTHROUGH
-            case INTERFACE_ITEM_ACTION_PRIMARY:
-                hitMode = itemState->primaryHitMode;
-                break;
-            case INTERFACE_ITEM_ACTION_SECONDARY_AIMING:
-                bullseyeFid = buildFid(OBJ_TYPE_INTERFACE, 288, 0, 0, 0);
-                // FALLTHROUGH
-            case INTERFACE_ITEM_ACTION_SECONDARY:
-                hitMode = itemState->secondaryHitMode;
-                break;
-            case INTERFACE_ITEM_ACTION_RELOAD:
-                actionPoints = itemGetActionPointCost(gDude, gInterfaceCurrentHand == HAND_LEFT ? HIT_MODE_LEFT_WEAPON_RELOAD : HIT_MODE_RIGHT_WEAPON_RELOAD, false);
-                primaryFid = buildFid(OBJ_TYPE_INTERFACE, 291, 0, 0, 0);
-                break;
+            int mode;
+            if (interfaceGetCurrentHitMode(&mode, &aimed) == 0) {
+                action = maineAttackName(mode);
+                actionPoints = weaponGetActionPointCost(gDude, mode, aimed);
             }
-
-            if (bullseyeFid != -1) {
-                FrmImage bullseyeFrmImage;
-                if (bullseyeFrmImage.lock(bullseyeFid)) {
-                    int width = bullseyeFrmImage.getWidth();
-                    int height = bullseyeFrmImage.getHeight();
-                    unsigned char* data = bullseyeFrmImage.getData();
-                    blitBufferToBufferTrans(data, width, height, width, _itemButtonUp + 188 * (60 - height) + (181 - width), 188);
-
-                    int v9 = 60 - height - 2;
-                    if (v9 < 0) {
-                        v9 = 0;
-                        height -= 2;
-                    }
-
-                    _dark_trans_buf_to_buf(data, width, height, width, _itemButtonDown, 181 - width + 1, v9, 188, 59641);
-                }
-            }
-
-            if (hitMode != -1) {
-                actionPoints = weaponGetActionPointCost(gDude, hitMode, bullseyeFid != -1);
-
-                int id;
-                int anim = critterGetAnimationForHitMode(gDude, hitMode);
-                switch (anim) {
-                case ANIM_THROW_PUNCH:
-                    switch (hitMode) {
-                    case HIT_MODE_STRONG_PUNCH:
-                        id = 432; // strong punch
-                        break;
-                    case HIT_MODE_HAMMER_PUNCH:
-                        id = 425; // hammer punch
-                        break;
-                    case HIT_MODE_HAYMAKER:
-                        id = 428; // lightning punch
-                        break;
-                    case HIT_MODE_JAB:
-                        id = 421; // chop punch
-                        break;
-                    case HIT_MODE_PALM_STRIKE:
-                        id = 423; // dragon punch
-                        break;
-                    case HIT_MODE_PIERCING_STRIKE:
-                        id = 424; // force punch
-                        break;
-                    default:
-                        id = 42; // punch
-                        break;
-                    }
-                    break;
-                case ANIM_KICK_LEG:
-                    switch (hitMode) {
-                    case HIT_MODE_STRONG_KICK:
-                        id = 430; // skick.frm - strong kick text
-                        break;
-                    case HIT_MODE_SNAP_KICK:
-                        id = 431; // snapkick.frm - snap kick text
-                        break;
-                    case HIT_MODE_POWER_KICK:
-                        id = 429; // cm_pwkck.frm - roundhouse kick text
-                        break;
-                    case HIT_MODE_HIP_KICK:
-                        id = 426; // hipk.frm - kip kick text
-                        break;
-                    case HIT_MODE_HOOK_KICK:
-                        id = 427; // cm_hookk.frm - jump kick text
-                        break;
-                    case HIT_MODE_PIERCING_KICK: // cm_prckk.frm - death blossom kick text
-                        id = 422;
-                        break;
-                    default:
-                        id = 41; // kick.frm - kick text
-                        break;
-                    }
-                    break;
-                case ANIM_THROW_ANIM:
-                    id = 117; // throw
-                    break;
-                case ANIM_THRUST_ANIM:
-                    id = 45; // thrust
-                    break;
-                case ANIM_SWING_ANIM:
-                    id = 44; // swing
-                    break;
-                case ANIM_FIRE_SINGLE:
-                    id = 43; // single
-                    break;
-                case ANIM_FIRE_BURST:
-                case ANIM_FIRE_CONTINUOUS:
-                    id = 40; // burst
-                    break;
-                }
-
-                primaryFid = buildFid(OBJ_TYPE_INTERFACE, id, 0, 0, 0);
-            }
-
-            if (primaryFid != -1) {
-                FrmImage primaryFrmImage;
-                if (primaryFrmImage.lock(primaryFid)) {
-                    int width = primaryFrmImage.getWidth();
-                    int height = primaryFrmImage.getHeight();
-                    unsigned char* data = primaryFrmImage.getData();
-                    blitBufferToBufferTrans(data, width, height, width, _itemButtonUp + 188 * 7 + 181 - width, 188);
-                    _dark_trans_buf_to_buf(data, width, height, width, _itemButtonDown, 181 - width + 1, 5, 188, 59641);
-                }
+        }
+    } else if (equipped.item != nullptr) {
+        if (_proto_action_can_use_on(equipped.item->pid)) {
+            action = "Use on";
+            actionPoints = itemGetActionPointCost(gDude, equipped.primaryHitMode, false);
+        } else if (_obj_action_can_use(equipped.item)) {
+            action = "Use";
+            actionPoints = itemGetActionPointCost(gDude, equipped.primaryHitMode, false);
+        }
+        if (itemGetType(equipped.item) == ITEM_TYPE_MISC) {
+            capacity = miscItemGetMaxCharges(equipped.item);
+            if (capacity > 0) {
+                quantity = miscItemGetCharges(equipped.item);
             }
         }
     }
 
-    if (actionPoints >= 0 && actionPoints < 10) {
-        // movement point text
-        int apFid = buildFid(OBJ_TYPE_INTERFACE, 289, 0, 0, 0);
-
-        FrmImage apFrmImage;
-        if (apFrmImage.lock(apFid)) {
-            int width = apFrmImage.getWidth();
-            int height = apFrmImage.getHeight();
-            unsigned char* data = apFrmImage.getData();
-
-            blitBufferToBufferTrans(data, width, height, width, _itemButtonUp + 188 * (60 - height) + 7, 188);
-
-            int v29 = 60 - height - 2;
-            if (v29 < 0) {
-                v29 = 0;
-                height -= 2;
-            }
-
-            _dark_trans_buf_to_buf(data, width, height, width, _itemButtonDown, 7 + 1, v29, 188, 59641);
-
-            int offset = width + 7;
-
-            FrmImage apNumbersFrmImage;
-            // movement point numbers - ten numbers 0 to 9, each 10 pixels wide.
-            int apNumbersFid = buildFid(OBJ_TYPE_INTERFACE, 290, 0, 0, 0);
-            if (apNumbersFrmImage.lock(apNumbersFid)) {
-                int width = apNumbersFrmImage.getWidth();
-                int height = apNumbersFrmImage.getHeight();
-                unsigned char* data = apNumbersFrmImage.getData();
-
-                blitBufferToBufferTrans(data + actionPoints * 10, 10, height, width, _itemButtonUp + 188 * (60 - height) + 7 + offset, 188);
-
-                int v40 = 60 - height - 2;
-                if (v40 < 0) {
-                    v40 = 0;
-                    height -= 2;
-                }
-                _dark_trans_buf_to_buf(data + actionPoints * 10, 10, height, width, _itemButtonDown, offset + 7 + 1, v40, 188, 59641);
-            }
+    static const auto panel = [] {
+        std::vector<uint8_t> pixels(152 * 108 * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/equipment.rgba", pixels)) {
+            pixels.clear();
         }
+        return pixels;
+    }();
+
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    for (int state = 0; state < 3; ++state) {
+        auto* pixels = gEquipmentArt[state].data();
+        const int shift = state == 1 ? 1 : 0;
+        bufferFill(pixels, kEquipmentWidth, kEquipmentHeight, kEquipmentWidth, _colorTable[(5 << 10) | (4 << 5) | 3]);
+        if (state == 0 && !panel.empty()) {
+            mainePaintIndexedArtwork(pixels, kEquipmentWidth, kEquipmentHeight, kEquipmentWidth, panel, 152, 108, 20, 16);
+        } else {
+            mainePaintButton(pixels, kEquipmentWidth, kEquipmentHeight, static_cast<MaineButtonState>(state));
+        }
+
+        const auto textColor = _colorTable[state == 2 ? ((17 << 10) | (17 << 5) | 14) : ((29 << 10) | (28 << 5) | 22)];
+        const auto drawLabel = [&](int x, int y, const char* label) {
+            fontDrawText(pixels + (y + shift) * kEquipmentWidth + x + shift,
+                label, kEquipmentWidth - x - shift - 9, kEquipmentWidth, textColor);
+        };
+        if (equipped.itemFid != -1) {
+            artRender(equipped.itemFid, pixels + (11 + shift) * kEquipmentWidth + 9 + shift, 58, 45, kEquipmentWidth);
+        }
+        drawLabel(73, 12, action);
+        char value[32];
+        if (actionPoints >= 0) {
+            snprintf(value, sizeof(value), aimed ? "%d AP / aimed" : "%d AP", actionPoints);
+            drawLabel(73, 29, value);
+        }
+        if (capacity > 0) {
+            snprintf(value, sizeof(value), "%d/%d", quantity, capacity);
+            drawLabel(73, 46, value);
+        }
+    }
+    fontSetCurrent(oldFont);
+
+    if (equipped.isDisabled || !gInterfaceBarEnabled) {
+        buttonDisable(gSingleAttackButton);
     } else {
-        drawActionPanel(true);
+        buttonEnable(gSingleAttackButton);
     }
-
-    if (itemState->itemFid != -1) {
-        FrmImage itemFrmImage;
-        if (itemFrmImage.lock(itemState->itemFid)) {
-            int width = itemFrmImage.getWidth();
-            int height = itemFrmImage.getHeight();
-            unsigned char* data = itemFrmImage.getData();
-
-            int v46 = (188 - width) / 2;
-            int v47 = (67 - height) / 2 - 2;
-
-            blitBufferToBufferTrans(data, width, height, width, _itemButtonUp + 188 * ((67 - height) / 2) + v46, 188);
-
-            if (v47 < 0) {
-                v47 = 0;
-                height -= 2;
-            }
-
-            _dark_trans_buf_to_buf(data, width, height, width, _itemButtonDown, v46 + 1, v47, 188, 63571);
-        }
-    }
-
-    if (!gInterfaceBarInitialized) {
-        _intface_update_ammo_lights();
-
-        windowRefreshRect(gInterfaceBarWindow, &gInterfaceBarMainActionRect);
-
-        if (itemState->isDisabled != 0) {
-            buttonDisable(gSingleAttackButton);
-        } else {
-            buttonEnable(gSingleAttackButton);
-        }
-    }
-
+    windowRefresh(gInterfaceBarWindow);
     return 0;
 }
 
@@ -2035,100 +1720,6 @@ static void interfaceBarSwapHandsAnimatePutAwayTakeOutSequence(int previousWeapo
     }
 }
 
-// 0x4607E0
-static int endTurnButtonInit()
-{
-    if (gInterfaceBarWindow == -1) {
-        return -1;
-    }
-
-    if (!gInterfaceBarEndButtonsIsVisible) {
-        return -1;
-    }
-
-    return (gEndTurnButton = maineHudButton<55, 23>(581, 42, "END TURN", 32, gEndTurnButtonArt)) == -1 ? -1 : 0;
-}
-
-// 0x4608C4
-static int endTurnButtonFree()
-{
-    if (gInterfaceBarWindow == -1) {
-        return -1;
-    }
-
-    if (gEndTurnButton != -1) {
-        buttonDestroy(gEndTurnButton);
-        gEndTurnButton = -1;
-    }
-
-
-    return 0;
-}
-
-// 0x460940
-static int endCombatButtonInit()
-{
-    if (gInterfaceBarWindow == -1) {
-        return -1;
-    }
-
-    if (!gInterfaceBarEndButtonsIsVisible) {
-        return -1;
-    }
-
-    return (gEndCombatButton = maineHudButton<55, 23>(581, 69, "END FIGHT", 13, gEndCombatButtonArt)) == -1 ? -1 : 0;
-}
-
-// 0x460A24
-static int endCombatButtonFree()
-{
-    if (gInterfaceBarWindow == -1) {
-        return -1;
-    }
-
-    if (gEndCombatButton != -1) {
-        buttonDestroy(gEndCombatButton);
-        gEndCombatButton = -1;
-    }
-
-
-    return 0;
-}
-
-// 0x460AA0
-static void interfaceUpdateAmmoBar(int x, int ratio)
-{
-    if ((ratio & 1) != 0) {
-        ratio -= 1;
-    }
-
-    unsigned char* dest = gInterfaceWindowBuffer + gInterfaceBarWidth * 26 + x;
-
-    for (int index = 70; index > ratio; index--) {
-        *dest = 14;
-        dest += gInterfaceBarWidth;
-    }
-
-    while (ratio > 0) {
-        *dest = 196;
-        dest += gInterfaceBarWidth;
-
-        *dest = 14;
-        dest += gInterfaceBarWidth;
-
-        ratio -= 2;
-    }
-
-    if (!gInterfaceBarInitialized) {
-        Rect rect;
-        rect.left = x;
-        rect.top = 26;
-        rect.right = x + 1;
-        rect.bottom = 26 + 70;
-        windowRefreshRect(gInterfaceBarWindow, &rect);
-    }
-}
-
 // 0x460B20
 static int _intface_item_reload()
 {
@@ -2194,23 +1785,24 @@ static int indicatorBarInit()
         return -1;
     }
 
-    FrmImage indicatorBoxFrmImage;
-    int indicatorBoxFid = buildFid(OBJ_TYPE_INTERFACE, 126, 0, 0, 0);
-    if (!indicatorBoxFrmImage.lock(indicatorBoxFid)) {
-        debugPrint("\nINTRFACE: Error initializing indicator box graphics! **\n");
-        messageListFree(&messageList);
-        return -1;
-    }
+    static const auto panel = [] {
+        std::vector<uint8_t> pixels(160 * 104 * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/conditions.rgba", pixels)) {
+            pixels.clear();
+        }
+        return pixels;
+    }();
 
     for (int index = 0; index < INDICATOR_COUNT; index++) {
         IndicatorDescription* indicatorDescription = &(gIndicatorDescriptions[index]);
 
-        indicatorDescription->data = (unsigned char*)internal_malloc(INDICATOR_BOX_WIDTH * INDICATOR_BOX_HEIGHT);
+        indicatorDescription->data = (unsigned char*)internal_malloc(kConditionWidth * kConditionHeight);
         if (indicatorDescription->data == nullptr) {
             debugPrint("\nINTRFACE: Error initializing indicator box graphics! **");
 
             while (--index >= 0) {
                 internal_free(gIndicatorDescriptions[index].data);
+                gIndicatorDescriptions[index].data = nullptr;
             }
 
             messageListFree(&messageList);
@@ -2227,18 +1819,14 @@ static int indicatorBarInit()
         char text[1024];
         strcpy(text, getmsg(&messageList, &messageListItem, indicator->title));
 
-        int color = indicator->isBad ? _colorTable[31744] : _colorTable[992];
+        const int color = _colorTable[indicator->isBad ? ((29 << 10) | (20 << 5) | 11) : ((28 << 10) | (29 << 5) | 20)];
+        bufferFill(indicator->data, kConditionWidth, kConditionHeight, kConditionWidth, _colorTable[(5 << 10) | (4 << 5) | 3]);
+        mainePaintIndexedArtwork(indicator->data, kConditionWidth, kConditionHeight,
+            kConditionWidth, panel, 160, 104, 20, 16);
 
-        memcpy(indicator->data, indicatorBoxFrmImage.getData(), INDICATOR_BOX_WIDTH * INDICATOR_BOX_HEIGHT);
-
-        // NOTE: For unknown reason it uses 24 as a height of the box to center
-        // the title. One explanation is that these boxes were redesigned, but
-        // this value was not changed. On the other hand 24 is
-        // [INDICATOR_BOX_HEIGHT] + [INDICATOR_BOX_CONNECTOR_WIDTH]. Maybe just
-        // a coincidence. I guess we'll never find out.
-        int y = (24 - fontGetLineHeight()) / 2;
-        int x = (INDICATOR_BOX_WIDTH - fontGetStringWidth(text)) / 2;
-        fontDrawText(indicator->data + INDICATOR_BOX_WIDTH * y + x, text, INDICATOR_BOX_WIDTH, INDICATOR_BOX_WIDTH, color);
+        const int x = std::max(5, (kConditionWidth - fontGetStringWidth(text)) / 2);
+        const int y = (kConditionHeight - fontGetLineHeight()) / 2;
+        fontDrawText(indicator->data + kConditionWidth * y + x, text, kConditionWidth - x - 5, kConditionWidth, color);
     }
 
     gIndicatorBarIsVisible = true;
@@ -2286,7 +1874,7 @@ static void indicatorBarReset()
 int indicatorBarRefresh()
 {
     if (gInterfaceBarWindow != -1 && gIndicatorBarIsVisible && !gInterfaceBarHidden) {
-        for (int index = 0; index < INDICATOR_SLOTS_COUNT; index++) {
+        for (int index = 0; index < INDICATOR_COUNT; index++) {
             gIndicatorSlots[index] = -1;
         }
 
@@ -2332,17 +1920,14 @@ int indicatorBarRefresh()
         }
 
         if (count != 0) {
-            Rect interfaceBarWindowRect;
-            windowGetRect(gInterfaceBarWindow, &interfaceBarWindowRect);
-
-            gIndicatorBarWindow = windowCreate(interfaceBarWindowRect.left,
-                screenGetHeight() - INTERFACE_BAR_HEIGHT - INDICATOR_BOX_HEIGHT,
-                (INDICATOR_BOX_WIDTH - INDICATOR_BOX_CONNECTOR_WIDTH) * count,
-                INDICATOR_BOX_HEIGHT,
-                _colorTable[0],
-                0);
-            indicatorBarRender(count);
-            windowRefresh(gIndicatorBarWindow);
+            const int width = count * (kConditionWidth + kHudGap) - kHudGap;
+            gIndicatorBarWindow = windowCreate(screenGetWidth() - width - kHudMargin,
+                kHudMargin + kHudMapHeight + kHudGap, width, kConditionHeight,
+                _colorTable[(5 << 10) | (4 << 5) | 3], WINDOW_DONT_MOVE_TOP);
+            if (gIndicatorBarWindow != -1) {
+                indicatorBarRender(count);
+                windowRefresh(gIndicatorBarWindow);
+            }
         }
 
         return count;
@@ -2387,37 +1972,11 @@ static void indicatorBarRender(int count)
     int windowWidth = windowGetWidth(gIndicatorBarWindow);
     unsigned char* windowBuffer = windowGetBuffer(gIndicatorBarWindow);
 
-    // The initial number of connections is 2 - one is first box to the screen
-    // boundary, the other is female socket (initially empty). Every displayed
-    // box adds one more connection (it is "plugged" into previous box and
-    // exposes it's own empty female socket).
-    int connections = 2;
-
-    // The width of displayed indicator boxes as if there were no connections.
-    int unconnectedIndicatorsWidth = 0;
-
-    // The X offset to display next box.
-    int x = 0;
-
-    // The first box is connected to the screen boundary, so we have to clamp
-    // male connectors on the left.
-    int connectorWidthCompensation = INDICATOR_BOX_CONNECTOR_WIDTH;
-
-    for (int index = 0; index < count; index++) {
-        int indicator = gIndicatorSlots[index];
-        IndicatorDescription* indicatorDescription = &(gIndicatorDescriptions[indicator]);
-
-        blitBufferToBufferTrans(indicatorDescription->data + connectorWidthCompensation,
-            INDICATOR_BOX_WIDTH - connectorWidthCompensation,
-            INDICATOR_BOX_HEIGHT,
-            INDICATOR_BOX_WIDTH,
-            windowBuffer + x, windowWidth);
-
-        connectorWidthCompensation = 0;
-
-        unconnectedIndicatorsWidth += INDICATOR_BOX_WIDTH;
-        x = unconnectedIndicatorsWidth - INDICATOR_BOX_CONNECTOR_WIDTH * connections;
-        connections++;
+    for (int index = 0; index < count; ++index) {
+        const int x = index * (kConditionWidth + kHudGap);
+        const auto& indicator = gIndicatorDescriptions[gIndicatorSlots[index]];
+        blitBufferToBuffer(indicator.data, kConditionWidth, kConditionHeight,
+            kConditionWidth, windowBuffer + x, windowWidth);
     }
 }
 
@@ -2429,7 +1988,7 @@ static void indicatorBarRender(int count)
 // 0x4616F0
 static bool indicatorBarAdd(int indicator)
 {
-    for (int index = 0; index < INDICATOR_SLOTS_COUNT; index++) {
+    for (int index = 0; index < INDICATOR_COUNT; index++) {
         if (gIndicatorSlots[index] == -1) {
             gIndicatorSlots[index] = indicator;
             return true;
@@ -2461,180 +2020,6 @@ bool indicatorBarHide()
     indicatorBarRefresh();
 
     return oldIsVisible;
-}
-
-static void customInterfaceBarInit()
-{
-    gInterfaceBarContentOffset = gInterfaceBarWidth - 640;
-
-    if (gInterfaceBarContentOffset > 0 && screenGetWidth() > 640) {
-        char path[COMPAT_MAX_PATH];
-        snprintf(path, sizeof(path), "art\\intrface\\HR_IFACE_%d.FRM", gInterfaceBarWidth);
-
-        gCustomInterfaceBarBackground = artLoad(path);
-    }
-
-    if (gCustomInterfaceBarBackground != nullptr) {
-        gInterfaceBarIsCustom = true;
-    } else {
-        gInterfaceBarContentOffset = 0;
-        gInterfaceBarWidth = 640;
-        gInterfaceBarIsCustom = false;
-    }
-}
-
-static void customInterfaceBarExit()
-{
-    if (gCustomInterfaceBarBackground != nullptr) {
-        internal_free(gCustomInterfaceBarBackground);
-        gCustomInterfaceBarBackground = nullptr;
-    }
-}
-
-unsigned char* customInterfaceBarGetBackgroundImageData()
-{
-    if (!gInterfaceBarIsCustom) {
-        return nullptr;
-    }
-
-    return artGetFrameData(gCustomInterfaceBarBackground, 0, 0);
-}
-
-static void sidePanelsInit()
-{
-    if (gInterfaceBarMode) {
-        return;
-    }
-
-    if (gInterfaceBarWidth >= screenGetWidth()) {
-        return;
-    }
-
-    Rect windowRect;
-    windowGetRect(gInterfaceBarWindow, &windowRect);
-
-    gInterfaceSidePanelsLeadingWindow = windowCreate(0, windowRect.top, windowRect.left, windowRect.bottom - windowRect.top + 1, _colorTable[(8 << 10) | (9 << 5) | 9], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
-    gInterfaceSidePanelsTrailingWindow = windowCreate(windowRect.right + 1, windowRect.top, screenGetWidth() - windowRect.right - 1, windowRect.bottom - windowRect.top + 1, _colorTable[(8 << 10) | (9 << 5) | 9], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
-
-    if (gInterfaceSidePanelsImageId == 0) {
-        return;
-    }
-
-    char path[COMPAT_MAX_PATH];
-    snprintf(path, sizeof(path), "art\\intrface\\HR_IFACELFT%d.frm", gInterfaceSidePanelsImageId);
-    sidePanelsDraw(path, gInterfaceSidePanelsLeadingWindow, true);
-
-    snprintf(path, sizeof(path), "art\\intrface\\HR_IFACERHT%d.frm", gInterfaceSidePanelsImageId);
-    sidePanelsDraw(path, gInterfaceSidePanelsTrailingWindow, false);
-}
-
-static void sidePanelsExit()
-{
-    if (gInterfaceSidePanelsTrailingWindow != -1) {
-        windowDestroy(gInterfaceSidePanelsTrailingWindow);
-        gInterfaceSidePanelsTrailingWindow = -1;
-    }
-
-    if (gInterfaceSidePanelsLeadingWindow != -1) {
-        windowDestroy(gInterfaceSidePanelsLeadingWindow);
-        gInterfaceSidePanelsLeadingWindow = -1;
-    }
-}
-
-static void sidePanelsHide()
-{
-    if (gInterfaceSidePanelsLeadingWindow != -1) {
-        windowHide(gInterfaceSidePanelsLeadingWindow);
-    }
-
-    if (gInterfaceSidePanelsTrailingWindow != -1) {
-        windowHide(gInterfaceSidePanelsTrailingWindow);
-    }
-}
-
-static void sidePanelsShow()
-{
-    if (gInterfaceSidePanelsLeadingWindow != -1) {
-        windowShow(gInterfaceSidePanelsLeadingWindow);
-    }
-
-    if (gInterfaceSidePanelsTrailingWindow != -1) {
-        windowShow(gInterfaceSidePanelsTrailingWindow);
-    }
-}
-
-static void sidePanelsDraw(const char* path, int win, bool isLeading)
-{
-    if (win == -1) {
-        return;
-    }
-
-    Art* image = artLoad(path);
-    if (image == nullptr) {
-        return;
-    }
-
-    unsigned char* imageData = artGetFrameData(image, 0, 0);
-
-    int imageWidth = artGetWidth(image, 0, 0);
-    int imageHeight = artGetHeight(image, 0, 0);
-
-    int windowWidth = windowGetWidth(win);
-    int windowHeight = windowGetHeight(win);
-
-    int width = std::min(imageWidth, windowWidth);
-
-    if (!gInterfaceSidePanelsExtendFromScreenEdge && isLeading) {
-        imageData += imageWidth - width;
-    }
-
-    if (gInterfaceSidePanelsExtendFromScreenEdge && !isLeading) {
-        imageData += imageWidth - width;
-    }
-
-    blitBufferToBufferStretch(imageData,
-        width,
-        imageHeight,
-        imageWidth,
-        windowGetBuffer(win),
-        windowWidth,
-        windowHeight,
-        windowWidth);
-
-    internal_free(image);
-}
-
-// NOTE: Follows Sfall implementation of `GetCurrentAttackMode`. It slightly
-// differs from `interfaceGetCurrentHitMode` (can return one of `reload` hit
-// modes, the default is `punch`).
-//
-// 0x45EF6C
-bool interface_get_current_attack_mode(int* hit_mode)
-{
-    if (gInterfaceBarWindow == -1) {
-        return false;
-    }
-
-    switch (gInterfaceItemStates[gInterfaceCurrentHand].action) {
-    case INTERFACE_ITEM_ACTION_PRIMARY_AIMING:
-    case INTERFACE_ITEM_ACTION_PRIMARY:
-        *hit_mode = gInterfaceItemStates[gInterfaceCurrentHand].primaryHitMode;
-        break;
-    case INTERFACE_ITEM_ACTION_SECONDARY_AIMING:
-    case INTERFACE_ITEM_ACTION_SECONDARY:
-        *hit_mode = gInterfaceItemStates[gInterfaceCurrentHand].secondaryHitMode;
-        break;
-    case INTERFACE_ITEM_ACTION_RELOAD:
-        *hit_mode = gInterfaceCurrentHand == HAND_LEFT
-            ? HIT_MODE_LEFT_WEAPON_RELOAD
-            : HIT_MODE_RIGHT_WEAPON_RELOAD;
-        break;
-    default:
-        *hit_mode = HIT_MODE_PUNCH;
-        break;
-    }
-
-    return true;
 }
 
 } // namespace fallout

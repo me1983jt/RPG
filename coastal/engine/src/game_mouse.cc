@@ -321,7 +321,6 @@ static int gameMouseUpdateHexCursorFid(Rect* rect);
 static int _gmouse_3d_move_to(int x, int y, int elevation, Rect* rect);
 static int gameMouseHandleScrolling(int x, int y, int cursor);
 static int objectIsDoor(Object* object);
-static bool gameMouseClickOnInterfaceBar();
 
 static void customMouseModeFrmsInit();
 
@@ -617,7 +616,7 @@ void gameMouseRefresh()
         _gmouse_bk_last_cursor = -1;
     }
 
-    if (windowGetAtPoint(mouseX, mouseY) != gIsoWindow) {
+    if (windowGetVisibleAtPoint(mouseX, mouseY) != gIsoWindow) {
         if (gGameMouseCursor == MOUSE_CURSOR_NONE) {
             gameMouseObjectsHide();
             gameMouseSetCursor(MOUSE_CURSOR_ARROW);
@@ -876,22 +875,6 @@ void gameMouseRefresh()
     }
 }
 
-bool gameMouseClickOnInterfaceBar()
-{
-    Rect interfaceBarWindowRect;
-    windowGetRect(gInterfaceBarWindow, &interfaceBarWindowRect);
-
-    int interfaceBarWindowRectLeft = 0;
-    int interfaceBarWindowRectRight = _scr_size.right;
-
-    if (gInterfaceBarMode) {
-        interfaceBarWindowRectLeft = interfaceBarWindowRect.left;
-        interfaceBarWindowRectRight = interfaceBarWindowRect.right;
-    }
-
-    return _mouse_click_in(interfaceBarWindowRectLeft, interfaceBarWindowRect.top, interfaceBarWindowRectRight, interfaceBarWindowRect.bottom);
-}
-
 // 0x44BFA8
 void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
 {
@@ -913,7 +896,7 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
         }
     }
 
-    if (gameMouseClickOnInterfaceBar()) {
+    if (windowGetVisibleAtPoint(mouseX, mouseY) != gIsoWindow) {
         return;
     }
 
