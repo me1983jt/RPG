@@ -1,3 +1,5 @@
+#include "proto.h"
+#include "tile.h"
 #include "automap.h"
 
 #include "maine/menu-button.h"
@@ -1001,6 +1003,10 @@ void automapShow(bool isInGame, bool isUsingScanner)
 // 0x41BD1C
 static void automapRenderInMapWindow(int window, int elevation, unsigned char* backgroundData, int flags)
 {
+    const auto wallColor = _colorTable[(19 << 10) | (15 << 5) | 11];
+    const auto sceneryColor = _colorTable[(12 << 10) | (13 << 5) | 8];
+    const auto exitColor = _colorTable[(29 << 10) | (20 << 5) | 7];
+    const auto playerColor = _colorTable[(31 << 10) | (29 << 5) | 23];
     int color;
     if ((flags & AUTOMAP_IN_GAME) != 0) {
         color = _colorTable[8456];
@@ -1019,10 +1025,33 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
     fontDrawText(windowBuffer + 414 * AUTOMAP_WINDOW_WIDTH + 350,
         (flags & AUTOMAP_WTH_HIGH_DETAILS) != 0 ? "Detail: High" : "Detail: Low",
         125, AUTOMAP_WINDOW_WIDTH, _colorTable[32328]);
+    if ((flags & AUTOMAP_IN_GAME) != 0) {
+        fontDrawText(windowBuffer + 414 * AUTOMAP_WINDOW_WIDTH + 150,
+            "Amber: explored exit", 195, AUTOMAP_WINDOW_WIDTH, exitColor);
+    }
     fontSetCurrent(oldFont);
 
+    if ((flags & AUTOMAP_IN_GAME) != 0) {
+        for (auto* obj = objectFindFirstAtElevation(elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
+            if (obj->tile < 0 || obj->tile >= 40000 || (obj->flags & OBJECT_SEEN) == 0
+                || (obj->flags & OBJECT_HIDDEN) != 0) {
+                continue;
+            }
+            const int type = FID_TYPE(obj->fid);
+            if (type != OBJ_TYPE_SCENERY && type != OBJ_TYPE_WALL) {
+                continue;
+            }
+            const int ground = tileMapGroundColor(obj->tile, elevation);
+            if (ground != 0) {
+                const int x = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (obj->tile % 200);
+                const int y = 8 + 2 * (obj->tile / 200);
+                bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, 2, 2, AUTOMAP_WINDOW_WIDTH, _colorTable[ground]);
+            }
+        }
+    }
+
     for (Object* object = objectFindFirstAtElevation(elevation); object != nullptr; object = objectFindNextAtElevation()) {
-        if (object->tile == -1) {
+        if (object->tile < 0 || object->tile >= 40000) {
             continue;
         }
 
@@ -1036,20 +1065,22 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
                 && (object->data.critter.combat.results & DAM_DEAD) == 0) {
                 objectColor = _colorTable[31744];
             } else {
-                if ((object->flags & OBJECT_SEEN) == 0) {
+                if (object != gDude && (object->flags & OBJECT_SEEN) == 0) {
                     continue;
                 }
 
-                if (object->pid == PROTO_ID_0x2000031) {
+                if (object == gDude) {
+                    objectColor = playerColor;
+                } else if (isExitGridPid(object->pid)) {
+                    continue;
+                } else if (object->pid == PROTO_ID_0x2000031) {
                     objectColor = _colorTable[32328];
                 } else if (objectType == OBJ_TYPE_WALL) {
-                    objectColor = _colorTable[992];
+                    objectColor = wallColor;
                 } else if (objectType == OBJ_TYPE_SCENERY
                     && (flags & AUTOMAP_WTH_HIGH_DETAILS) != 0
                     && object->pid != PROTO_ID_0x2000158) {
-                    objectColor = _colorTable[480];
-                } else if (object == gDude) {
-                    objectColor = _colorTable[31744];
+                    objectColor = sceneryColor;
                 } else {
                     objectColor = _colorTable[0];
                 }
@@ -1082,7 +1113,7 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
         if (objectColor != _colorTable[0]) {
             unsigned char* v12 = windowBuffer + v10;
             if ((flags & AUTOMAP_IN_GAME) != 0) {
-                if (*v12 != _colorTable[992] || objectColor != _colorTable[480]) {
+                if (*v12 != wallColor || objectColor != sceneryColor) {
                     v12[0] = objectColor;
                     v12[1] = objectColor;
                 }
@@ -1103,6 +1134,18 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
                 v12[AUTOMAP_WINDOW_WIDTH * 2] = objectColor;
                 v12[AUTOMAP_WINDOW_WIDTH * 2 + 1] = objectColor;
             }
+        }
+    }
+
+    if ((flags & AUTOMAP_IN_GAME) != 0) {
+        for (auto* obj = objectFindFirstAtElevation(elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
+            if (obj->tile < 0 || obj->tile >= 40000 || !isExitGridPid(obj->pid)
+                || (obj->flags & OBJECT_SEEN) == 0 || (gDude != nullptr && obj->tile == gDude->tile)) {
+                continue;
+            }
+            const int x = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (obj->tile % 200);
+            const int y = 8 + 2 * (obj->tile / 200);
+            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, 3, 3, AUTOMAP_WINDOW_WIDTH, exitColor);
         }
     }
 

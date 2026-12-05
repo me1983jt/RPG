@@ -1163,6 +1163,38 @@ int squareTileToRoofScreenXY(int squareTile, int* screenX, int* screenY, int ele
 }
 
 // 0x4B1F04
+int tileMapGroundColor(int tile, int elevation)
+{
+    int x, y;
+    if (elevation < 0 || elevation >= ELEVATION_COUNT || tileToScreenXY(tile, &x, &y, elevation) == -1) {
+        return 0;
+    }
+    const int square = squareTileFromScreenXY(x + 16, y + 8, elevation);
+    if (square < 0 || gTileSquares[elevation] == nullptr) {
+        return 0;
+    }
+    const int packed = gTileSquares[elevation]->field_0[square];
+    if (((packed >> 16) & 0xFFF) > 1) {
+        return 0;
+    }
+    const int id = packed & 0xFFF;
+    char name[13] = {};
+    artCopyFileName(OBJ_TYPE_TILE, id, name);
+    for (auto& c : name) {
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    }
+    const std::string_view tileName(name, strnlen(name, sizeof(name)));
+    if (tileName.find("water") != tileName.npos) return (9 << 10) | (14 << 5) | 19;
+    switch (::maine::floor_library::family(tileName, id, false, true)) {
+    case 1: return (23 << 10) | (24 << 5) | 24;
+    case 3: return (9 << 10) | (13 << 5) | 7;
+    case 4: return (12 << 10) | (11 << 5) | 10;
+    case 6: return (17 << 10) | (14 << 5) | 10;
+    default: return 0;
+    }
+}
+
+// Ground square beneath a screen-space point.
 int squareTileFromScreenXY(int screenX, int screenY, int elevation)
 {
     int coordY;

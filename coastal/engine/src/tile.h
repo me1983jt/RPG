@@ -28,6 +28,8 @@ void tileWindowRefresh();
 int tileSetCenter(int tile, int flags);
 void tile_toggle_roof(bool refresh);
 int tileRoofIsVisible();
+// RGB555 terrain colors for map samples. Returns zero for unclassified ground.
+int tileMapGroundColor(int tile, int elevation);
 int tileToScreenXY(int tile, int* x, int* y, int elevation);
 int tileFromScreenXY(int x, int y, int elevation, bool ignoreBounds = false);
 int tileDistanceBetween(int a1, int a2);

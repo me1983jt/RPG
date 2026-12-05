@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Map, road shoulders and coastal dialogue
+
+The local map and HUD minimap mark explored exits in amber. Terrain colors sample ground under seen static objects using the live tile registry. Empty areas without seen map objects can still have gaps. Road shoulders vary between exposed grit and snow cover using the existing weathering field and regional bias. Native road markings are retained. Twelve existing contacts in Kittery, Portland, Biddeford, Wells, Ogunquit and Old Orchard Beach offer local observations or directions through their existing greeting path. This pass adds no new vendors or quest chains.
+
 ## Dialogue and companion tactics
 
 The dialogue response area and side controls now use Maine's painted panels and separate Trade, Review, and Party controls. Conversation Log uses a wider transcript, Earlier and Later controls, mouse-wheel scrolling, and clear speaker labels. The stock talking-head viewport remains in use. Dialogue replies use distinct touch event IDs and larger hit areas for visible answers. The original keyboard shortcuts and script callbacks remain wired.

@@ -1,5 +1,6 @@
 #pragma once
 #include "floor-library-data.h"
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <string_view>
@@ -64,7 +65,11 @@ inline Blend terrainBlend(int f,int id,bool indoor,bool roadEdge,unsigned x,unsi
   const int weight=snowField(x,y,seed^0x6d2b79f5u);
   return {a,alternate,weight};
  }
- if(roadEdge&&f==2){
+ if(roadEdge && f==2){
+  const int snow=snowField(x,y,seed)+bias;
+  if(snow>150){
+   return {a,variant(1,square,id),std::min(190,(snow-150)*3)};
+  }
   const int weight=24+snowField(x,y,seed^0xb5297a4du)/5;
   return {a,variant(4,0,18),weight};
  }

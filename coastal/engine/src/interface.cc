@@ -487,7 +487,7 @@ static void maineHudRefreshMap()
     const int col = gDude->tile % 200;
     const int row = gDude->tile / 200;
     for (auto* obj = objectFindFirstAtElevation(gDude->elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
-        if (obj->tile < 0 || (obj->flags & OBJECT_SEEN) == 0
+        if (obj->tile < 0 || obj->tile >= 40000 || (obj->flags & OBJECT_SEEN) == 0
             || (obj->flags & OBJECT_HIDDEN) != 0) {
             continue;
         }
@@ -495,8 +495,25 @@ static void maineHudRefreshMap()
         const int y = center + 2 * (obj->tile / 200 - row);
         if (x >= 5 && x < kHudMapSize - 6 && y >= 5 && y < kHudMapSize - 6) {
             const int type = PID_TYPE(obj->pid);
+            const int ground = (type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL)
+                ? tileMapGroundColor(obj->tile, gDude->elevation) : 0;
+            if (ground != 0 && map[y * pitch + x] == rgb(9, 7, 5)) {
+                bufferFill(map + y * pitch + x, 2, 2, pitch, _colorTable[ground]);
+            }
             if (type == OBJ_TYPE_WALL) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(19, 15, 11));
-            else if (type == OBJ_TYPE_SCENERY) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(12, 13, 8));
+            else if (type == OBJ_TYPE_SCENERY && ground == 0) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(12, 13, 8));
+        }
+    }
+    // Exit grids are often hidden world objects. Their persisted seen bit controls map visibility.
+    for (auto* obj = objectFindFirstAtElevation(gDude->elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
+        if (!isExitGridPid(obj->pid) || (obj->flags & OBJECT_SEEN) == 0
+            || obj->tile < 0 || obj->tile >= 40000) {
+            continue;
+        }
+        const int x = center - 2 * (obj->tile % 200 - col);
+        const int y = center + 2 * (obj->tile / 200 - row);
+        if (x >= 5 && x < pitch - 7 && y >= 5 && y < pitch - 7) {
+            bufferFill(map + y * pitch + x, 3, 3, pitch, rgb(29, 20, 7));
         }
     }
     // Ivory map marker, distinct from the discovered scenery.
@@ -527,6 +544,12 @@ static void maineHudRefreshMap()
             int r = 72, g = 57, b = 43;
             if (native == rgb(19, 15, 11)) { r = 157; g = 125; b = 92; }
             else if (native == rgb(12, 13, 8)) { r = 96; g = 108; b = 65; }
+            else if (native == rgb(29, 20, 7)) { r = 222; g = 161; b = 56; }
+            else if (native == rgb(9, 14, 19)) { r = 74; g = 112; b = 154; }
+            else if (native == rgb(12, 11, 10)) { r = 98; g = 90; b = 82; }
+            else if (native == rgb(23, 24, 24)) { r = 189; g = 197; b = 197; }
+            else if (native == rgb(9, 13, 7)) { r = 74; g = 106; b = 57; }
+            else if (native == rgb(17, 14, 10)) { r = 139; g = 115; b = 82; }
             if (native == rgb(31, 29, 23)) { r = 247; g = 235; b = 192; }
             else {
                 const int grain = int(::maine::material_ui::hash(x + col * 4, y + row * 4) % 9) - 4;
