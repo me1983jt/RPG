@@ -1,5 +1,11 @@
 # Maine Frozen Wasteland — resume here, 2026-12-04 evening
 
+## Dec 5 UI continuation — companion loot window
+
+The shared companion/loot inventory now opens with Maine's painted window frame, inset worn-metal body wells, and two matching item columns. Slot and body-view redraws during transfers/rotation, plus the carried-weight readouts, use the new surfaces so the old interface 114 background is no longer needed in these paths. Existing inventory data, controls, drag/drop behavior and event handling are preserved. This is the first companion inventory skin pass; its layout and live Android touch behavior still need review.
+
+Validation on this host: `git diff --check` passed. `python3 tests/preflight.py` passed the C++ test suite, registry/prototype/district audits and 55-artwork manifest check, then stopped at Java importer validation because `javac` is unavailable. No Android build or device test has been run for this change yet. Run the full coastal GitHub Actions workflow after this checkpoint; the local limitation is environmental, not a passing full preflight.
+
 ## Authoritative checkpoint
 Use directory coastal/ on this artwork checkpoint, based on alpha32-york-playable at c1d3d6f. Do not restart, reimport v30 over newer work, or recreate completed systems. v30 was fully imported at 1645011; archive SHA256 b8dfb9abde6b71dc0caa60a0415631a81e0e31463f26aa0c34ee740f3ff49047. Recovery branch archive/pre-cleanup-2026-12-04 must remain intact. Read README.md, READ-FIRST.txt and historical backup notes. Work independently; no Grok. Actual source changes, not repeated plans or mockups.
 
@@ -23,7 +29,7 @@ The painted window and modal frames now cover the tabbed character editor, Chara
 
 The HUD shows up to four recruited companions on the current elevation with their standing sprites and live health. Tapping a card starts the existing conversation for that actor; a separate inventory icon is wired to open that companion's inventory. The minimap shows location, date, and time. The local map uses the painted frame and a labeled detail toggle.
 
-Remaining work includes floating the active-equipment and contextual-action panels, redesigning the companion inventory window and remaining menus, binding pressed/selected/disabled states throughout the remaining screens, removing other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
+Remaining work includes floating the active-equipment and contextual-action panels, finishing the companion inventory layout and remaining menus, binding pressed/selected/disabled states throughout the remaining screens, removing other legacy graphics, and Android touch and gameplay verification. Keep this branch as a source checkpoint until the tester package contains the complete UI pass.
 
 ## UI artwork checkpoint
 

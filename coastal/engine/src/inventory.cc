@@ -514,6 +514,17 @@ static int gInventoryWindowMaxY;
 // 0x59E974
 static int gInventoryWindowMaxX;
 
+static void inventoryPaintWornMetal(unsigned char* buffer, int pitch, int x, int y, int width, int height)
+{
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const ::maine::material_ui::Colors metal{
+        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
+    };
+    ::maine::material_ui::texture(buffer, pitch, pitch, windowGetHeight(gInventoryWindow),
+        {x, y, width, height}, metal, false);
+}
+
 // 0x59E978
 static Inventory* _target_pud;
 
@@ -764,7 +775,8 @@ static bool _setup_inventory(int inventoryWindowType)
 
         unsigned char* dest = windowGetBuffer(gInventoryWindow);
 
-        if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
+        if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL
+            || inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
             const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
             const ::maine::material_ui::Colors metal{
                 rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
@@ -774,10 +786,17 @@ static bool _setup_inventory(int inventoryWindowType)
             const int height = windowDescription->height;
             ::maine::material_ui::texture(dest, width, width, height, {0, 0, width, height}, metal, false);
             mainePaintWindow(dest, width, height);
-            ::maine::material_ui::texture(dest, width, width, height,
-                {INVENTORY_PC_BODY_VIEW_X - 4, INVENTORY_PC_BODY_VIEW_Y - 4,
-                    INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8},
-                metal, false, true);
+            const auto bodyWell = [&](int x, int y) {
+                ::maine::material_ui::texture(dest, width, width, height,
+                    {x - 4, y - 4, INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8},
+                    metal, false, true);
+            };
+            if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
+                bodyWell(INVENTORY_LOOT_LEFT_BODY_VIEW_X, INVENTORY_LOOT_LEFT_BODY_VIEW_Y);
+                bodyWell(INVENTORY_LOOT_RIGHT_BODY_VIEW_X, INVENTORY_LOOT_RIGHT_BODY_VIEW_Y);
+            } else {
+                bodyWell(INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y);
+            }
         } else {
             FrmImage backgroundFrmImage;
             int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, windowDescription->frmId, 0, 0, 0);
@@ -1622,17 +1641,10 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
         }
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
         pitch = INVENTORY_LOOT_WINDOW_WIDTH;
-
-        FrmImage backgroundFrmImage;
-        int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 114, 0, 0, 0);
-        if (backgroundFrmImage.lock(backgroundFid)) {
-            // Clear scroll view background.
-            blitBufferToBuffer(backgroundFrmImage.getData() + pitch * INVENTORY_LOOT_LEFT_SCROLLER_Y + INVENTORY_LOOT_LEFT_SCROLLER_X,
-                INVENTORY_SLOT_WIDTH,
-                gInventorySlotsCount * INVENTORY_SLOT_HEIGHT,
-                pitch,
-                windowBuffer + pitch * INVENTORY_LOOT_LEFT_SCROLLER_Y + INVENTORY_LOOT_LEFT_SCROLLER_X,
-                pitch);
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            const int y = INVENTORY_LOOT_LEFT_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT;
+            inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_LOOT_LEFT_SCROLLER_X, y,
+                INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
         }
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
         pitch = INVENTORY_TRADE_WINDOW_WIDTH;
@@ -1723,13 +1735,9 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
         int oldFont = fontGetCurrent();
         fontSetCurrent(101);
 
-        FrmImage backgroundFrm;
-        int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 114, 0, 0, 0);
-        if (backgroundFrm.lock(backgroundFid)) {
-            int x = INVENTORY_LOOT_LEFT_SCROLLER_X;
-            int y = INVENTORY_LOOT_LEFT_SCROLLER_Y + gInventorySlotsCount * INVENTORY_SLOT_HEIGHT + 2;
-            blitBufferToBuffer(backgroundFrm.getData() + pitch * y + x, INVENTORY_SLOT_WIDTH, fontGetLineHeight(), pitch, windowBuffer + pitch * y + x, pitch);
-        }
+        int weightY = INVENTORY_LOOT_LEFT_SCROLLER_Y + gInventorySlotsCount * INVENTORY_SLOT_HEIGHT + 2;
+        inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_LOOT_LEFT_SCROLLER_X, weightY,
+            INVENTORY_SLOT_WIDTH, fontGetLineHeight());
 
         Object* object = _stack[0];
 
@@ -1771,16 +1779,10 @@ static void _display_target_inventory(int stackOffset, int dragSlotIndex, Invent
     int pitch;
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
         pitch = INVENTORY_LOOT_WINDOW_WIDTH;
-
-        FrmImage backgroundFrmImage;
-        int fid = buildFid(OBJ_TYPE_INTERFACE, 114, 0, 0, 0);
-        if (backgroundFrmImage.lock(fid)) {
-            blitBufferToBuffer(backgroundFrmImage.getData() + pitch * INVENTORY_LOOT_RIGHT_SCROLLER_Y + INVENTORY_LOOT_RIGHT_SCROLLER_X,
-                INVENTORY_SLOT_WIDTH,
-                INVENTORY_SLOT_HEIGHT * gInventorySlotsCount,
-                pitch,
-                windowBuffer + pitch * INVENTORY_LOOT_RIGHT_SCROLLER_Y + INVENTORY_LOOT_RIGHT_SCROLLER_X,
-                pitch);
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            const int y = INVENTORY_LOOT_RIGHT_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT;
+            inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_LOOT_RIGHT_SCROLLER_X, y,
+                INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
         }
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
         pitch = INVENTORY_TRADE_WINDOW_WIDTH;
@@ -1842,18 +1844,9 @@ static void _display_target_inventory(int stackOffset, int dragSlotIndex, Invent
         int oldFont = fontGetCurrent();
         fontSetCurrent(101);
 
-        FrmImage backgroundFrmImage;
-        int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 114, 0, 0, 0);
-        if (backgroundFrmImage.lock(backgroundFid)) {
-            int x = INVENTORY_LOOT_RIGHT_SCROLLER_X;
-            int y = INVENTORY_LOOT_RIGHT_SCROLLER_Y + INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + 2;
-            blitBufferToBuffer(backgroundFrmImage.getData() + pitch * y + x,
-                INVENTORY_SLOT_WIDTH,
-                fontGetLineHeight(),
-                pitch,
-                windowBuffer + pitch * y + x,
-                pitch);
-        }
+        int weightY = INVENTORY_LOOT_RIGHT_SCROLLER_Y + INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + 2;
+        inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_LOOT_RIGHT_SCROLLER_X, weightY,
+            INVENTORY_SLOT_WIDTH, fontGetLineHeight());
 
         Object* object = _target_stack[_target_curr_stack];
 
@@ -2051,16 +2044,8 @@ static void _display_body(int fid, int inventoryWindowType)
             rect.right = rect.left + INVENTORY_BODY_VIEW_WIDTH - 1;
             rect.bottom = rect.top + INVENTORY_BODY_VIEW_HEIGHT - 1;
 
-            FrmImage backgroundFrmImage;
-            int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 114, 0, 0, 0);
-            if (backgroundFrmImage.lock(backgroundFid)) {
-                blitBufferToBuffer(backgroundFrmImage.getData() + INVENTORY_LOOT_WINDOW_WIDTH * rect.top + rect.left,
-                    INVENTORY_BODY_VIEW_WIDTH,
-                    INVENTORY_BODY_VIEW_HEIGHT,
-                    INVENTORY_LOOT_WINDOW_WIDTH,
-                    windowBuffer + windowPitch * rect.top + rect.left,
-                    windowPitch);
-            }
+            inventoryPaintWornMetal(windowBuffer, windowPitch, rect.left - 4, rect.top - 4,
+                INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8);
 
             blitBufferToBufferTrans(frameData, frameWidth, frameHeight, framePitch,
                 windowBuffer + windowPitch * (rect.top + (INVENTORY_BODY_VIEW_HEIGHT - frameHeight) / 2) + (INVENTORY_BODY_VIEW_WIDTH - frameWidth) / 2 + rect.left,
@@ -4512,16 +4497,8 @@ static InventoryMoveResult _move_inventory(Object* item, int slotIndex, Object* 
     if (needRefresh) {
         unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
 
-        FrmImage backgroundFrmImage;
-        int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 114, 0, 0, 0);
-        if (backgroundFrmImage.lock(backgroundFid)) {
-            blitBufferToBuffer(backgroundFrmImage.getData() + INVENTORY_LOOT_WINDOW_WIDTH * rect.top + rect.left,
-                INVENTORY_SLOT_WIDTH,
-                INVENTORY_SLOT_HEIGHT,
-                INVENTORY_LOOT_WINDOW_WIDTH,
-                windowBuffer + INVENTORY_LOOT_WINDOW_WIDTH * rect.top + rect.left,
-                INVENTORY_LOOT_WINDOW_WIDTH);
-        }
+        inventoryPaintWornMetal(windowBuffer, INVENTORY_LOOT_WINDOW_WIDTH, rect.left, rect.top,
+            INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
 
         rect.right = rect.left + INVENTORY_SLOT_WIDTH - 1;
         rect.bottom = rect.top + INVENTORY_SLOT_HEIGHT - 1;
