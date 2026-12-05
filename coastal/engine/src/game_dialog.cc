@@ -3194,27 +3194,8 @@ int _gdialog_barter_create_win()
 {
     _dialogue_state = 4;
 
-    int frmId;
-    if (gGameDialogSpeakerIsPartyMember) {
-        // trade.frm - party member barter/trade interface
-        frmId = 420;
-    } else {
-        // barter.frm - barter window
-        frmId = 111;
-    }
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, frmId, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        return -1;
-    }
-
-    unsigned char* backgroundData = backgroundFrmImage.getData();
-    if (backgroundData == nullptr) {
-        return -1;
-    }
-
-    _dialogue_subwin_len = backgroundFrmImage.getHeight();
+    constexpr int barterHeight = 190;
+    _dialogue_subwin_len = barterHeight;
 
     int barterWindowX = (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
     int barterWindowY = (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2 + GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len;
@@ -3228,27 +3209,19 @@ int _gdialog_barter_create_win()
         return -1;
     }
 
-    int width = GAME_DIALOG_WINDOW_WIDTH;
+    auto* pixels = windowGetBuffer(gGameDialogWindow);
+    bufferFill(pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight, GAME_DIALOG_WINDOW_WIDTH,
+        _colorTable[(5 << 10) | (4 << 5) | 3]);
+    mainePaintWindow(pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight);
 
-    unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
-    unsigned char* backgroundWindowBuffer = windowGetBuffer(gGameDialogBackgroundWindow);
-    blitBufferToBuffer(backgroundWindowBuffer + width * (480 - _dialogue_subwin_len), width, _dialogue_subwin_len, width, windowBuffer, width);
-
-    _gdialog_scroll_subwin(gGameDialogWindow, true, backgroundData, windowBuffer, nullptr, _dialogue_subwin_len);
-    ::maine::hd_ui::background(gGameDialogWindow, backgroundFrmImage);
-
-    backgroundFrmImage.unlock();
-
-    // TRADE
-    _gdialog_buttons[0] = buttonCreate(gGameDialogWindow, 41, 163, 14, 14, -1, -1, -1, KEY_LOWERCASE_M, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
+    static MaineMenuButtonArt tradeArt;
+    static MaineMenuButtonArt backArt;
+    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {9, 139, 69, 41},
+        "Trade", KEY_LOWERCASE_M, tradeArt);
     if (_gdialog_buttons[0] != -1) {
-        buttonSetCallbacks(_gdialog_buttons[0], _gsound_med_butt_press, _gsound_med_butt_release);
-
-        // TALK
-        _gdialog_buttons[1] = buttonCreate(gGameDialogWindow, 584, 162, 14, 14, -1, -1, -1, KEY_LOWERCASE_T, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
+        _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {562, 139, 69, 41},
+            "Back", KEY_LOWERCASE_T, backArt);
         if (_gdialog_buttons[1] != -1) {
-            buttonSetCallbacks(_gdialog_buttons[1], _gsound_med_butt_press, _gsound_med_butt_release);
-
             if (objectCreateWithFidPid(&_peon_table_obj, -1, -1) != -1) {
                 _peon_table_obj->flags |= OBJECT_HIDDEN;
 
@@ -3258,6 +3231,7 @@ int _gdialog_barter_create_win()
                     if (objectCreateWithFidPid(&_barterer_temp_obj, gGameDialogSpeaker->fid, -1) != -1) {
                         _barterer_temp_obj->flags |= OBJECT_HIDDEN | OBJECT_NO_SAVE;
                         _barterer_temp_obj->sid = -1;
+                        windowRefresh(gGameDialogWindow);
                         return 0;
                     }
 
@@ -3295,25 +3269,6 @@ void _gdialog_barter_destroy_win()
     for (int index = 0; index < 9; index++) {
         buttonDestroy(_gdialog_buttons[index]);
         _gdialog_buttons[index] = -1;
-    }
-
-    unsigned char* backgroundWindowBuffer = windowGetBuffer(gGameDialogBackgroundWindow);
-    backgroundWindowBuffer += (GAME_DIALOG_WINDOW_WIDTH) * (480 - _dialogue_subwin_len);
-
-    int frmId;
-    if (gGameDialogSpeakerIsPartyMember) {
-        // trade.frm - party member barter/trade interface
-        frmId = 420;
-    } else {
-        // barter.frm - barter window
-        frmId = 111;
-    }
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, frmId, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
-        _gdialog_scroll_subwin(gGameDialogWindow, false, backgroundFrmImage.getData(), windowBuffer, backgroundWindowBuffer, _dialogue_subwin_len);
     }
 
     windowDestroy(gGameDialogWindow);

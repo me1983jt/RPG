@@ -54,7 +54,6 @@ namespace fallout {
 #define INVENTORY_WINDOW_Y 0
 
 #define INVENTORY_TRADE_WINDOW_X 80
-#define INVENTORY_TRADE_WINDOW_Y 290
 #define INVENTORY_TRADE_WINDOW_WIDTH 480
 #define INVENTORY_TRADE_WINDOW_HEIGHT 180
 
@@ -94,20 +93,20 @@ namespace fallout {
 #define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X 250
 #define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y INVENTORY_TRADE_INNER_SCROLLER_Y
 
-#define INVENTORY_TRADE_LEFT_SCROLLER_TRACKING_X 0
-#define INVENTORY_TRADE_LEFT_SCROLLER_TRACKING_Y 10
+#define INVENTORY_TRADE_LEFT_SCROLLER_TRACKING_X INVENTORY_TRADE_LEFT_SCROLLER_X
+#define INVENTORY_TRADE_LEFT_SCROLLER_TRACKING_Y INVENTORY_TRADE_LEFT_SCROLLER_Y
 #define INVENTORY_TRADE_LEFT_SCROLLER_TRACKING_MAX_X (INVENTORY_TRADE_LEFT_SCROLLER_TRACKING_X + INVENTORY_SLOT_WIDTH)
 
-#define INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_X 165
-#define INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_Y 10
+#define INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_X INVENTORY_TRADE_INNER_LEFT_SCROLLER_X
+#define INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_Y INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y
 #define INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_MAX_X (INVENTORY_TRADE_INNER_LEFT_SCROLLER_TRACKING_X + INVENTORY_SLOT_WIDTH)
 
-#define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_X 250
-#define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_Y 10
+#define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_X INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X
+#define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_Y INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y
 #define INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_MAX_X (INVENTORY_TRADE_INNER_RIGHT_SCROLLER_TRACKING_X + INVENTORY_SLOT_WIDTH)
 
-#define INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_X 395
-#define INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_Y 10
+#define INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_X INVENTORY_TRADE_RIGHT_SCROLLER_X
+#define INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_Y INVENTORY_TRADE_RIGHT_SCROLLER_Y
 #define INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_MAX_X (INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_X + INVENTORY_SLOT_WIDTH)
 
 #define INVENTORY_LOOT_LEFT_SCROLLER_X 180
@@ -147,8 +146,6 @@ namespace fallout {
 #define INVENTORY_TIMER_WINDOW_WIDTH 259
 
 #define INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH 640
-#define INVENTORY_TRADE_BACKGROUND_WINDOW_HEIGHT 480
-#define INVENTORY_TRADE_WINDOW_OFFSET ((INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH - INVENTORY_TRADE_WINDOW_WIDTH) / 2)
 
 #define INVENTORY_SLOT_PADDING 4
 
@@ -161,7 +158,7 @@ namespace fallout {
 #define INVENTORY_LOOT_RIGHT_SCROLLER_X_PAD (INVENTORY_LOOT_RIGHT_SCROLLER_X + INVENTORY_SLOT_PADDING)
 #define INVENTORY_LOOT_RIGHT_SCROLLER_Y_PAD (INVENTORY_LOOT_RIGHT_SCROLLER_Y + INVENTORY_SLOT_PADDING)
 
-#define INVENTORY_TRADE_LEFT_SCROLLER_X_PAD (INVENTORY_TRADE_LEFT_SCROLLER_Y + INVENTORY_SLOT_PADDING)
+#define INVENTORY_TRADE_LEFT_SCROLLER_X_PAD (INVENTORY_TRADE_LEFT_SCROLLER_X + INVENTORY_SLOT_PADDING)
 #define INVENTORY_TRADE_LEFT_SCROLLER_Y_PAD (INVENTORY_TRADE_LEFT_SCROLLER_Y + INVENTORY_SLOT_PADDING)
 
 #define INVENTORY_TRADE_RIGHT_SCROLLER_X_PAD (INVENTORY_TRADE_RIGHT_SCROLLER_X + INVENTORY_SLOT_PADDING)
@@ -177,7 +174,6 @@ namespace fallout {
 #define INVENTORY_SLOT_HEIGHT_PAD (INVENTORY_SLOT_HEIGHT - INVENTORY_SLOT_PADDING * 2)
 
 #define INVENTORY_NORMAL_WINDOW_PC_ROTATION_DELAY (1000U / ROTATION_COUNT)
-#define INVENTORY_FRM_COUNT 12
 
 typedef enum InventoryArrowFrm {
     INVENTORY_ARROW_FRM_LEFT_ARROW_UP,
@@ -272,7 +268,7 @@ static int _barter_compute_value(Object* dude, Object* npc);
 static int _barter_attempt_transaction(Object* dude, Object* offerTable, Object* npc, Object* barterTable);
 static void _barter_move_inventory(Object* item, int quantity, int slotIndex, int indexOffset, Object* npc, Object* sourceTable, bool fromDude);
 static void _barter_move_from_table_inventory(Object* item, int quantity, int slotIndex, Object* npc, Object* sourceTable, bool fromDude);
-static void inventoryWindowRenderInnerInventories(int win, Object* leftTable, Object* rightTable, int draggedSlotIndex);
+static void inventoryWindowRenderInnerInventories(Object* leftTable, Object* rightTable, int draggedSlotIndex);
 static void _container_enter(int keyCode, int inventoryWindowType);
 static void _container_exit(int keyCode, int inventoryWindowType);
 static int _drop_into_container(Object* container, Object* item, int sourceIndex, Object** itemSlot, int quantity);
@@ -529,7 +525,6 @@ static Inventory* _target_pud;
 // 0x59E97C
 static int _barter_back_win;
 
-static FrmImage _inventoryFrmImages[INVENTORY_FRM_COUNT];
 static MaineMenuButtonArt gQuantityButtonArt[5];
 
 // 0x46E724
@@ -810,9 +805,10 @@ static bool _setup_inventory(int inventoryWindowType)
 
         gInventorySlotsCount = 3;
 
-        // Trade inventory window is a part of game dialog, which is 640x480.
-        int tradeWindowX = (screenGetWidth() - INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH) / 2 + INVENTORY_TRADE_WINDOW_X;
-        int tradeWindowY = (screenGetHeight() - INVENTORY_TRADE_BACKGROUND_WINDOW_HEIGHT) / 2 + INVENTORY_TRADE_WINDOW_Y;
+        Rect tradeFrame;
+        windowGetRect(_barter_back_win, &tradeFrame);
+        const int tradeWindowX = tradeFrame.left + INVENTORY_TRADE_WINDOW_X;
+        const int tradeWindowY = tradeFrame.top;
         gInventoryWindow = windowCreate(tradeWindowX, tradeWindowY, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT, 257, 0);
         gInventoryWindowMaxX = tradeWindowX + INVENTORY_TRADE_WINDOW_WIDTH;
         gInventoryWindowMaxY = tradeWindowY + INVENTORY_TRADE_WINDOW_HEIGHT;
@@ -820,6 +816,19 @@ static bool _setup_inventory(int inventoryWindowType)
         unsigned char* dest = windowGetBuffer(gInventoryWindow);
         unsigned char* src = windowGetBuffer(_barter_back_win);
         blitBufferToBuffer(src + INVENTORY_TRADE_WINDOW_X, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT, INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH, dest, INVENTORY_TRADE_WINDOW_WIDTH);
+
+        const int oldFont = fontGetCurrent();
+        fontSetCurrent(101);
+        const auto label = [&](int column, const char* title) {
+            const int x = column + (INVENTORY_SLOT_WIDTH - fontGetStringWidth(title)) / 2;
+            fontDrawText(dest + INVENTORY_TRADE_WINDOW_WIDTH * 6 + x, title,
+                INVENTORY_SLOT_WIDTH, INVENTORY_TRADE_WINDOW_WIDTH, _colorTable[(30 << 10) | (28 << 5) | 22]);
+        };
+        label(INVENTORY_TRADE_LEFT_SCROLLER_X, "Backpack");
+        label(INVENTORY_TRADE_INNER_LEFT_SCROLLER_X, "Your offer");
+        label(INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X, "Their offer");
+        label(INVENTORY_TRADE_RIGHT_SCROLLER_X, gGameDialogSpeakerIsPartyMember ? "Companion" : "Merchant");
+        fontSetCurrent(oldFont);
 
         gInventoryPrintItemDescriptionHandler = gameDialogRenderSupplementaryMessage;
     }
@@ -1039,428 +1048,47 @@ static bool _setup_inventory(int inventoryWindowType)
         }
     }
 
-    int fid;
-    int btn;
-
     static MaineMenuButtonArt closeArt;
-    switch (inventoryWindowType) {
-    case INVENTORY_WINDOW_TYPE_NORMAL:
-        maineMenuButton(gInventoryWindow, {376, 323, 111, 39}, "Done", KEY_ESCAPE, closeArt);
-        break;
-    case INVENTORY_WINDOW_TYPE_USE_ITEM_ON:
-        maineMenuButton(gInventoryWindow, {190, 323, 90, 39}, "Cancel", KEY_ESCAPE, closeArt);
-        break;
-    case INVENTORY_WINDOW_TYPE_LOOT:
-        maineMenuButton(gInventoryWindow, {437, 324, 88, 39}, "Done", KEY_ESCAPE, closeArt);
-        break;
-    }
-
+    static MaineMenuButtonArt takeAllArt;
+    static MaineMenuButtonArt scrollArt[8];
+    const auto addScrollPair = [&](int x, int y, int upEvent, int downEvent, int index) {
+        maineMenuButton(gInventoryWindow, {x, y, 42, 29}, "Up", upEvent, scrollArt[index], true);
+        maineMenuButton(gInventoryWindow, {x, y + 31, 42, 29}, "Down", downEvent, scrollArt[index + 1], true);
+    };
+    const auto addBodyTarget = [](int window, int x, int y, int event) {
+        buttonCreate(window, x, y, INVENTORY_BODY_VIEW_WIDTH, INVENTORY_BODY_VIEW_HEIGHT,
+            -1, -1, event, -1, nullptr, nullptr, nullptr, 0);
+    };
 
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
-        // Large arrow up (normal).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 100, 0, 0, 0);
-        _inventoryFrmImages[2].lock(fid);
-
-        // Large arrow up (pressed).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 101, 0, 0, 0);
-        _inventoryFrmImages[3].lock(fid);
-
-        if (_inventoryFrmImages[2].isLocked() && _inventoryFrmImages[3].isLocked()) {
-            // Left inventory up button.
-            btn = buttonCreate(gInventoryWindow,
-                109,
-                56,
-                23,
-                24,
-                -1,
-                -1,
-                KEY_ARROW_UP,
-                -1,
-                _inventoryFrmImages[2].getData(),
-                _inventoryFrmImages[3].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-
-            // Right inventory up button.
-            btn = buttonCreate(gInventoryWindow,
-                342,
-                56,
-                23,
-                24,
-                -1,
-                -1,
-                KEY_CTRL_ARROW_UP,
-                -1,
-                _inventoryFrmImages[2].getData(),
-                _inventoryFrmImages[3].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-        }
+        addScrollPair(104, 34, KEY_ARROW_UP, KEY_ARROW_DOWN, 0);
+        addScrollPair(342, 34, KEY_CTRL_ARROW_UP, KEY_CTRL_ARROW_DOWN, 2);
+        addScrollPair(122, 106, KEY_PAGE_UP, KEY_PAGE_DOWN, 4);
+        addScrollPair(318, 106, KEY_CTRL_PAGE_UP, KEY_CTRL_PAGE_DOWN, 6);
+        addBodyTarget(_barter_back_win, 15, 25, 2500);
+        addBodyTarget(_barter_back_win, 560, 25, 2501);
     } else {
-        // Large up arrow (normal).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 49, 0, 0, 0);
-        _inventoryFrmImages[2].lock(fid);
-
-        // Large up arrow (pressed).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 50, 0, 0, 0);
-        _inventoryFrmImages[3].lock(fid);
-
-        // Large up arrow (disabled).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 53, 0, 0, 0);
-        _inventoryFrmImages[4].lock(fid);
-
-        if (_inventoryFrmImages[2].isLocked() && _inventoryFrmImages[3].isLocked() && _inventoryFrmImages[4].isLocked()) {
-            if (inventoryWindowType != INVENTORY_WINDOW_TYPE_TRADE) {
-                // Left inventory up button.
-                gInventoryScrollUpButton = buttonCreate(gInventoryWindow,
-                    128,
-                    39,
-                    22,
-                    23,
-                    -1,
-                    -1,
-                    KEY_ARROW_UP,
-                    -1,
-                    _inventoryFrmImages[2].getData(),
-                    _inventoryFrmImages[3].getData(),
-                    nullptr,
-                    0);
-                if (gInventoryScrollUpButton != -1) {
-                    _win_register_button_disable(gInventoryScrollUpButton, _inventoryFrmImages[4].getData(), _inventoryFrmImages[4].getData(), _inventoryFrmImages[4].getData());
-                    buttonSetCallbacks(gInventoryScrollUpButton, _gsound_red_butt_press, _gsound_red_butt_release);
-                    buttonDisable(gInventoryScrollUpButton);
-                }
-            }
-
-            if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
-                // Right inventory up button.
-                gSecondaryInventoryScrollUpButton = buttonCreate(gInventoryWindow,
-                    379,
-                    39,
-                    22,
-                    23,
-                    -1,
-                    -1,
-                    KEY_CTRL_ARROW_UP,
-                    -1,
-                    _inventoryFrmImages[2].getData(),
-                    _inventoryFrmImages[3].getData(),
-                    nullptr,
-                    0);
-                if (gSecondaryInventoryScrollUpButton != -1) {
-                    _win_register_button_disable(gSecondaryInventoryScrollUpButton, _inventoryFrmImages[4].getData(), _inventoryFrmImages[4].getData(), _inventoryFrmImages[4].getData());
-                    buttonSetCallbacks(gSecondaryInventoryScrollUpButton, _gsound_red_butt_press, _gsound_red_butt_release);
-                    buttonDisable(gSecondaryInventoryScrollUpButton);
-                }
-            }
-        }
-    }
-
-    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
-        // Large dialog down button (normal)
-        fid = buildFid(OBJ_TYPE_INTERFACE, 93, 0, 0, 0);
-        _inventoryFrmImages[5].lock(fid);
-
-        // Dialog down button (pressed)
-        fid = buildFid(OBJ_TYPE_INTERFACE, 94, 0, 0, 0);
-        _inventoryFrmImages[6].lock(fid);
-
-        if (_inventoryFrmImages[5].isLocked() && _inventoryFrmImages[6].isLocked()) {
-            // Left inventory down button.
-            btn = buttonCreate(gInventoryWindow,
-                109,
-                82,
-                24,
-                25,
-                -1,
-                -1,
-                KEY_ARROW_DOWN,
-                -1,
-                _inventoryFrmImages[5].getData(),
-                _inventoryFrmImages[6].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-
-            // Right inventory down button
-            btn = buttonCreate(gInventoryWindow,
-                342,
-                82,
-                24,
-                25,
-                -1,
-                -1,
-                KEY_CTRL_ARROW_DOWN,
-                -1,
-                _inventoryFrmImages[5].getData(),
-                _inventoryFrmImages[6].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-
-            // Invisible button representing left character.
-            buttonCreate(_barter_back_win,
-                15,
-                25,
-                INVENTORY_BODY_VIEW_WIDTH,
-                INVENTORY_BODY_VIEW_HEIGHT,
-                -1,
-                -1,
-                2500,
-                -1,
-                nullptr,
-                nullptr,
-                nullptr,
-                0);
-
-            // Invisible button representing right character.
-            buttonCreate(_barter_back_win,
-                560,
-                25,
-                INVENTORY_BODY_VIEW_WIDTH,
-                INVENTORY_BODY_VIEW_HEIGHT,
-                -1,
-                -1,
-                2501,
-                -1,
-                nullptr,
-                nullptr,
-                nullptr,
-                0);
-        }
-    } else {
-        // Large arrow down (normal).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 51, 0, 0, 0);
-        _inventoryFrmImages[5].lock(fid);
-
-        // Large arrow down (pressed).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 52, 0, 0, 0);
-        _inventoryFrmImages[6].lock(fid);
-
-        // Large arrow down (disabled).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 54, 0, 0, 0);
-        _inventoryFrmImages[7].lock(fid);
-
-        if (_inventoryFrmImages[5].isLocked() && _inventoryFrmImages[6].isLocked() && _inventoryFrmImages[7].isLocked()) {
-            // Left inventory down button.
-            gInventoryScrollDownButton = buttonCreate(gInventoryWindow,
-                128,
-                62,
-                22,
-                23,
-                -1,
-                -1,
-                KEY_ARROW_DOWN,
-                -1,
-                _inventoryFrmImages[5].getData(),
-                _inventoryFrmImages[6].getData(),
-                nullptr,
-                0);
-            buttonSetCallbacks(gInventoryScrollDownButton, _gsound_red_butt_press, _gsound_red_butt_release);
-            _win_register_button_disable(gInventoryScrollDownButton, _inventoryFrmImages[7].getData(), _inventoryFrmImages[7].getData(), _inventoryFrmImages[7].getData());
-            buttonDisable(gInventoryScrollDownButton);
-
-            if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
-                // Invisible button representing left character.
-                buttonCreate(gInventoryWindow,
-                    INVENTORY_LOOT_LEFT_BODY_VIEW_X,
-                    INVENTORY_LOOT_LEFT_BODY_VIEW_Y,
-                    INVENTORY_BODY_VIEW_WIDTH,
-                    INVENTORY_BODY_VIEW_HEIGHT,
-                    -1,
-                    -1,
-                    2500,
-                    -1,
-                    nullptr,
-                    nullptr,
-                    nullptr,
-                    0);
-
-                // Right inventory down button.
-                gSecondaryInventoryScrollDownButton = buttonCreate(gInventoryWindow,
-                    379,
-                    62,
-                    22,
-                    23,
-                    -1,
-                    -1,
-                    KEY_CTRL_ARROW_DOWN,
-                    -1,
-                    _inventoryFrmImages[5].getData(),
-                    _inventoryFrmImages[6].getData(),
-                    nullptr,
-                    0);
-                if (gSecondaryInventoryScrollDownButton != -1) {
-                    buttonSetCallbacks(gSecondaryInventoryScrollDownButton, _gsound_red_butt_press, _gsound_red_butt_release);
-                    _win_register_button_disable(gSecondaryInventoryScrollDownButton, _inventoryFrmImages[7].getData(), _inventoryFrmImages[7].getData(), _inventoryFrmImages[7].getData());
-                    buttonDisable(gSecondaryInventoryScrollDownButton);
-                }
-
-                // Invisible button representing right character.
-                buttonCreate(gInventoryWindow,
-                    INVENTORY_LOOT_RIGHT_BODY_VIEW_X,
-                    INVENTORY_LOOT_RIGHT_BODY_VIEW_Y,
-                    INVENTORY_BODY_VIEW_WIDTH,
-                    INVENTORY_BODY_VIEW_HEIGHT,
-                    -1,
-                    -1,
-                    2501,
-                    -1,
-                    nullptr,
-                    nullptr,
-                    nullptr,
-                    0);
-            } else {
-                // Invisible button representing character (in inventory and use on dialogs).
-                buttonCreate(gInventoryWindow,
-                    INVENTORY_PC_BODY_VIEW_X,
-                    INVENTORY_PC_BODY_VIEW_Y,
-                    INVENTORY_BODY_VIEW_WIDTH,
-                    INVENTORY_BODY_VIEW_HEIGHT,
-                    -1,
-                    -1,
-                    2500,
-                    -1,
-                    nullptr,
-                    nullptr,
-                    nullptr,
-                    0);
-            }
-        }
-    }
-
-    if (inventoryWindowType != INVENTORY_WINDOW_TYPE_TRADE) {
+        const auto addInventoryScroll = [&](int x, int upEvent, int downEvent, int index, int& up, int& down) {
+            up = maineMenuButton(gInventoryWindow, {x, 39, 42, 33}, "Up", upEvent, scrollArt[index], true);
+            down = maineMenuButton(gInventoryWindow, {x, 75, 42, 33}, "Down", downEvent, scrollArt[index + 1], true);
+        };
+        addInventoryScroll(122, KEY_ARROW_UP, KEY_ARROW_DOWN, 0,
+            gInventoryScrollUpButton, gInventoryScrollDownButton);
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
+            addInventoryScroll(368, KEY_CTRL_ARROW_UP, KEY_CTRL_ARROW_DOWN, 2,
+                gSecondaryInventoryScrollUpButton, gSecondaryInventoryScrollDownButton);
+            addBodyTarget(gInventoryWindow, INVENTORY_LOOT_LEFT_BODY_VIEW_X, INVENTORY_LOOT_LEFT_BODY_VIEW_Y, 2500);
+            addBodyTarget(gInventoryWindow, INVENTORY_LOOT_RIGHT_BODY_VIEW_X, INVENTORY_LOOT_RIGHT_BODY_VIEW_Y, 2501);
             if (!_gIsSteal) {
-                // Take all button (normal)
-                fid = buildFid(OBJ_TYPE_INTERFACE, 436, 0, 0, 0);
-                _inventoryFrmImages[8].lock(fid);
-
-                // Take all button (pressed)
-                fid = buildFid(OBJ_TYPE_INTERFACE, 437, 0, 0, 0);
-                _inventoryFrmImages[9].lock(fid);
-
-                if (_inventoryFrmImages[8].isLocked() && _inventoryFrmImages[9].isLocked()) {
-                    // Take all button.
-                    btn = buttonCreate(gInventoryWindow,
-                        432,
-                        204,
-                        39,
-                        41,
-                        -1,
-                        -1,
-                        KEY_UPPERCASE_A,
-                        -1,
-                        _inventoryFrmImages[8].getData(),
-                        _inventoryFrmImages[9].getData(),
-                        nullptr,
-                        0);
-                    if (btn != -1) {
-                        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-                    }
-                }
+                maineMenuButton(gInventoryWindow, {413, 204, 112, 41}, "Take all", KEY_UPPERCASE_A, takeAllArt);
             }
-        }
-    } else {
-        // Inventory button up (normal)
-        fid = buildFid(OBJ_TYPE_INTERFACE, 49, 0, 0, 0);
-        _inventoryFrmImages[8].lock(fid);
-
-        // Inventory button up (pressed)
-        fid = buildFid(OBJ_TYPE_INTERFACE, 50, 0, 0, 0);
-        _inventoryFrmImages[9].lock(fid);
-
-        if (_inventoryFrmImages[8].isLocked() && _inventoryFrmImages[9].isLocked()) {
-            // Left offered inventory up button.
-            btn = buttonCreate(gInventoryWindow,
-                128,
-                113,
-                22,
-                23,
-                -1,
-                -1,
-                KEY_PAGE_UP,
-                -1,
-                _inventoryFrmImages[8].getData(),
-                _inventoryFrmImages[9].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-
-            // Right offered inventory up button.
-            btn = buttonCreate(gInventoryWindow,
-                333,
-                113,
-                22,
-                23,
-                -1,
-                -1,
-                KEY_CTRL_PAGE_UP,
-                -1,
-                _inventoryFrmImages[8].getData(),
-                _inventoryFrmImages[9].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-        }
-
-        // Inventory button down (normal)
-        fid = buildFid(OBJ_TYPE_INTERFACE, 51, 0, 0, 0);
-        _inventoryFrmImages[10].lock(fid);
-
-        // Inventory button down (pressed).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 52, 0, 0, 0);
-        _inventoryFrmImages[11].lock(fid);
-
-        if (_inventoryFrmImages[10].isLocked() && _inventoryFrmImages[11].isLocked()) {
-            // Left offered inventory down button.
-            btn = buttonCreate(gInventoryWindow,
-                128,
-                136,
-                22,
-                23,
-                -1,
-                -1,
-                KEY_PAGE_DOWN,
-                -1,
-                _inventoryFrmImages[10].getData(),
-                _inventoryFrmImages[11].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-            }
-
-            // Right offered inventory down button.
-            btn = buttonCreate(gInventoryWindow,
-                333,
-                136,
-                22,
-                23,
-                -1,
-                -1,
-                KEY_CTRL_PAGE_DOWN,
-                -1,
-                _inventoryFrmImages[10].getData(),
-                _inventoryFrmImages[11].getData(),
-                nullptr,
-                0);
-            if (btn != -1) {
-                buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
+            maineMenuButton(gInventoryWindow, {437, 324, 88, 39}, "Done", KEY_ESCAPE, closeArt);
+        } else {
+            addBodyTarget(gInventoryWindow, INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y, 2500);
+            if (inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON) {
+                maineMenuButton(gInventoryWindow, {190, 323, 90, 39}, "Cancel", KEY_ESCAPE, closeArt);
+            } else {
+                maineMenuButton(gInventoryWindow, {376, 323, 111, 39}, "Done", KEY_ESCAPE, closeArt);
             }
         }
     }
@@ -1532,10 +1160,6 @@ static void _exit_inventory(bool shouldEnableIso)
     gInventoryRightHandItem = nullptr;
     gInventoryArmor = nullptr;
     gInventoryLeftHandItem = nullptr;
-
-    for (int index = 0; index < INVENTORY_FRM_COUNT; index++) {
-        _inventoryFrmImages[index].unlock();
-    }
 
     if (shouldEnableIso) {
         isoEnable();
@@ -1639,9 +1263,10 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
         pitch = INVENTORY_TRADE_WINDOW_WIDTH;
 
-        windowBuffer = windowGetBuffer(gInventoryWindow);
-
-        blitBufferToBuffer(windowGetBuffer(_barter_back_win) + INVENTORY_TRADE_LEFT_SCROLLER_Y * INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH + INVENTORY_TRADE_LEFT_SCROLLER_X + INVENTORY_TRADE_WINDOW_OFFSET, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount, INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH, windowBuffer + pitch * INVENTORY_TRADE_LEFT_SCROLLER_Y + INVENTORY_TRADE_LEFT_SCROLLER_X, pitch);
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_TRADE_LEFT_SCROLLER_X,
+                INVENTORY_TRADE_LEFT_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
+        }
     } else {
         assert(false && "Should be unreachable");
     }
@@ -1780,8 +1405,10 @@ static void _display_target_inventory(int stackOffset, int dragSlotIndex, Invent
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
         pitch = INVENTORY_TRADE_WINDOW_WIDTH;
 
-        unsigned char* src = windowGetBuffer(_barter_back_win);
-        blitBufferToBuffer(src + INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH * INVENTORY_TRADE_RIGHT_SCROLLER_Y + INVENTORY_TRADE_RIGHT_SCROLLER_X + INVENTORY_TRADE_WINDOW_OFFSET, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount, INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH, windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_TRADE_RIGHT_SCROLLER_Y + INVENTORY_TRADE_RIGHT_SCROLLER_X, INVENTORY_TRADE_WINDOW_WIDTH);
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_TRADE_RIGHT_SCROLLER_X,
+                INVENTORY_TRADE_RIGHT_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
+        }
     } else {
         assert(false && "Should be unreachable");
     }
@@ -1996,16 +1623,8 @@ static void _display_body(int fid, int inventoryWindowType)
             rect.right = rect.left + INVENTORY_BODY_VIEW_WIDTH - 1;
             rect.bottom = rect.top + INVENTORY_BODY_VIEW_HEIGHT - 1;
 
-            FrmImage backgroundFrmImage;
-            int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, gGameDialogSpeakerIsPartyMember ? 420 : 111, 0, 0, 0);
-            if (backgroundFrmImage.lock(backgroundFid)) {
-                blitBufferToBuffer(backgroundFrmImage.getData() + rect.top * 640 + rect.left,
-                    INVENTORY_BODY_VIEW_WIDTH,
-                    INVENTORY_BODY_VIEW_HEIGHT,
-                    640,
-                    windowBuffer + windowPitch * rect.top + rect.left,
-                    windowPitch);
-            }
+            bufferFill(windowBuffer + windowPitch * rect.top + rect.left, INVENTORY_BODY_VIEW_WIDTH,
+                INVENTORY_BODY_VIEW_HEIGHT, windowPitch, _colorTable[(5 << 10) | (4 << 5) | 3]);
 
             blitBufferToBufferTrans(frameData, frameWidth, frameHeight, framePitch,
                 windowBuffer + windowPitch * (rect.top + (INVENTORY_BODY_VIEW_HEIGHT - frameHeight) / 2) + (INVENTORY_BODY_VIEW_WIDTH - frameWidth) / 2 + rect.left,
@@ -3949,7 +3568,7 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
     _display_inventory(_stack_offset[_curr_stack], -1, inventoryWindowType);
 
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
-        inventoryWindowRenderInnerInventories(_barter_back_win, _ptable, _btable, -1);
+        inventoryWindowRenderInnerInventories(_ptable, _btable, -1);
     }
 
     _adjust_fid();
@@ -4659,13 +4278,8 @@ static int _barter_attempt_transaction(Object* dude, Object* offerTable, Object*
 static void _barter_move_inventory(Object* item, int quantity, int slotIndex, int indexOffset, Object* npc, Object* sourceTable, bool fromDude)
 {
     Rect rect;
-    if (fromDude) {
-        rect.left = 23;
-        rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + 34;
-    } else {
-        rect.left = 395;
-        rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + 31;
-    }
+    rect.left = fromDude ? INVENTORY_TRADE_LEFT_SCROLLER_X : INVENTORY_TRADE_RIGHT_SCROLLER_X;
+    rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + (fromDude ? INVENTORY_TRADE_LEFT_SCROLLER_Y : INVENTORY_TRADE_RIGHT_SCROLLER_Y);
 
     if (quantity > 1) {
         if (fromDude) {
@@ -4674,11 +4288,8 @@ static void _barter_move_inventory(Object* item, int quantity, int slotIndex, in
             _display_target_inventory(indexOffset, slotIndex, _target_pud, INVENTORY_WINDOW_TYPE_TRADE);
         }
     } else {
-        unsigned char* dest = windowGetBuffer(gInventoryWindow);
-        unsigned char* src = windowGetBuffer(_barter_back_win);
-
-        int pitch = INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH;
-        blitBufferToBuffer(src + pitch * rect.top + rect.left + INVENTORY_TRADE_WINDOW_OFFSET, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT, pitch, dest + INVENTORY_TRADE_WINDOW_WIDTH * rect.top + rect.left, INVENTORY_TRADE_WINDOW_WIDTH);
+        inventoryPaintWornMetal(windowGetBuffer(gInventoryWindow), INVENTORY_TRADE_WINDOW_WIDTH,
+            rect.left, rect.top, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
 
         rect.right = rect.left + INVENTORY_SLOT_WIDTH - 1;
         rect.bottom = rect.top + INVENTORY_SLOT_HEIGHT - 1;
@@ -4746,26 +4357,18 @@ static void _barter_move_inventory(Object* item, int quantity, int slotIndex, in
 static void _barter_move_from_table_inventory(Object* item, int quantity, int slotIndex, Object* npc, Object* sourceTable, bool fromDude)
 {
     Rect rect;
-    if (fromDude) {
-        rect.left = INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD;
-        rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y_PAD;
-    } else {
-        rect.left = INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD;
-        rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y_PAD;
-    }
+    rect.left = fromDude ? INVENTORY_TRADE_INNER_LEFT_SCROLLER_X : INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X;
+    rect.top = INVENTORY_SLOT_HEIGHT * slotIndex + (fromDude ? INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y : INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y);
 
     if (quantity > 1) {
         if (fromDude) {
-            inventoryWindowRenderInnerInventories(_barter_back_win, sourceTable, nullptr, slotIndex);
+            inventoryWindowRenderInnerInventories(sourceTable, nullptr, slotIndex);
         } else {
-            inventoryWindowRenderInnerInventories(_barter_back_win, nullptr, sourceTable, slotIndex);
+            inventoryWindowRenderInnerInventories(nullptr, sourceTable, slotIndex);
         }
     } else {
-        unsigned char* dest = windowGetBuffer(gInventoryWindow);
-        unsigned char* src = windowGetBuffer(_barter_back_win);
-
-        int pitch = INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH;
-        blitBufferToBuffer(src + pitch * rect.top + rect.left + INVENTORY_TRADE_WINDOW_OFFSET, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT, pitch, dest + INVENTORY_TRADE_WINDOW_WIDTH * rect.top + rect.left, INVENTORY_TRADE_WINDOW_WIDTH);
+        inventoryPaintWornMetal(windowGetBuffer(gInventoryWindow), INVENTORY_TRADE_WINDOW_WIDTH,
+            rect.left, rect.top, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
 
         rect.right = rect.left + INVENTORY_SLOT_WIDTH - 1;
         rect.bottom = rect.top + INVENTORY_SLOT_HEIGHT - 1;
@@ -4830,19 +4433,23 @@ static void _barter_move_from_table_inventory(Object* item, int quantity, int sl
 }
 
 // 0x475334
-static void inventoryWindowRenderInnerInventories(int win, Object* leftTable, Object* rightTable, int draggedSlotIndex)
+static void inventoryWindowRenderInnerInventories(Object* leftTable, Object* rightTable, int draggedSlotIndex)
 {
     unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
 
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
 
-    char formattedText[80];
-    int rectHeight = fontGetLineHeight() + INVENTORY_SLOT_HEIGHT * gInventorySlotsCount;
+    char formattedText[80] = {};
 
     if (leftTable != nullptr) {
-        unsigned char* src = windowGetBuffer(win);
-        blitBufferToBuffer(src + INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH * INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y + INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD + INVENTORY_TRADE_WINDOW_OFFSET, INVENTORY_SLOT_WIDTH, rectHeight + 1, INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH, windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y + INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD, INVENTORY_TRADE_WINDOW_WIDTH);
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            inventoryPaintWornMetal(windowBuffer, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_INNER_LEFT_SCROLLER_X,
+                INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
+        }
+        const int totalY = INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y + INVENTORY_SLOT_HEIGHT * gInventorySlotsCount;
+        inventoryPaintWornMetal(windowBuffer, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_INNER_LEFT_SCROLLER_X,
+            totalY, INVENTORY_SLOT_WIDTH, fontGetLineHeight() + 4);
 
         unsigned char* dest = windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y_PAD + INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD;
         Inventory* inventory = &(leftTable->data.inventory);
@@ -4868,20 +4475,26 @@ static void inventoryWindowRenderInnerInventories(int win, Object* leftTable, Ob
             snprintf(formattedText, sizeof(formattedText), "$%d", cost);
         }
 
-        fontDrawText(windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * (INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y_PAD) + INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD, formattedText, 80, INVENTORY_TRADE_WINDOW_WIDTH, _colorTable[32767]);
+        fontDrawText(windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * (INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y_PAD) + INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD, formattedText, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_TRADE_WINDOW_WIDTH, _colorTable[32767]);
 
-        Rect rect;
-        rect.left = INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD;
-        rect.top = INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y_PAD;
-        // NOTE: Odd math, the only way to get 223 is to subtract 2.
-        rect.right = INVENTORY_TRADE_INNER_LEFT_SCROLLER_X_PAD + INVENTORY_SLOT_WIDTH_PAD - 2;
-        rect.bottom = rect.top + rectHeight;
+        Rect rect{
+            INVENTORY_TRADE_INNER_LEFT_SCROLLER_X,
+            INVENTORY_TRADE_INNER_LEFT_SCROLLER_Y,
+            INVENTORY_TRADE_INNER_LEFT_SCROLLER_X + INVENTORY_SLOT_WIDTH - 1,
+            std::min(totalY + fontGetLineHeight() + 3, INVENTORY_TRADE_WINDOW_HEIGHT - 1),
+        };
         windowRefreshRect(gInventoryWindow, &rect);
     }
 
     if (rightTable != nullptr) {
-        unsigned char* src = windowGetBuffer(win);
-        blitBufferToBuffer(src + INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH * INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD + INVENTORY_TRADE_WINDOW_OFFSET, INVENTORY_SLOT_WIDTH, rectHeight + 1, INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH, windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD, INVENTORY_TRADE_WINDOW_WIDTH);
+        formattedText[0] = '\0';
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            inventoryPaintWornMetal(windowBuffer, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X,
+                INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT, INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
+        }
+        const int totalY = INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y + INVENTORY_SLOT_HEIGHT * gInventorySlotsCount;
+        inventoryPaintWornMetal(windowBuffer, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X,
+            totalY, INVENTORY_SLOT_WIDTH, fontGetLineHeight() + 4);
 
         unsigned char* dest = windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y_PAD + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD;
         Inventory* inventory = &(rightTable->data.inventory);
@@ -4907,14 +4520,14 @@ static void inventoryWindowRenderInnerInventories(int win, Object* leftTable, Ob
             snprintf(formattedText, sizeof(formattedText), "$%d", cost);
         }
 
-        fontDrawText(windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * (INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y_PAD) + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD, formattedText, 80, INVENTORY_TRADE_WINDOW_WIDTH, _colorTable[32767]);
+        fontDrawText(windowBuffer + INVENTORY_TRADE_WINDOW_WIDTH * (INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y_PAD) + INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD, formattedText, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_TRADE_WINDOW_WIDTH, _colorTable[32767]);
 
-        Rect rect;
-        rect.left = INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD;
-        rect.top = INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y_PAD;
-        // NOTE: Odd math, likely should be `INVENTORY_SLOT_WIDTH_PAD`.
-        rect.right = INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X_PAD + INVENTORY_SLOT_WIDTH;
-        rect.bottom = rect.top + rectHeight;
+        Rect rect{
+            INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X,
+            INVENTORY_TRADE_INNER_RIGHT_SCROLLER_Y,
+            INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X + INVENTORY_SLOT_WIDTH - 1,
+            std::min(totalY + fontGetLineHeight() + 3, INVENTORY_TRADE_WINDOW_HEIGHT - 1),
+        };
         windowRefreshRect(gInventoryWindow, &rect);
     }
 
@@ -4977,7 +4590,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
     _display_inventory(_stack_offset[0], -1, INVENTORY_WINDOW_TYPE_TRADE);
     _display_body(barterer->fid, INVENTORY_WINDOW_TYPE_TRADE);
     windowRefresh(_barter_back_win);
-    inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+    inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
 
     inventorySetCursor(INVENTORY_WINDOW_CURSOR_HAND);
 
@@ -5027,7 +4640,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                 if (_barter_attempt_transaction(_inven_dude, playerTable, barterer, bartererTable) == 0) {
                     _display_target_inventory(_target_stack_offset[_target_curr_stack], -1, _target_pud, INVENTORY_WINDOW_TYPE_TRADE);
                     _display_inventory(_stack_offset[_curr_stack], -1, INVENTORY_WINDOW_TYPE_TRADE);
-                    inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                    inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
 
                     // Ok, that's a good trade.
                     MessageListItem messageListItem;
@@ -5047,7 +4660,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
         } else if (keyCode == KEY_PAGE_UP) {
             if (_ptable_offset > 0) {
                 _ptable_offset -= 1;
-                inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
             }
         } else if (keyCode == KEY_ARROW_DOWN) {
             if (_stack_offset[_curr_stack] + gInventorySlotsCount < _pud->length) {
@@ -5057,17 +4670,17 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
         } else if (keyCode == KEY_PAGE_DOWN) {
             if (_ptable_offset + gInventorySlotsCount < _ptable_pud->length) {
                 _ptable_offset += 1;
-                inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
             }
         } else if (keyCode == KEY_CTRL_PAGE_DOWN) {
             if (_btable_offset + gInventorySlotsCount < _btable_pud->length) {
                 _btable_offset++;
-                inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
             }
         } else if (keyCode == KEY_CTRL_PAGE_UP) {
             if (_btable_offset > 0) {
                 _btable_offset -= 1;
-                inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
             }
         } else if (keyCode == KEY_CTRL_ARROW_UP) {
             if (_target_stack_offset[_target_curr_stack] > 0) {
@@ -5094,7 +4707,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                 if (keyCode >= 1000 && keyCode <= 1000 + gInventorySlotsCount) {
                     if (gInventoryCursor == INVENTORY_WINDOW_CURSOR_ARROW) {
                         inventoryWindowOpenContextMenu(keyCode, INVENTORY_WINDOW_TYPE_TRADE);
-                        inventoryWindowRenderInnerInventories(win, playerTable, nullptr, -1);
+                        inventoryWindowRenderInnerInventories(playerTable, nullptr, -1);
                     } else {
                         int slotIndex = keyCode - 1000;
                         if (slotIndex + _stack_offset[_curr_stack] < _pud->length) {
@@ -5103,7 +4716,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                             _barter_move_inventory(inventoryItem->item, inventoryItem->quantity, slotIndex, offset, barterer, playerTable, true);
                             _display_target_inventory(_target_stack_offset[_target_curr_stack], -1, _target_pud, INVENTORY_WINDOW_TYPE_TRADE);
                             _display_inventory(_stack_offset[_curr_stack], -1, INVENTORY_WINDOW_TYPE_TRADE);
-                            inventoryWindowRenderInnerInventories(win, playerTable, nullptr, -1);
+                            inventoryWindowRenderInnerInventories(playerTable, nullptr, -1);
                         }
                     }
 
@@ -5111,7 +4724,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                 } else if (keyCode >= 2000 && keyCode <= 2000 + gInventorySlotsCount) {
                     if (gInventoryCursor == INVENTORY_WINDOW_CURSOR_ARROW) {
                         inventoryWindowOpenContextMenu(keyCode, INVENTORY_WINDOW_TYPE_TRADE);
-                        inventoryWindowRenderInnerInventories(win, nullptr, bartererTable, -1);
+                        inventoryWindowRenderInnerInventories(nullptr, bartererTable, -1);
                     } else {
                         int slotIndex = keyCode - 2000;
                         if (slotIndex + _target_stack_offset[_target_curr_stack] < _target_pud->length) {
@@ -5120,7 +4733,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                             _barter_move_inventory(inventoryItem->item, inventoryItem->quantity, slotIndex, stackOffset, barterer, bartererTable, false);
                             _display_target_inventory(_target_stack_offset[_target_curr_stack], -1, _target_pud, INVENTORY_WINDOW_TYPE_TRADE);
                             _display_inventory(_stack_offset[_curr_stack], -1, INVENTORY_WINDOW_TYPE_TRADE);
-                            inventoryWindowRenderInnerInventories(win, nullptr, bartererTable, -1);
+                            inventoryWindowRenderInnerInventories(nullptr, bartererTable, -1);
                         }
                     }
 
@@ -5128,7 +4741,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                 } else if (keyCode >= 2300 && keyCode <= 2300 + gInventorySlotsCount) {
                     if (gInventoryCursor == INVENTORY_WINDOW_CURSOR_ARROW) {
                         inventoryWindowOpenContextMenu(keyCode, INVENTORY_WINDOW_TYPE_TRADE);
-                        inventoryWindowRenderInnerInventories(win, playerTable, nullptr, -1);
+                        inventoryWindowRenderInnerInventories(playerTable, nullptr, -1);
                     } else {
                         int slotIndex = keyCode - 2300;
                         if (slotIndex < _ptable_pud->length) {
@@ -5136,7 +4749,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                             _barter_move_from_table_inventory(inventoryItem->item, inventoryItem->quantity, slotIndex, barterer, playerTable, true);
                             _display_target_inventory(_target_stack_offset[_target_curr_stack], -1, _target_pud, INVENTORY_WINDOW_TYPE_TRADE);
                             _display_inventory(_stack_offset[_curr_stack], -1, INVENTORY_WINDOW_TYPE_TRADE);
-                            inventoryWindowRenderInnerInventories(win, playerTable, nullptr, -1);
+                            inventoryWindowRenderInnerInventories(playerTable, nullptr, -1);
                         }
                     }
 
@@ -5144,7 +4757,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                 } else if (keyCode >= 2400 && keyCode <= 2400 + gInventorySlotsCount) {
                     if (gInventoryCursor == INVENTORY_WINDOW_CURSOR_ARROW) {
                         inventoryWindowOpenContextMenu(keyCode, INVENTORY_WINDOW_TYPE_TRADE);
-                        inventoryWindowRenderInnerInventories(win, nullptr, bartererTable, -1);
+                        inventoryWindowRenderInnerInventories(nullptr, bartererTable, -1);
                     } else {
                         int slotIndex = keyCode - 2400;
                         if (slotIndex < _btable_pud->length) {
@@ -5152,7 +4765,7 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                             _barter_move_from_table_inventory(inventoryItem->item, inventoryItem->quantity, slotIndex, barterer, bartererTable, false);
                             _display_target_inventory(_target_stack_offset[_target_curr_stack], -1, _target_pud, INVENTORY_WINDOW_TYPE_TRADE);
                             _display_inventory(_stack_offset[_curr_stack], -1, INVENTORY_WINDOW_TYPE_TRADE);
-                            inventoryWindowRenderInnerInventories(win, nullptr, bartererTable, -1);
+                            inventoryWindowRenderInnerInventories(nullptr, bartererTable, -1);
                         }
                     }
 
@@ -5181,12 +4794,12 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                     if (wheelY > 0) {
                         if (_ptable_offset > 0) {
                             _ptable_offset -= 1;
-                            inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                            inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
                         }
                     } else if (wheelY < 0) {
                         if (_ptable_offset + gInventorySlotsCount < _ptable_pud->length) {
                             _ptable_offset += 1;
-                            inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                            inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
                         }
                     }
                 } else if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_X, INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_Y, INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_MAX_X, INVENTORY_SLOT_HEIGHT * gInventorySlotsCount + INVENTORY_TRADE_RIGHT_SCROLLER_TRACKING_Y)) {
@@ -5213,12 +4826,12 @@ void inventoryOpenTrade(int win, Object* barterer, Object* playerTable, Object* 
                     if (wheelY > 0) {
                         if (_btable_offset > 0) {
                             _btable_offset -= 1;
-                            inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                            inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
                         }
                     } else if (wheelY < 0) {
                         if (_btable_offset + gInventorySlotsCount < _btable_pud->length) {
                             _btable_offset++;
-                            inventoryWindowRenderInnerInventories(win, playerTable, bartererTable, -1);
+                            inventoryWindowRenderInnerInventories(playerTable, bartererTable, -1);
                         }
                     }
                 }

@@ -1,8 +1,12 @@
 # Maine Frozen Wasteland — resume here, 2026-12-04 evening
 
+## Merchant and companion trading
+
+The trade panel now uses the Maine painted frame, labeled inventory and offer columns, and larger Trade and Back controls. The original barter and companion exchange handlers compute prices or weights and move the items. Scroll and Take All buttons across the inventory screens now use painted button states, and trade drag targets align with the visible columns. Android trade interactions still need device verification.
+
 ## Inventory picker and quantity controls
 
-The backpack, companion transfer, and item picker use the same painted frame and headings. The backpack now redraws worn-metal surfaces when dragging and examining items. Two-handed item art is centered over both hand slots. An item context menu now restores the live pixels behind it and clamps to its window edges. The quantity and timer prompts use a painted modal, readable counts and wide touch controls. Existing keyboard shortcuts, integer limits, transfer rules and hold-to-repeat behavior remain wired to the original handlers. The trade screen still uses its dialogue-backed layout and needs its own art pass. Android interaction checks are pending.
+The backpack, companion transfer, and item picker use the same painted frame and headings. The backpack now redraws worn-metal surfaces when dragging and examining items. Two-handed item art is centered over both hand slots. An item context menu now restores the live pixels behind it and clamps to its window edges. The quantity and timer prompts use a painted modal, readable counts and wide touch controls. Existing keyboard shortcuts, integer limits, transfer rules and hold-to-repeat behavior remain wired to the original handlers. Android interaction checks are pending. GitHub Actions run [47459197079](https://github.com/me1983jt/RPG/actions/runs/47459197079) passed full preflight, ARM64 APK build and signature verification for `9907b5dc1b2eb0a60b8f14e4030cff0e7f21ac66`. Artifact `15905592934` and all three package checksums were verified. The v6 tester ZIP has a different debug certificate from v5.
 
 ## Floating equipment and combat HUD
 
