@@ -869,6 +869,8 @@ void automapShow(bool isInGame, bool isUsingScanner)
     MaineMenuButtonArt closeArt;
     MaineMenuButtonArt journalArt;
     constexpr int travelJournal = 506;
+    constexpr int mapLegend = 507;
+    MaineMenuButtonArt legendArt;
     if (maineMenuButton(window, {16, 435, 116, 39},
             "Scanner", KEY_LOWERCASE_S, scannerArt) == -1
         || maineMenuButton(window, {387, 435, 116, 39},
@@ -882,7 +884,9 @@ void automapShow(bool isInGame, bool isUsingScanner)
     constexpr int toggleDetail = 505;
     MaineMenuButtonArt detailArt;
     if (maineMenuButton(window, {263, 435, 116, 39},
-            "Map Detail", toggleDetail, detailArt) == -1) {
+            "Map Detail", toggleDetail, detailArt) == -1
+        || maineMenuButton(window, {451, 380, 65, 34},
+            "Legend", mapLegend, legendArt) == -1) {
         windowDestroy(window);
         fontSetCurrent(oldFont);
         return;
@@ -913,6 +917,18 @@ void automapShow(bool isInGame, bool isUsingScanner)
 
         int keyCode = inputGetInput();
         switch (keyCode) {
+        case mapLegend: {
+            const char* lines[] = {
+                "Amber marks an explored exit. Tap it for its destination.",
+                "A larger amber marker leads back to the previous district.",
+                "Ivory marks you. Dark ground has not been explored.",
+                "Blue is water. Gray is road. Pale ground is snow.",
+            };
+            showDialogBox("Local Map Legend", lines, 4, 115, 100, _colorTable[32328],
+                nullptr, _colorTable[32328], 0);
+            needsRefresh = true;
+            break;
+        }
         case travelJournal:
             maineTravelJournal();
             needsRefresh = true;
@@ -933,6 +949,10 @@ void automapShow(bool isInGame, bool isUsingScanner)
                         snprintf(label, sizeof(label), "%s", target == -1 ? "Town Map" : "World Map");
                     } else {
                         const char* name = target < wmMapMaxCount() ? mapGetName(target, obj->data.misc.elevation) : nullptr;
+                        char filename[32] = {};
+                        if (name == nullptr || *name == '\0' || strcmp(name, "Error") == 0) {
+                            name = wmMapIdxToName(target, filename, sizeof(filename)) == 0 ? filename : nullptr;
+                        }
                         snprintf(label, sizeof(label), "%s%s", target == mainePreviousDistrict() ? "Return to " : "To ",
                             name && *name ? name : "a nearby district");
                     }

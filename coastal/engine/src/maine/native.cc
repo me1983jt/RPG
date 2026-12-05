@@ -53,7 +53,13 @@ static constexpr Lead leads[] = {
     {16777755, 205, 206, "Kittery", "Follow the yard road through town toward the row of houses."},
     {16777864, 294, 294, "Biddeford", "Follow the district road to the mill side of Biddeford."},
     {16777935, 347, 347, "Old Orchard Beach", "Follow the road to the other coastal district."},
+    {16777790, 220, 220, "Congress Street", "Follow the inland road from Portland's port."},
+    {16777895, 239, 239, "Ogunquit", "Use the world map to reach Ogunquit from Wells."},
+    {16777915, 346, 347, "Old Orchard Beach", "Use the world map to continue up the coast from Ogunquit."},
 };
+// Bits 8 and 9 belong to the two merchants in existing TRV1 saves.
+static constexpr unsigned leadMask(unsigned index) { return 1u << (index * 2 + (index >= 4 ? 2 : 0)); }
+static_assert(std::size(leads) <= 15);
 constexpr int trailLimit = 512 * ELEVATION_COUNT;
 static int trailKey(int elevation)
 {
@@ -70,7 +76,7 @@ bool maineWalked(int tile, int elevation)
 void maineRecordLead(int pid)
 {
     for (unsigned i = 0; i < std::size(leads); ++i) {
-        if (leads[i].pid == pid) travelFlags |= 1u << (i * 2);
+        if (leads[i].pid == pid) travelFlags |= leadMask(i);
     }
 }
 bool maineStockTrader(Object* trader)
@@ -111,7 +117,7 @@ static void trackTravel()
         }
     }
     for (unsigned i = 0; i < std::size(leads); ++i) {
-        if (map >= leads[i].firstMap && map <= leads[i].lastMap) travelFlags |= 2u << (i * 2);
+        if (map >= leads[i].firstMap && map <= leads[i].lastMap) travelFlags |= (leadMask(i) << 1);
     }
 }
 
@@ -279,35 +285,78 @@ void maineReadSave(File* stream)
 void maineTravelJournal()
 {
     constexpr int width = 600;
-    constexpr int height = 300;
-    const int window = windowCreate((screenGetWidth() - width) / 2,
-        (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
-    if (window == -1) return;
+    constexpr int height = 340;
+    constexpr int pageSize = 4;
+    constexpr int firstFilterEvent = 17000;
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
-    FieldPanel ui(window, height);
-    ui.line(8, "Travel Journal");
-    int y = 46;
-    for (unsigned i = 0; i < std::size(leads); ++i) {
-        if (!(travelFlags & (1u << (i * 2)))) continue;
-        char title[90];
-        snprintf(title, sizeof(title), "%s - %s", leads[i].town,
-            (travelFlags & (2u << (i * 2))) ? "Reached" : "Lead");
-        ui.line(y, title);
-        ui.line(y + 20, leads[i].hint);
-        y += 48;
-    }
-    if (y == 46) ui.line(y, "Talk to coastal residents to record travel leads.");
-    if (ui.button({435, 251, 148, 38}, KEY_ESCAPE, "Back")) {
-        windowRefresh(window);
-        while (!_game_user_wants_to_quit) {
-            sharedFpsLimiter.mark();
-            if (inputGetInput() == KEY_ESCAPE) break;
-            renderPresent();
-            sharedFpsLimiter.throttle();
+    enum Filter { All, Open, Reached };
+    int filter = All;
+    int page = 0;
+    while (!_game_user_wants_to_quit) {
+        std::vector<unsigned> entries;
+        for (unsigned i = 0; i < std::size(leads); ++i) {
+            if (!(travelFlags & leadMask(i))) continue;
+            const bool reached = (travelFlags & (leadMask(i) << 1)) != 0;
+            if (filter == All || reached == (filter == Reached)) entries.push_back(i);
+        }
+        const int pages = std::max(1, (static_cast<int>(entries.size()) + pageSize - 1) / pageSize);
+        const int window = windowCreate((screenGetWidth() - width) / 2,
+            (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+        if (window == -1) break;
+        FieldPanel ui(window, height);
+        char heading[80];
+        snprintf(heading, sizeof(heading), "Travel Journal  |  Page %d of %d", page + 1, pages);
+        ui.line(8, heading);
+        const char* filters[] = {"All leads", "Open leads", "Reached"};
+        bool controls = true;
+        for (int i = 0; i < 3; ++i) {
+            controls &= ui.button({12 + 194 * i, 39, 188, 38}, firstFilterEvent + i, filters[i], filter == i);
+        }
+        int y = 88;
+        for (int row = page * pageSize; row < std::min(static_cast<int>(entries.size()), (page + 1) * pageSize); ++row) {
+            const auto i = entries[row];
+            char title[90];
+            snprintf(title, sizeof(title), "%s  |  %s", leads[i].town,
+                (travelFlags & (leadMask(i) << 1)) ? "Reached" : "Open");
+            ui.line(y, title);
+            ui.line(y + 18, leads[i].hint);
+            ui.rule(y + 37);
+            y += 45;
+        }
+        if (entries.empty()) {
+            ui.line(y, filter == All ? "Talk to coastal residents to record travel leads."
+                : filter == Open ? "No open leads." : "No destinations reached yet.");
+        }
+        controls &= ui.button({12, 290, 142, 38}, KEY_ARROW_LEFT, "Previous", false, page > 0);
+        controls &= ui.button({163, 290, 142, 38}, KEY_ARROW_RIGHT, "Next", false, page + 1 < pages);
+        controls &= ui.button({440, 290, 148, 38}, KEY_ESCAPE, "Back");
+        int action = KEY_ESCAPE;
+        if (controls) {
+            windowRefresh(window);
+            while (!_game_user_wants_to_quit) {
+                sharedFpsLimiter.mark();
+                const int key = inputGetInput();
+                if ((key >= firstFilterEvent && key < firstFilterEvent + 3)
+                    || (key == KEY_ARROW_LEFT && page > 0)
+                    || (key == KEY_ARROW_RIGHT && page + 1 < pages)
+                    || key == KEY_ESCAPE) {
+                    action = key;
+                    break;
+                }
+                renderPresent();
+                sharedFpsLimiter.throttle();
+            }
+        }
+        windowDestroy(window);
+        if (action == KEY_ESCAPE) break;
+        if (action == KEY_ARROW_LEFT) --page;
+        else if (action == KEY_ARROW_RIGHT) ++page;
+        else {
+            filter = action - firstFilterEvent;
+            page = 0;
         }
     }
-    windowDestroy(window);
     fontSetCurrent(oldFont);
 }
 void maineStatus(){maineUpdate();char buf[160];if(!session||clockError){snprintf(buf,sizeof(buf),"Maine regional extension unavailable for this save.");displayMonitorAddMessage(buf);return;}auto& r=*session;snprintf(buf,sizeof(buf),"Maine: day %d | %s | %s",r.world.day,maine::backgrounds[r.world.background],maine::professions[r.world.primary]);displayMonitorAddMessage(buf);if(r.region>=0){auto& t=r.world.towns[r.region];snprintf(buf,sizeof(buf),"Regional snow %d%% | supplies %d | population %d",r.world.snow[r.region],t.stock,t.population);displayMonitorAddMessage(buf);}else {snprintf(buf,sizeof(buf),"No verified regional mapping for this map.");displayMonitorAddMessage(buf);}}

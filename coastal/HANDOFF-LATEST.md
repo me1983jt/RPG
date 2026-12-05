@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Coastal exploration follow-up
+
+The travel journal now has All, Open and Reached filters and four entries per page. Three more leads connect the port to Congress Street, Wells to Ogunquit, and Ogunquit to Old Orchard Beach. Existing lead and merchant save bits retain their meanings. The local map has a button for its legend and uses the map registry filename when a destination has no localized title. Phone checks should include reaching a destination, filtering journal entries and tapping an exit with a missing title.
+
 ## Travel and character-record pass
 
 The trail records a nine-by-nine neighborhood around the player's path by map and elevation. Local Map and HUD Minimap shade the explored ground even without a scenery object. Tap an amber exit to identify its destination. An exit to the previous district gets a larger mark during the current session. Travel Journal opens from the local map and tracks four coastal leads when the existing residents mention them.
