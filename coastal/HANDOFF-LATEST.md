@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Level-up from the Character Record
+
+Pending perks can be compared and selected from the Perks tab. That tab shows the eligible count and unspent skill points, and the owned list refreshes after a selection. SPECIAL shows equipped armor contribution to AC. The detailed record retains the native perk picker. An empty perk list and cancellation of Tag or Mutate keep the pending perk available. Test level-up with a pending perk, skill spending, defer and return, and a cancelled sub-picker on Android.
+
 ## Compact HUD and combat controls
 
 Combat actions now sit above equipment on the right. End Turn has a larger painted face, and companion cards sit above this area. The navigation rail starts folded until opened. The minimap keeps date and time visible and gives a pinned destination its own cyan line. Verify the 640×480 layout with four companions and combat active, plus navigation, pin visibility, and touch targets on Android.

@@ -916,11 +916,15 @@ static int characterEditorShowFieldRecord(bool creation)
     int result = -1;
     const int oldFont = fontGetCurrent();
     std::vector<int> perks;
-    if (!creation) {
-        for (int perk = 0; perk < PERK_COUNT; ++perk) {
-            if (perkGetRank(gDude, perk) > 0) perks.push_back(perk);
+    const auto refreshPerks = [&] {
+        perks.clear();
+        if (!creation) {
+            for (int perk = 0; perk < PERK_COUNT; ++perk) {
+                if (perkGetRank(gDude, perk) > 0) perks.push_back(perk);
+            }
         }
-    }
+    };
+    refreshPerks();
     const char* tabs[] = {"SPECIAL", "Skills", "Traits", "Perks"};
 
     bool redraw = true;
@@ -930,6 +934,9 @@ static int characterEditorShowFieldRecord(bool creation)
         fontSetCurrent(103);
         const int total = tab == 0 ? PRIMARY_STAT_COUNT : tab == 1 ? SKILL_COUNT : tab == 3 ? static_cast<int>(perks.size()) : creation ? TRAIT_COUNT : traitCount;
         const int points = pcGetStat(PC_STAT_UNSPENT_SKILL_POINTS);
+        int eligiblePerks[PERK_COUNT];
+        const int perkChoices = !creation && tab == 3 && gCharacterEditorHasFreePerk
+            ? perkGetAvailablePerks(gDude, eligiblePerks) : 0;
         const int skillValue = tab == 1 ? skillGetValue(gDude, selected) : 0;
         const int cost = tab == 1 ? skillsGetCost(skillValue) : 0;
         const bool canUpgrade = tab == 1 && skillValue < 300 && points >= cost;
@@ -1013,7 +1020,11 @@ static int characterEditorShowFieldRecord(bool creation)
                     const int bonus = critterGetBonusStat(gDude, selected);
                     snprintf(text, sizeof(text), "Current %d  |  Bonus %+d", critterGetStat(gDude, selected), bonus);
                 } else {
-                    snprintf(text, sizeof(text), "%d unspent skill points", points);
+                    if (tab == 3 && gCharacterEditorHasFreePerk) {
+                        snprintf(text, sizeof(text), "%d available perks  |  %d unspent skill points", perkChoices, points);
+                    } else {
+                        snprintf(text, sizeof(text), "%d unspent skill points", points);
+                    }
                 }
                 plate(pointsBox, true);
                 label(pointsBox, text, true);
@@ -1048,6 +1059,18 @@ static int characterEditorShowFieldRecord(bool creation)
                 plate(upgrade, canUpgrade, canUpgrade);
                 snprintf(text, sizeof(text), "Increase skill (%d pt)", cost);
                 label(upgrade, text, true, canUpgrade);
+            }
+            if (!creation && tab == 3 && gCharacterEditorHasFreePerk) {
+                plate(upgrade, perkChoices > 0, perkChoices > 0);
+                label(upgrade, perkChoices > 0 ? "Compare and choose a perk" : "No eligible perks yet", true, perkChoices > 0);
+            } else if (!creation && tab == 0) {
+                auto* armor = critterGetArmor(gDude);
+                if (armor != nullptr) {
+                    snprintf(text, sizeof(text), "Armor contributes %+d AC", armorGetArmorClass(armor));
+                } else {
+                    snprintf(text, sizeof(text), "No armor equipped");
+                }
+                label(upgrade, text, true);
             }
             if (creation && !ready) {
                 const char* hint = gCharacterEditorRemainingCharacterPoints != 0 ? "Spend all SPECIAL points"
@@ -1144,6 +1167,16 @@ static int characterEditorShowFieldRecord(bool creation)
                 characterEditorToggleOptionalTrait(selected);
             }
             redraw = true;
+        } else if (key == upgradeEvent && perkChoices > 0) {
+            windowHide(win);
+            if (perkDialogShow() == 1) {
+                gCharacterEditorHasFreePerk = 0;
+                critterUpdateDerivedStats(gDude);
+                refreshPerks();
+                first = selected = 0;
+            }
+            windowShow(win);
+            redraw = true;
         } else if (key == upgradeEvent && !creation && canUpgrade) {
             skillAdd(gDude, selected);
             redraw = true;
@@ -1196,6 +1229,9 @@ int characterEditorShow(bool isCreationMode)
     }
 
     int rc = characterEditorShowFieldRecord(isCreationMode);
+    if (rc == -1 && !isCreationMode && gCharacterEditorHasFreePerk) {
+        if (perkDialogShow() == 1) gCharacterEditorHasFreePerk = 0;
+    }
     while (rc == -1) {
         sharedFpsLimiter.mark();
 
@@ -6110,23 +6146,6 @@ static int characterEditorUpdateLevel()
         }
     }
 
-    if (gCharacterEditorHasFreePerk != 0) {
-        characterEditorWindowSelectedFolder = 0;
-        characterEditorDrawFolders();
-        windowRefresh(gCharacterEditorWindow);
-
-        int rc = perkDialogShow();
-        if (rc == -1) {
-            debugPrint("\n *** Error running perks dialog! ***\n");
-            return -1;
-        } else if (rc == 0) {
-            characterEditorDrawFolders();
-        } else if (rc == 1) {
-            characterEditorDrawFolders();
-            gCharacterEditorHasFreePerk = 0;
-        }
-    }
-
     gCharacterEditorLastLevel = level;
 
     return 1;
@@ -6271,6 +6290,12 @@ static int perkDialogShow()
     fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
 
     int count = perkDialogDrawPerks();
+    if (count <= 0) {
+        windowDestroy(gPerkDialogWindow);
+        gPerkDialogWindow = -1;
+        _perkDialogBackgroundFrmImage.unlock();
+        return 0;
+    }
 
     // NOTE: Original code is slightly different, but does the same thing.
     int perk = gPerkDialogOptionList[gPerkDialogTopLine + gPerkDialogCurrentLine].value;
@@ -6304,10 +6329,12 @@ static int perkDialogShow()
         if (perkGetRank(gDude, PERK_TAG) != 0 && gCharacterEditorPerksBackup[PERK_TAG] == 0) {
             if (!perkDialogHandleTagPerk()) {
                 perkRemove(gDude, PERK_TAG);
+                rc = 0;
             }
         } else if (perkGetRank(gDude, PERK_MUTATE) != 0 && gCharacterEditorPerksBackup[PERK_MUTATE] == 0) {
             if (!perkDialogHandleMutatePerk()) {
                 perkRemove(gDude, PERK_MUTATE);
+                rc = 0;
             }
         } else if (perkGetRank(gDude, PERK_LIFEGIVER) != gCharacterEditorPerksBackup[PERK_LIFEGIVER]) {
             int maxHp = critterGetBonusStat(gDude, STAT_MAXIMUM_HIT_POINTS);
@@ -6330,6 +6357,7 @@ static int perkDialogShow()
     _perkDialogBackgroundFrmImage.unlock();
 
     windowDestroy(gPerkDialogWindow);
+    gPerkDialogWindow = -1;
 
     return rc;
 }
