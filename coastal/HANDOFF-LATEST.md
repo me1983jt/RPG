@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here, 2026-12-04 evening
 
+## Inventory picker and quantity controls
+
+The backpack, companion transfer, and item picker use the same painted frame and headings. The backpack now redraws worn-metal surfaces when dragging and examining items. Two-handed item art is centered over both hand slots. An item context menu now restores the live pixels behind it and clamps to its window edges. The quantity and timer prompts use a painted modal, readable counts and wide touch controls. Existing keyboard shortcuts, integer limits, transfer rules and hold-to-repeat behavior remain wired to the original handlers. The trade screen still uses its dialogue-backed layout and needs its own art pass. Android interaction checks are pending.
+
 ## Floating equipment and combat HUD
 
 The world viewport now extends to the bottom edge. Vitals and the log moved to the lower left, the equipment card and its Swap and Mode touch buttons sit on the lower right, and recruited companion cards sit one row above. Maine panel art replaces the connected interface bar, combat curtains and lamps, and condition connectors. Condition badges appear below the minimap. The equipment card shows the active item sprite, action mode, AP cost, ammunition or item charges from live state. Its primary action uses the existing item path, and both Mode and right-click cycle the existing modes. Combat, End Turn and End Fight use the same game events as their keyboard equivalents. HUD input is separated from map input using visible window hit testing. The saved interface fields retain their existing order and types.

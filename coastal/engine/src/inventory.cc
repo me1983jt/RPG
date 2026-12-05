@@ -223,7 +223,6 @@ typedef enum InventoryWindowType {
 } InventoryWindowType;
 
 typedef struct InventoryWindowConfiguration {
-    int frmId; // artId
     int width;
     int height;
     int x;
@@ -281,7 +280,6 @@ static int _drop_ammo_into_weapon(Object* weapon, Object* ammo, Object** ammoIte
 static void _draw_amount(int value, int inventoryWindowType);
 static int inventoryQuantitySelect(int inventoryWindowType, Object* item, int maximum);
 static int inventoryQuantityWindowInit(int inventoryWindowType, Object* item);
-static int inventoryQuantityWindowFree(int inventoryWindowType);
 
 // 0x46E6D0
 static const int gSummaryStats[7] = {
@@ -334,12 +332,12 @@ static int _inven_display_msg_line = 1;
 
 // 0x519068
 static const InventoryWindowDescription gInventoryWindowDescriptions[INVENTORY_WINDOW_TYPE_COUNT] = {
-    { 48, INVENTORY_WINDOW_WIDTH, 377, 80, 0 },
-    { 113, INVENTORY_USE_ON_WINDOW_WIDTH, 376, 80, 0 },
-    { 114, INVENTORY_LOOT_WINDOW_WIDTH, 376, 80, 0 },
-    { 111, INVENTORY_TRADE_WINDOW_WIDTH, 180, 80, 290 },
-    { 305, INVENTORY_TIMER_WINDOW_WIDTH, 162, 140, 80 },
-    { 305, INVENTORY_TIMER_WINDOW_WIDTH, 162, 140, 80 },
+    { INVENTORY_WINDOW_WIDTH, 377, 80, 0 },
+    { INVENTORY_USE_ON_WINDOW_WIDTH, 376, 80, 0 },
+    { INVENTORY_LOOT_WINDOW_WIDTH, 376, 80, 0 },
+    { INVENTORY_TRADE_WINDOW_WIDTH, 180, 80, 290 },
+    { INVENTORY_TIMER_WINDOW_WIDTH, 162, 140, 80 },
+    { INVENTORY_TIMER_WINDOW_WIDTH, 162, 140, 80 },
 };
 
 // 0x5190E0
@@ -532,7 +530,7 @@ static Inventory* _target_pud;
 static int _barter_back_win;
 
 static FrmImage _inventoryFrmImages[INVENTORY_FRM_COUNT];
-static FrmImage _moveFrmImages[8];
+static MaineMenuButtonArt gQuantityButtonArt[5];
 
 // 0x46E724
 void _inven_reset_dude()
@@ -775,36 +773,34 @@ static bool _setup_inventory(int inventoryWindowType)
 
         unsigned char* dest = windowGetBuffer(gInventoryWindow);
 
-        if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL
-            || inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
-            const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-            const ::maine::material_ui::Colors metal{
-                rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
-                rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
-            };
-            const int width = windowDescription->width;
-            const int height = windowDescription->height;
-            ::maine::material_ui::texture(dest, width, width, height, {0, 0, width, height}, metal, false);
-            mainePaintWindow(dest, width, height);
-            const auto bodyWell = [&](int x, int y) {
-                ::maine::material_ui::texture(dest, width, width, height,
-                    {x - 4, y - 4, INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8},
-                    metal, false, true);
-            };
-            if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
-                bodyWell(INVENTORY_LOOT_LEFT_BODY_VIEW_X, INVENTORY_LOOT_LEFT_BODY_VIEW_Y);
-                bodyWell(INVENTORY_LOOT_RIGHT_BODY_VIEW_X, INVENTORY_LOOT_RIGHT_BODY_VIEW_Y);
-            } else {
-                bodyWell(INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y);
-            }
+        const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+        const ::maine::material_ui::Colors metal{
+            rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
+            rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
+        };
+        const int width = windowDescription->width;
+        const int height = windowDescription->height;
+        ::maine::material_ui::texture(dest, width, width, height, {0, 0, width, height}, metal, false);
+        mainePaintWindow(dest, width, height);
+        const auto bodyWell = [&](int x, int y) {
+            ::maine::material_ui::texture(dest, width, width, height,
+                {x - 4, y - 4, INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8},
+                metal, false, true);
+        };
+        if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
+            bodyWell(INVENTORY_LOOT_LEFT_BODY_VIEW_X, INVENTORY_LOOT_LEFT_BODY_VIEW_Y);
+            bodyWell(INVENTORY_LOOT_RIGHT_BODY_VIEW_X, INVENTORY_LOOT_RIGHT_BODY_VIEW_Y);
         } else {
-            FrmImage backgroundFrmImage;
-            int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, windowDescription->frmId, 0, 0, 0);
-            if (backgroundFrmImage.lock(backgroundFid)) {
-                blitBufferToBuffer(backgroundFrmImage.getData(), windowDescription->width, windowDescription->height, windowDescription->width, dest, windowDescription->width);
-                ::maine::hd_ui::background(gInventoryWindow, backgroundFrmImage);
-            }
+            bodyWell(INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y);
         }
+
+        const char* title = inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON ? "Choose an item"
+            : inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT ? "Transfer items" : "Backpack";
+        const int oldFont = fontGetCurrent();
+        fontSetCurrent(103);
+        const int titleX = std::max(10, (width - fontGetStringWidth(title)) / 2);
+        fontDrawText(dest + width * 12 + titleX, title, width - titleX - 10, width, rgb(30, 28, 22));
+        fontSetCurrent(oldFont);
 
         gInventoryPrintItemDescriptionHandler = displayMonitorAddMessage;
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
@@ -1628,16 +1624,10 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON) {
         pitch = INVENTORY_USE_ON_WINDOW_WIDTH;
 
-        FrmImage backgroundFrmImage;
-        int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 113, 0, 0, 0);
-        if (backgroundFrmImage.lock(backgroundFid)) {
-            // Clear scroll view background.
-            blitBufferToBuffer(backgroundFrmImage.getData() + pitch * INVENTORY_SCROLLER_Y + INVENTORY_SCROLLER_X,
-                INVENTORY_SLOT_WIDTH,
-                gInventorySlotsCount * INVENTORY_SLOT_HEIGHT,
-                pitch,
-                windowBuffer + pitch * INVENTORY_SCROLLER_Y + INVENTORY_SCROLLER_X,
-                pitch);
+        for (int index = 0; index < gInventorySlotsCount; ++index) {
+            const int y = INVENTORY_SCROLLER_Y + index * INVENTORY_SLOT_HEIGHT;
+            inventoryPaintWornMetal(windowBuffer, pitch, INVENTORY_SCROLLER_X, y,
+                INVENTORY_SLOT_WIDTH, INVENTORY_SLOT_HEIGHT);
         }
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
         pitch = INVENTORY_LOOT_WINDOW_WIDTH;
@@ -1712,9 +1702,12 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
 
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
         if (gInventoryRightHandItem != nullptr) {
-            int width = gInventoryRightHandItem == gInventoryLeftHandItem ? INVENTORY_LARGE_SLOT_WIDTH * 2 : INVENTORY_LARGE_SLOT_WIDTH;
-            int inventoryFid = itemGetInventoryFid(gInventoryRightHandItem);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_RIGHT_HAND_SLOT_Y + INVENTORY_RIGHT_HAND_SLOT_X, width, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
+            const bool twoHanded = gInventoryRightHandItem == gInventoryLeftHandItem;
+            const int x = twoHanded ? INVENTORY_LEFT_HAND_SLOT_X : INVENTORY_RIGHT_HAND_SLOT_X;
+            const int width = INVENTORY_RIGHT_HAND_SLOT_MAX_X - x;
+            const int inventoryFid = itemGetInventoryFid(gInventoryRightHandItem);
+            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_RIGHT_HAND_SLOT_Y + x,
+                width, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
         }
 
         if (gInventoryLeftHandItem != nullptr && gInventoryLeftHandItem != gInventoryRightHandItem) {
@@ -2263,34 +2256,18 @@ static void _inven_pickup(int buttonCode, int indexOffset)
                 width = INVENTORY_SLOT_WIDTH;
             }
 
-            FrmImage backgroundFrmImage;
-            int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 48, 0, 0, 0);
-            if (backgroundFrmImage.lock(backgroundFid)) {
-                blitBufferToBuffer(backgroundFrmImage.getData() + INVENTORY_WINDOW_WIDTH * rect.top + rect.left,
-                    width,
-                    height,
-                    INVENTORY_WINDOW_WIDTH,
-                    windowBuffer + INVENTORY_WINDOW_WIDTH * rect.top + rect.left,
-                    INVENTORY_WINDOW_WIDTH);
-            }
+            inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, rect.left, rect.top, width, height);
 
             rect.right = rect.left + width - 1;
             rect.bottom = rect.top + height - 1;
         } else {
-            FrmImage backgroundFrmImage;
-            int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 48, 0, 0, 0);
-            if (backgroundFrmImage.lock(backgroundFid)) {
-                blitBufferToBuffer(backgroundFrmImage.getData() + INVENTORY_WINDOW_WIDTH * 286 + 154,
-                    180,
-                    61,
-                    INVENTORY_WINDOW_WIDTH,
-                    windowBuffer + INVENTORY_WINDOW_WIDTH * 286 + 154,
-                    INVENTORY_WINDOW_WIDTH);
-            }
+            inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH,
+                INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
+                INVENTORY_RIGHT_HAND_SLOT_MAX_X - INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_HEIGHT);
 
             rect.left = 154;
             rect.top = 286;
-            rect.right = rect.left + 180 - 1;
+            rect.right = INVENTORY_RIGHT_HAND_SLOT_MAX_X - 1;
             rect.bottom = rect.top + 61 - 1;
         }
         windowRefreshRect(gInventoryWindow, &rect);
@@ -3525,7 +3502,7 @@ static void inventoryRenderItemDescription(char* string)
                 // This was the last line containing very long word. Text
                 // drawing routine will silently truncate it after reaching
                 // desired length.
-                fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * _inven_display_msg_line * fontGetLineHeight(), c, 152, INVENTORY_WINDOW_WIDTH, _colorTable[992]);
+                fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * _inven_display_msg_line * fontGetLineHeight(), c, 152, INVENTORY_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
                 return;
             }
 
@@ -3566,7 +3543,7 @@ static void inventoryRenderItemDescription(char* string)
             return;
         }
 
-        fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * _inven_display_msg_line * fontGetLineHeight(), c, 152, INVENTORY_WINDOW_WIDTH, _colorTable[992]);
+        fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * _inven_display_msg_line * fontGetLineHeight(), c, 152, INVENTORY_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
 
         if (space != nullptr) {
             c = space + 1;
@@ -3591,17 +3568,8 @@ static void inventoryExamineItem(Object* critter, Object* item)
 
     unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
 
-    // Clear item description area.
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 48, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        blitBufferToBuffer(backgroundFrmImage.getData() + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X,
-            152,
-            188,
-            INVENTORY_WINDOW_WIDTH,
-            windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X,
-            INVENTORY_WINDOW_WIDTH);
-    }
+    inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, INVENTORY_SUMMARY_X - 5,
+        INVENTORY_SUMMARY_Y - 5, 162, 198);
 
     // Reset item description lines counter.
     _inven_display_msg_line = 0;
@@ -3763,15 +3731,23 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
     artGetRotationOffsets(cursorData->frm, 0, &offsetX, &offsetY);
 
     Rect rect;
-    rect.left = x - inventoryWindowX - cursorData->width / 2 + offsetX;
-    rect.top = y - inventoryWindowY - cursorData->height + 1 + offsetY;
-    rect.right = rect.left + cursorData->width - 1;
-    rect.bottom = rect.top + cursorData->height - 1;
-
-    int menuButtonHeight = cursorData->height;
-    if (rect.top + menuButtonHeight > windowDescription->height) {
-        menuButtonHeight = windowDescription->height - rect.top;
+    if (cursorData->width <= 0 || cursorData->width > windowDescription->width
+        || cursorData->height <= 0 || cursorData->height > windowDescription->height) {
+        return;
     }
+    const int menuButtonHeight = cursorData->height;
+    rect.left = std::clamp(x - inventoryWindowX - cursorData->width / 2 + offsetX,
+        0, windowDescription->width - cursorData->width);
+    rect.top = std::clamp(y - inventoryWindowY - menuButtonHeight + 1 + offsetY,
+        0, windowDescription->height - menuButtonHeight);
+    rect.right = rect.left + cursorData->width - 1;
+    rect.bottom = rect.top + menuButtonHeight - 1;
+
+    const int pitch = windowDescription->width;
+    auto* menuOrigin = windowBuffer + pitch * rect.top + rect.left;
+    std::vector<unsigned char> background(cursorData->width * menuButtonHeight);
+    blitBufferToBuffer(menuOrigin, cursorData->width, menuButtonHeight, pitch,
+        background.data(), cursorData->width);
 
     int btn = buttonCreate(gInventoryWindow,
         rect.left,
@@ -3786,6 +3762,9 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
         cursorData->frmData,
         nullptr,
         BUTTON_FLAG_TRANSPARENT);
+    if (btn == -1) {
+        return;
+    }
     windowRefreshRect(gInventoryWindow, &rect);
 
     int menuItemIndex = 0;
@@ -3821,27 +3800,8 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
 
     buttonDestroy(btn);
 
-    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
-        unsigned char* src = windowGetBuffer(_barter_back_win);
-        int pitch = INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH;
-        blitBufferToBuffer(src + pitch * rect.top + rect.left + INVENTORY_TRADE_WINDOW_OFFSET,
-            cursorData->width,
-            menuButtonHeight,
-            pitch,
-            windowBuffer + windowDescription->width * rect.top + rect.left,
-            windowDescription->width);
-    } else {
-        FrmImage backgroundFrmImage;
-        int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, windowDescription->frmId, 0, 0, 0);
-        if (backgroundFrmImage.lock(backgroundFid)) {
-            blitBufferToBuffer(backgroundFrmImage.getData() + windowDescription->width * rect.top + rect.left,
-                cursorData->width,
-                menuButtonHeight,
-                windowDescription->width,
-                windowBuffer + windowDescription->width * rect.top + rect.left,
-                windowDescription->width);
-        }
-    }
+    blitBufferToBuffer(background.data(), cursorData->width, menuButtonHeight,
+        cursorData->width, menuOrigin, pitch);
 
     _mouse_set_position(x, y);
 
@@ -5467,50 +5427,27 @@ static int _drop_ammo_into_weapon(Object* weapon, Object* ammo, Object** ammoIte
 // 0x47664C
 static void _draw_amount(int value, int inventoryWindowType)
 {
-    // BIGNUM.frm
-    FrmImage numbersFrmImage;
-    int numbersFid = buildFid(OBJ_TYPE_INTERFACE, 170, 0, 0, 0);
-    if (!numbersFrmImage.lock(numbersFid)) {
-        return;
-    }
-
-    Rect rect;
-
-    int windowWidth = windowGetWidth(_mt_wid);
-    unsigned char* windowBuffer = windowGetBuffer(_mt_wid);
-
+    constexpr int wellX = 127;
+    constexpr int wellY = 39;
+    constexpr int wellWidth = 115;
+    constexpr int wellHeight = 37;
+    const int pitch = windowGetWidth(_mt_wid);
+    auto* pixels = windowGetBuffer(_mt_wid);
+    auto* well = pixels + pitch * wellY + wellX;
+    bufferFill(well, wellWidth, wellHeight, pitch, _colorTable[(6 << 10) | (5 << 5) | 4]);
+    char amount[16];
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS) {
-        rect.left = 125;
-        rect.top = 45;
-        rect.right = 195;
-        rect.bottom = 69;
-
-        int ranks[5];
-        ranks[4] = value % 10;
-        ranks[3] = value / 10 % 10;
-        ranks[2] = value / 100 % 10;
-        ranks[1] = value / 1000 % 10;
-        ranks[0] = value / 10000 % 10;
-
-        windowBuffer += rect.top * windowWidth + rect.left;
-
-        for (int index = 0; index < 5; index++) {
-            unsigned char* src = numbersFrmImage.getData() + 14 * ranks[index];
-            blitBufferToBuffer(src, 14, 24, 336, windowBuffer, windowWidth);
-            windowBuffer += 14;
-        }
+        snprintf(amount, sizeof(amount), "%d", value);
     } else {
-        rect.left = 133;
-        rect.top = 64;
-        rect.right = 189;
-        rect.bottom = 88;
-
-        windowBuffer += windowWidth * rect.top + rect.left;
-        blitBufferToBuffer(numbersFrmImage.getData() + 14 * (value / 60), 14, 24, 336, windowBuffer, windowWidth);
-        blitBufferToBuffer(numbersFrmImage.getData() + 14 * (value % 60 / 10), 14, 24, 336, windowBuffer + 14 * 2, windowWidth);
-        blitBufferToBuffer(numbersFrmImage.getData() + 14 * (value % 10), 14, 24, 336, windowBuffer + 14 * 3, windowWidth);
+        snprintf(amount, sizeof(amount), "%d:%02d", value / 60, value % 60);
     }
-
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    const int x = (wellWidth - fontGetStringWidth(amount)) / 2;
+    const int y = (wellHeight - fontGetLineHeight()) / 2;
+    fontDrawText(well + pitch * y + x, amount, wellWidth - x, pitch, _colorTable[(30 << 10) | (28 << 5) | 22]);
+    fontSetCurrent(oldFont);
+    Rect rect{wellX, wellY, wellX + wellWidth - 1, wellY + wellHeight - 1};
     windowRefreshRect(_mt_wid, &rect);
 }
 
@@ -5519,7 +5456,9 @@ static int inventoryQuantitySelect(int inventoryWindowType, Object* item, int ma
 {
     ScopedGameMode gm(GameMode::kCounter);
 
-    inventoryQuantityWindowInit(inventoryWindowType, item);
+    if (inventoryQuantityWindowInit(inventoryWindowType, item) == -1) {
+        return -1;
+    }
 
     int value;
     int min;
@@ -5542,7 +5481,7 @@ static int inventoryQuantitySelect(int inventoryWindowType, Object* item, int ma
 
         int keyCode = inputGetInput();
         if (keyCode == KEY_ESCAPE) {
-            inventoryQuantityWindowFree(inventoryWindowType);
+            windowDestroy(_mt_wid);
             return -1;
         }
 
@@ -5666,7 +5605,7 @@ static int inventoryQuantitySelect(int inventoryWindowType, Object* item, int ma
         sharedFpsLimiter.throttle();
     }
 
-    inventoryQuantityWindowFree(inventoryWindowType);
+    windowDestroy(_mt_wid);
 
     return value;
 }
@@ -5676,228 +5615,48 @@ static int inventoryQuantitySelect(int inventoryWindowType, Object* item, int ma
 // 0x476AB8
 static int inventoryQuantityWindowInit(int inventoryWindowType, Object* item)
 {
+    const auto& description = gInventoryWindowDescriptions[inventoryWindowType];
+    const int width = description.width;
+    const int height = description.height;
+    const int x = (screenGetWidth() - width) / 2;
+    const int y = (screenGetHeight() - height) / 2;
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    _mt_wid = windowCreate(x, y, width, height, rgb(5, 4, 3), WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (_mt_wid == -1) {
+        return -1;
+    }
+    auto* pixels = windowGetBuffer(_mt_wid);
+    mainePaintWindow(pixels, width, height, true);
+
+    const bool movingItems = inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS;
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);
-
-    const InventoryWindowDescription* windowDescription = &(gInventoryWindowDescriptions[inventoryWindowType]);
-
-    // Maintain original position in original resolution, otherwise center it.
-    int quantityWindowX = screenGetWidth() != 640
-        ? (screenGetWidth() - windowDescription->width) / 2
-        : windowDescription->x;
-    int quantityWindowY = screenGetHeight() != 480
-        ? (screenGetHeight() - windowDescription->height) / 2
-        : windowDescription->y;
-    _mt_wid = windowCreate(quantityWindowX, quantityWindowY, windowDescription->width, windowDescription->height, 257, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
-    unsigned char* windowBuffer = windowGetBuffer(_mt_wid);
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, windowDescription->frmId, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        blitBufferToBuffer(backgroundFrmImage.getData(),
-            windowDescription->width,
-            windowDescription->height,
-            windowDescription->width,
-            windowBuffer,
-            windowDescription->width);
-    }
-
-    MessageListItem messageListItem;
-    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS) {
-        // MOVE ITEMS
-        messageListItem.num = 21;
-        if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-            int length = fontGetStringWidth(messageListItem.text);
-            fontDrawText(windowBuffer + windowDescription->width * 9 + (windowDescription->width - length) / 2, messageListItem.text, 200, windowDescription->width, _colorTable[21091]);
-        }
-    } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_SET_TIMER) {
-        // SET TIMER
-        messageListItem.num = 23;
-        if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-            int length = fontGetStringWidth(messageListItem.text);
-            fontDrawText(windowBuffer + windowDescription->width * 9 + (windowDescription->width - length) / 2, messageListItem.text, 200, windowDescription->width, _colorTable[21091]);
-        }
-
-        // Timer overlay
-        FrmImage overlayFrmImage;
-        int overlayFid = buildFid(OBJ_TYPE_INTERFACE, 306, 0, 0, 0);
-        if (overlayFrmImage.lock(overlayFid)) {
-            blitBufferToBuffer(overlayFrmImage.getData(),
-                105,
-                81,
-                105,
-                windowBuffer + 34 * windowDescription->width + 113,
-                windowDescription->width);
-        }
-    }
-
-    int inventoryFid = itemGetInventoryFid(item);
-    artRender(inventoryFid, windowBuffer + windowDescription->width * 46 + 16, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, windowDescription->width);
-
-    int x;
-    int y;
-    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS) {
-        x = 200;
-        y = 46;
-    } else {
-        x = 194;
-        y = 64;
-    }
-
-    int fid;
-    int btn;
-
-    // Plus button
-    fid = buildFid(OBJ_TYPE_INTERFACE, 193, 0, 0, 0);
-    _moveFrmImages[0].lock(fid);
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 194, 0, 0, 0);
-    _moveFrmImages[1].lock(fid);
-
-    if (_moveFrmImages[0].isLocked() && _moveFrmImages[1].isLocked()) {
-        btn = buttonCreate(_mt_wid,
-            x,
-            y,
-            16,
-            12,
-            -1,
-            -1,
-            6000,
-            -1,
-            _moveFrmImages[0].getData(),
-            _moveFrmImages[1].getData(),
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT);
-        if (btn != -1) {
-            buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-        }
-    }
-
-    // Minus button
-    fid = buildFid(OBJ_TYPE_INTERFACE, 191, 0, 0, 0);
-    _moveFrmImages[2].lock(fid);
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 192, 0, 0, 0);
-    _moveFrmImages[3].lock(fid);
-
-    if (_moveFrmImages[2].isLocked() && _moveFrmImages[3].isLocked()) {
-        btn = buttonCreate(_mt_wid,
-            x,
-            y + 12,
-            17,
-            12,
-            -1,
-            -1,
-            7000,
-            -1,
-            _moveFrmImages[2].getData(),
-            _moveFrmImages[3].getData(),
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT);
-        if (btn != -1) {
-            buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-        }
-    }
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 8, 0, 0, 0);
-    _moveFrmImages[4].lock(fid);
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, 9, 0, 0, 0);
-    _moveFrmImages[5].lock(fid);
-
-    if (_moveFrmImages[4].isLocked() && _moveFrmImages[5].isLocked()) {
-        // Done
-        btn = buttonCreate(_mt_wid,
-            98,
-            128,
-            15,
-            16,
-            -1,
-            -1,
-            -1,
-            KEY_RETURN,
-            _moveFrmImages[4].getData(),
-            _moveFrmImages[5].getData(),
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT);
-        if (btn != -1) {
-            buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-        }
-
-        // Cancel
-        btn = buttonCreate(_mt_wid,
-            148,
-            128,
-            15,
-            16,
-            -1,
-            -1,
-            -1,
-            KEY_ESCAPE,
-            _moveFrmImages[4].getData(),
-            _moveFrmImages[5].getData(),
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT);
-        if (btn != -1) {
-            buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-        }
-    }
-
-    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS) {
-        fid = buildFid(OBJ_TYPE_INTERFACE, 307, 0, 0, 0);
-        _moveFrmImages[6].lock(fid);
-
-        fid = buildFid(OBJ_TYPE_INTERFACE, 308, 0, 0, 0);
-        _moveFrmImages[7].lock(fid);
-
-        if (_moveFrmImages[6].isLocked() && _moveFrmImages[7].isLocked()) {
-            // ALL
-            messageListItem.num = 22;
-            if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-                int length = fontGetStringWidth(messageListItem.text);
-
-                // TODO: Where is y? Is it hardcoded in to 376?
-                fontDrawText(_moveFrmImages[6].getData() + (94 - length) / 2 + 376, messageListItem.text, 200, 94, _colorTable[21091]);
-                fontDrawText(_moveFrmImages[7].getData() + (94 - length) / 2 + 376, messageListItem.text, 200, 94, _colorTable[18977]);
-
-                btn = buttonCreate(_mt_wid,
-                    120,
-                    80,
-                    94,
-                    33,
-                    -1,
-                    -1,
-                    -1,
-                    5000,
-                    _moveFrmImages[6].getData(),
-                    _moveFrmImages[7].getData(),
-                    nullptr,
-                    BUTTON_FLAG_TRANSPARENT);
-                if (btn != -1) {
-                    buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-                }
-            }
-        }
-    }
-
-    windowRefresh(_mt_wid);
-    inventorySetCursor(INVENTORY_WINDOW_CURSOR_ARROW);
+    MessageListItem message;
+    message.num = movingItems ? 21 : 23;
+    const char* title = messageListGetItem(&gInventoryMessageList, &message)
+        ? message.text : (movingItems ? "Move items" : "Set timer");
+    const int titleX = std::max(10, (width - fontGetStringWidth(title)) / 2);
+    fontDrawText(pixels + width * 13 + titleX, title, width - titleX - 10, width, rgb(30, 28, 22));
     fontSetCurrent(oldFont);
 
-    return 0;
-}
+    artRender(itemGetInventoryFid(item), pixels + width * 40 + 19, 88, 73, width);
 
-// 0x477030
-static int inventoryQuantityWindowFree(int inventoryWindowType)
-{
-    int count = inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS ? 8 : 6;
-
-    for (int index = 0; index < count; index++) {
-        _moveFrmImages[index].unlock();
+    const int decrease = maineMenuButton(_mt_wid, {127, 82, 35, 35}, "-", 7000, gQuantityButtonArt[0], true);
+    const int increase = maineMenuButton(_mt_wid, {207, 82, 35, 35}, "+", 6000, gQuantityButtonArt[1], true);
+    const int cancel = maineMenuButton(_mt_wid, {16, 121, 109, 34}, "Cancel", KEY_ESCAPE, gQuantityButtonArt[2]);
+    const int confirm = maineMenuButton(_mt_wid, {134, 121, 109, 34}, "Done", KEY_RETURN, gQuantityButtonArt[3]);
+    int all = 0;
+    if (movingItems) {
+        message.num = 22;
+        const char* label = messageListGetItem(&gInventoryMessageList, &message) ? message.text : "All";
+        all = maineMenuButton(_mt_wid, {165, 82, 39, 35}, label, 5000, gQuantityButtonArt[4]);
     }
-
-    windowDestroy(_mt_wid);
-
+    if (decrease == -1 || increase == -1 || cancel == -1 || confirm == -1 || all == -1) {
+        windowDestroy(_mt_wid);
+        return -1;
+    }
+    windowRefresh(_mt_wid);
+    inventorySetCursor(INVENTORY_WINDOW_CURSOR_ARROW);
     return 0;
 }
 
