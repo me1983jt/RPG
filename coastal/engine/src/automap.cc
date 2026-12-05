@@ -920,7 +920,7 @@ void automapShow(bool isInGame, bool isUsingScanner)
         case mapLegend: {
             const char* lines[] = {
                 "Amber marks an explored exit. Tap it for its destination.",
-                "A larger amber marker leads back to the previous district.",
+                "A larger amber marker leads back. Cyan marks a pinned destination.",
                 "Ivory marks you. Dark ground has not been explored.",
                 "Blue is water. Gray is road. Pale ground is snow.",
             };
@@ -1194,8 +1194,10 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
             const int x = AUTOMAP_WINDOW_WIDTH - 70 - 2 * (obj->tile % 200);
             const int y = 8 + 2 * (obj->tile / 200);
             const bool returning = priorDistrict >= 0 && obj->data.misc.map == priorDistrict;
-            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, returning ? 5 : 3,
-                returning ? 5 : 3, AUTOMAP_WINDOW_WIDTH, exitColor);
+            const bool pinned = maineExitMatchesPin(obj->data.misc.map);
+            const int markerSize = pinned || returning ? 5 : 3;
+            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, markerSize,
+                markerSize, AUTOMAP_WINDOW_WIDTH, pinned ? _colorTable[(12 << 10) | (27 << 5) | 26] : exitColor);
         }
     }
 

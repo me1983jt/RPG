@@ -60,7 +60,53 @@ static constexpr Lead leads[] = {
 };
 // Bits 8 and 9 belong to the two merchants in existing TRV1 saves.
 static constexpr unsigned leadMask(unsigned index) { return 1u << (index * 2 + (index >= 4 ? 2 : 0)); }
-static_assert(std::size(leads) <= 15);
+static_assert(std::size(leads) <= 7); // Higher bits store the pin and shipment quest.
+constexpr unsigned pinShift = 16;
+constexpr unsigned pinMask = 15u << pinShift;
+constexpr unsigned questShift = 20;
+constexpr unsigned questMask = 7u << questShift;
+constexpr unsigned shipmentPin = 8;
+enum Shipment { Unheard, FindLedger, Report, RepairedLedger, Reported };
+static unsigned pinnedLead() { return (travelFlags & pinMask) >> pinShift; }
+static unsigned shipmentState() { return (travelFlags & questMask) >> questShift; }
+static void setShipment(unsigned state)
+{
+    travelFlags = (travelFlags & ~questMask) | (state << questShift);
+}
+static void togglePin(unsigned pin)
+{
+    travelFlags = (travelFlags & ~pinMask) | ((pinnedLead() == pin ? 0u : pin) << pinShift);
+}
+const char* mainePinnedDestination()
+{
+    const auto pin = pinnedLead();
+    if (pin == shipmentPin) {
+        if (shipmentState() == FindLedger) return "To Portland docks";
+        if (shipmentState() == Report) return "To Kittery yard";
+        return nullptr;
+    }
+    return pin > 0 && pin <= std::size(leads) ? leads[pin - 1].town : nullptr;
+}
+bool maineExitMatchesPin(int map)
+{
+    const auto pin = pinnedLead();
+    if (pin == shipmentPin) {
+        return (shipmentState() == FindLedger && map == 219)
+            || (shipmentState() == Report && map == 204);
+    }
+    return pin > 0 && pin <= std::size(leads)
+        && map >= leads[pin - 1].firstMap && map <= leads[pin - 1].lastMap;
+}
+static const char* shipmentJournalEntry()
+{
+    switch (shipmentState()) {
+    case FindLedger: return "Ask Avery Frost at the Portland docks about the missing shipment.";
+    case Report: return "Tell Blair Clarke at Kittery yard what happened to the shipment.";
+    case RepairedLedger: return "Complete. You repaired the ledger and confirmed the shipment.";
+    case Reported: return "Complete. You reported the diverted shipment to Blair.";
+    default: return nullptr;
+    }
+}
 constexpr int trailLimit = 512 * ELEVATION_COUNT;
 static int trailKey(int elevation)
 {
@@ -76,6 +122,26 @@ bool maineWalked(int tile, int elevation)
 }
 void maineRecordLead(int pid)
 {
+    const auto notify = [](const char* message) {
+        char line[160];
+        snprintf(line, sizeof(line), "%s", message);
+        displayMonitorAddMessage(line);
+    };
+    if (pid == 16777755 && shipmentState() == Unheard) {
+        setShipment(FindLedger);
+        notify("Blair Clarke: A shipment went missing. Ask Avery Frost at the Portland docks.");
+    } else if (pid == 16777790 && shipmentState() == FindLedger) {
+        setShipment(Report);
+        notify("Avery Frost: The ice forced a late unloading. Take this damaged ledger back to Blair.");
+    } else if (pid == 16777755 && shipmentState() == Report) {
+        const bool repaired = gDude != nullptr && skillGetValue(gDude, SKILL_REPAIR) >= 45;
+        setShipment(repaired ? RepairedLedger : Reported);
+        if (pinnedLead() == shipmentPin) togglePin(shipmentPin);
+        notify(repaired
+            ? "Blair Clarke: You pieced the ledger together. Now I can match the diverted shipment to its tally."
+            : "Blair Clarke: I'll note the diversion and send someone to match the tally. Thanks for checking.");
+    }
+
     for (unsigned i = 0; i < std::size(leads); ++i) {
         if (leads[i].pid == pid) travelFlags |= leadMask(i);
     }
@@ -317,9 +383,10 @@ void maineReadSave(File* stream)
 void maineTravelJournal()
 {
     constexpr int width = 600;
-    constexpr int height = 340;
+    constexpr int height = 407;
     constexpr int pageSize = 4;
     constexpr int firstFilterEvent = 17000;
+    constexpr int firstPinEvent = 17020;
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
     enum Filter { All, Open, Reached };
@@ -351,8 +418,10 @@ void maineTravelJournal()
             char title[90];
             snprintf(title, sizeof(title), "%s  |  %s", leads[i].town,
                 (travelFlags & (leadMask(i) << 1)) ? "Reached" : "Open");
-            ui.line(y, title);
-            ui.line(y + 18, leads[i].hint);
+            ui.text(12, y, 435, title);
+            ui.text(12, y + 18, 435, leads[i].hint);
+            controls &= ui.button({462, y - 3, 126, 38}, firstPinEvent + i + 1,
+                pinnedLead() == i + 1 ? "Unpin" : "Pin", pinnedLead() == i + 1);
             ui.rule(y + 37);
             y += 45;
         }
@@ -360,9 +429,17 @@ void maineTravelJournal()
             ui.line(y, filter == All ? "Talk to coastal residents to record travel leads."
                 : filter == Open ? "No open leads." : "No destinations reached yet.");
         }
-        controls &= ui.button({12, 290, 142, 38}, KEY_ARROW_LEFT, "Previous", false, page > 0);
-        controls &= ui.button({163, 290, 142, 38}, KEY_ARROW_RIGHT, "Next", false, page + 1 < pages);
-        controls &= ui.button({440, 290, 148, 38}, KEY_ESCAPE, "Back");
+        if (const char* quest = shipmentJournalEntry()) {
+            ui.line(281, "Missing Shipment");
+            ui.line(301, quest);
+            if (shipmentState() == FindLedger || shipmentState() == Report) {
+                controls &= ui.button({435, 320, 153, 36}, firstPinEvent + shipmentPin,
+                    pinnedLead() == shipmentPin ? "Unpin shipment" : "Pin shipment");
+            }
+        }
+        controls &= ui.button({12, 363, 142, 38}, KEY_ARROW_LEFT, "Previous", false, page > 0);
+        controls &= ui.button({163, 363, 142, 38}, KEY_ARROW_RIGHT, "Next", false, page + 1 < pages);
+        controls &= ui.button({440, 363, 148, 38}, KEY_ESCAPE, "Back");
         int action = KEY_ESCAPE;
         if (controls) {
             windowRefresh(window);
@@ -370,6 +447,7 @@ void maineTravelJournal()
                 sharedFpsLimiter.mark();
                 const int key = inputGetInput();
                 if ((key >= firstFilterEvent && key < firstFilterEvent + 3)
+                    || (key > firstPinEvent && key <= firstPinEvent + shipmentPin)
                     || (key == KEY_ARROW_LEFT && page > 0)
                     || (key == KEY_ARROW_RIGHT && page + 1 < pages)
                     || key == KEY_ESCAPE) {
@@ -384,6 +462,7 @@ void maineTravelJournal()
         if (action == KEY_ESCAPE) break;
         if (action == KEY_ARROW_LEFT) --page;
         else if (action == KEY_ARROW_RIGHT) ++page;
+        else if (action > firstPinEvent && action <= firstPinEvent + shipmentPin) togglePin(action - firstPinEvent);
         else {
             filter = action - firstFilterEvent;
             page = 0;

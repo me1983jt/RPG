@@ -601,7 +601,7 @@ static void maineHudRefreshMap()
             pitch - 10, pitch, rgb(29, 26, 19));
         fontDrawText(conditions + (4 + lineHeight) * pitch + 5, date,
             pitch - 10, pitch, rgb(29, 26, 19));
-        fontDrawText(conditions + (4 + 2 * lineHeight) * pitch + 5, gameTimeGetTimeString(),
+        fontDrawText(conditions + (4 + 2 * lineHeight) * pitch + 5, mainePinnedDestination() ? mainePinnedDestination() : gameTimeGetTimeString(),
             pitch - 10, pitch, rgb(29, 26, 19));
     }
     fontSetCurrent(oldFont);
