@@ -8,6 +8,8 @@ The York pavement pass blends a second worn asphalt texture and patches of slush
 
 Travel and trader state append a checksummed section after the existing Maine save extension. Older Maine saves load with an empty trail and journal. Keep a copy before saving in this version if you plan to return to an earlier APK. Verify physical touch on exits and journal buttons, a return trip between districts, barter purchases and closing with items on either offer table, level-up, and save/load from both older and newly written saves.
 
+Verification: portable preflight and native syntax checks passed. A host test of the real travel save code verified map and elevation isolation, lead arrival, older extension loading, round-trip persistence, and rejection of a damaged travel section. [Android build 47522325910](https://github.com/me1983jt/RPG/actions/runs/47522325910) passed preflight, ARM64 compilation and signature verification. The [v10 tester ZIP](https://chatgpt.com/library?file_id=libfile_ea3ded90250c8191b4159a3de3751746&account_id=personal) matches the workflow digest and all packaged checksums. Phone interaction and visual checks remain open.
+
 ## Map, road shoulders and coastal dialogue
 
 The local map and HUD minimap mark explored exits in amber. Terrain colors sample ground under seen static objects using the live tile registry. Empty areas without seen map objects can still have gaps. Road shoulders vary between exposed grit and snow cover using the existing weathering field and regional bias. Native road markings are retained. Twelve existing contacts in Kittery, Portland, Biddeford, Wells, Ogunquit and Old Orchard Beach offer local observations or directions through their existing greeting path. This pass adds no new vendors or quest chains.
