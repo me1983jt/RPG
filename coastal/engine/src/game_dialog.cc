@@ -67,22 +67,27 @@ namespace fallout {
 #define GAME_DIALOG_REVIEW_WINDOW_WIDTH 640
 #define GAME_DIALOG_REVIEW_WINDOW_HEIGHT 480
 
-typedef enum GameDialogReviewWindowButton {
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_SCROLL_UP,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_SCROLL_DOWN,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_DONE,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_COUNT,
-} GameDialogReviewWindowButton;
+static constexpr int kTalkPanelHeight = 190;
+static constexpr int kDialogChoiceEvent = 1400;
+static constexpr int kDialogueTextColor = (29 << 10) | (27 << 5) | 21;
+static constexpr ::maine::material_ui::Rect kReviewTranscript{28, 67, 452, 369};
+static std::vector<unsigned char> gDialogReviewBackground;
+static std::vector<unsigned char> gDialogTalkBackground;
+static std::vector<unsigned char> gDialogOptionsBackground;
 
-typedef enum GameDialogReviewWindowButtonFrm {
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_UP_NORMAL,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_UP_PRESSED,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_DOWN_NORMAL,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_DOWN_PRESSED,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_DONE_NORMAL,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_DONE_PRESSED,
-    GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_COUNT,
-} GameDialogReviewWindowButtonFrm;
+static void paintDialoguePanel(unsigned char* pixels, int width, int height, bool inset = false, int pitch = 0)
+{
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const ::maine::material_ui::Colors metal{
+        rgb(4, 3, 2), rgb(8, 7, 5), rgb(12, 10, 7), rgb(5, 4, 3),
+        rgb(11, 7, 4), rgb(16, 11, 6), 0, 0, 0, rgb(18, 15, 10)
+    };
+    const ::maine::material_ui::Rect bounds{0, 0, width, height};
+    ::maine::material_ui::texture(pixels, pitch ? pitch : width, width, height, bounds, metal, false, inset);
+    if (!inset) {
+        mainePaintWindow(pixels, width, height);
+    }
+}
 
 typedef enum GameDialogReaction {
     GAME_DIALOG_REACTION_GOOD = 49,
@@ -281,30 +286,6 @@ static int _dialogue_just_started = 0;
 // 0x5187F0
 static int _dialogue_seconds_since_last_input = 0;
 
-// 0x518818
-static const int gGameDialogReviewWindowButtonWidths[GAME_DIALOG_REVIEW_WINDOW_BUTTON_COUNT] = {
-    35,
-    35,
-    82,
-};
-
-// 0x518824
-static const int gGameDialogReviewWindowButtonHeights[GAME_DIALOG_REVIEW_WINDOW_BUTTON_COUNT] = {
-    35,
-    37,
-    46,
-};
-
-// 0x518830
-static int gGameDialogReviewWindowButtonFrmIds[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_COUNT] = {
-    89, // di_bgdn1.frm - dialog big down arrow
-    90, // di_bgdn2.frm - dialog big down arrow
-    87, // di_bgup1.frm - dialog big up arrow
-    88, // di_bgup2.frm - dialog big up arrow
-    91, // di_done1.frm - dialog big done button up
-    92, // di_done2.frm - dialog big done button down
-};
-
 // 0x518848
 Object* gGameDialogSpeaker = nullptr;
 
@@ -445,15 +426,14 @@ static STRUCT_5189E4 _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT][6
     },
 };
 
-// 0x518B04
-static GameDialogButtonData _custom_button_info[PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT] = {
-    { 95, 9, 410, 409, -1, nullptr, nullptr, nullptr, 0, 0 },
-    { 96, 38, 416, 415, -1, nullptr, nullptr, nullptr, 1, 0 },
-    { 96, 68, 418, 417, -1, nullptr, nullptr, nullptr, 2, 0 },
-    { 96, 98, 414, 413, -1, nullptr, nullptr, nullptr, 3, 0 },
-    { 96, 127, 408, 407, -1, nullptr, nullptr, nullptr, 4, 0 },
-    { 96, 157, 412, 411, -1, nullptr, nullptr, nullptr, 5, 0 },
+static constexpr int kCompanionTacticsHeight = 208;
+static constexpr int kTacticsColumnWidth = 292;
+static constexpr int kTacticsRowHeight = 50;
+static constexpr int kTacticsColumns = 2;
+static constexpr const char* kTacticsLabels[] = {
+    "Area Attacks", "Retreat", "Weapon Preference", "Distance", "Target Priority", "Medical Supplies",
 };
+static_assert(std::size(kTacticsLabels) == PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT);
 
 // 0x518BF4
 static int _totalHotx = 0;
@@ -483,9 +463,6 @@ static Rect _replyRect;
 
 // 0x58ECE0
 static GameDialogReviewEntry gDialogReviewEntries[DIALOG_REVIEW_ENTRIES_CAPACITY];
-
-// 0x58F460
-static int _custom_buttons_start;
 
 // 0x58F464
 static int _control_buttons_start;
@@ -543,12 +520,6 @@ static unsigned int gGameDialogFidgetUpdateDelay;
 // 0x596C38
 static int gGameDialogFidgetFrmCurrentFrame;
 
-static FrmImage _reviewBackgroundFrmImage;
-static FrmImage _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_COUNT];
-static FrmImage _reviewButtonNormalFrmImage;
-static FrmImage _reviewButtonPressedFrmImage;
-static FrmImage _redButtonNormalFrmImage;
-static FrmImage _redButtonPressedFrmImage;
 static FrmImage _lowerHighlightFrmImage;
 static FrmImage _upperHighlightFrmImage;
 
@@ -611,7 +582,6 @@ static int partyMemberCustomizationWindowInit();
 static void partyMemberCustomizationWindowFree();
 static void partyMemberCustomizationWindowHandleEvents();
 static void partyMemberCustomizationWindowUpdate();
-static void _gdCustomSelectRedraw(unsigned char* dest, int pitch, int type, int selectedIndex);
 static int _gdCustomSelect(int a1);
 static void _gdCustomUpdateSetting(int option, int value);
 static void gameDialogBarterButtonUpMouseUp(int btn, int a2);
@@ -625,8 +595,6 @@ static void gameDialogRenderTalkingHead(Art* art, int frame);
 static void gameDialogHighlightsInit();
 static void gameDialogHighlightsExit();
 
-static void gameDialogRedButtonsInit();
-static void gameDialogRedButtonsExit();
 
 static bool gGameDialogFix;
 static bool gNumberOptions;
@@ -915,10 +883,21 @@ int _gdialogInitFromScript(int headFid, int reaction)
 
     _talk_need_to_center = 1;
 
-    // CE: Fix Barter button.
-    gameDialogRedButtonsInit();
-
-    _gdCreateHeadWindow();
+    if (_gdCreateHeadWindow() == -1) {
+        gameDialogHighlightsExit();
+        colorCycleEnable();
+        fontSetCurrent(_oldFont);
+        if (_boxesWereDisabled) {
+            indicatorBarShow();
+        }
+        _boxesWereDisabled = 0;
+        if (_gdDialogTurnMouseOff && !gameUiIsDisabled()) {
+            _gmouse_enable();
+        }
+        _gdDialogTurnMouseOff = false;
+        gameMouseObjectsShow();
+        return -1;
+    }
     tickersAdd(gameDialogTicker);
     _gdSetupFidget(headFid, reaction);
     _gdialog_state = 1;
@@ -966,9 +945,6 @@ int _gdialogExitFromScript()
     GameMode::enterGameMode(GameMode::kSpecial);
     _gdDestroyHeadWindow();
     GameMode::exitGameMode(GameMode::kSpecial);
-
-    // CE: Fix Barter button.
-    gameDialogRedButtonsExit();
 
     fontSetCurrent(_oldFont);
 
@@ -1062,8 +1038,8 @@ void gameDialogRenderSupplementaryMessage(char* msg)
         msg,
         &a4,
         lineHeight,
-        379,
-        _colorTable[992] | 0x2000000);
+        GAME_DIALOG_REPLY_WINDOW_WIDTH,
+        _colorTable[kDialogueTextColor] | 0x2000000);
 
     windowShow(_gd_replyWin);
     windowRefresh(gGameDialogReplyWindow);
@@ -1158,7 +1134,7 @@ int gameDialogSetTextReply(Program* program, int messageListId, const char* text
     gDialogReplyMessageListId = -4;
     gDialogReplyMessageId = -4;
 
-    strcpy(gDialogReplyText, text);
+    snprintf(gDialogReplyText, sizeof(gDialogReplyText), "%s", text);
 
     gGameDialogOptionEntriesLength = 0;
 
@@ -1326,109 +1302,31 @@ int gameDialogReviewWindowInit(int* win)
         return -1;
     }
 
-    FrmImage backgroundFrmImage;
-    int fid = buildFid(OBJ_TYPE_INTERFACE, 102, 0, 0, 0);
-    if (!backgroundFrmImage.lock(fid)) {
+    constexpr int width = GAME_DIALOG_REVIEW_WINDOW_WIDTH;
+    constexpr int height = GAME_DIALOG_REVIEW_WINDOW_HEIGHT;
+    auto* pixels = windowGetBuffer(*win);
+    paintDialoguePanel(pixels, width, height);
+    const auto& transcript = kReviewTranscript;
+    paintDialoguePanel(pixels + transcript.y * width + transcript.x,
+        transcript.w, transcript.h, true, width);
+    gDialogReviewBackground.assign(pixels, pixels + width * height);
+
+    fontSetCurrent(103);
+    windowDrawText(*win, "Conversation Log", 430, transcript.x, 30, _colorTable[31413] | 0x2000000);
+    static std::array<MaineMenuButtonArt, 3> art;
+    if (maineMenuButton(*win, {500, 67, 109, 42}, "Earlier", KEY_ARROW_UP, art[0]) == -1
+        || maineMenuButton(*win, {500, 119, 109, 42}, "Later", KEY_ARROW_DOWN, art[1]) == -1
+        || maineMenuButton(*win, {500, 394, 109, 42}, "Back", KEY_ESCAPE, art[2]) == -1) {
         windowDestroy(*win);
         *win = -1;
+        gDialogReviewBackground.clear();
+        fontSetCurrent(gGameDialogReviewWindowOldFont);
         return -1;
     }
-
-    unsigned char* windowBuffer = windowGetBuffer(*win);
-    blitBufferToBuffer(backgroundFrmImage.getData(),
-        GAME_DIALOG_REVIEW_WINDOW_WIDTH,
-        GAME_DIALOG_REVIEW_WINDOW_HEIGHT,
-        GAME_DIALOG_REVIEW_WINDOW_WIDTH,
-        windowBuffer,
-        GAME_DIALOG_REVIEW_WINDOW_WIDTH);
-
-    ::maine::hd_ui::background(*win, backgroundFrmImage);
-    backgroundFrmImage.unlock();
-
-    int index;
-    for (index = 0; index < GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gGameDialogReviewWindowButtonFrmIds[index], 0, 0, 0);
-        if (!_reviewFrmImages[index].lock(fid)) {
-            break;
-        }
-    }
-
-    if (index != GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_COUNT) {
-        gameDialogReviewWindowFree(win);
-        return -1;
-    }
-
-    int upBtn = buttonCreate(*win,
-        475,
-        152,
-        gGameDialogReviewWindowButtonWidths[GAME_DIALOG_REVIEW_WINDOW_BUTTON_SCROLL_UP],
-        gGameDialogReviewWindowButtonHeights[GAME_DIALOG_REVIEW_WINDOW_BUTTON_SCROLL_UP],
-        -1,
-        -1,
-        -1,
-        KEY_ARROW_UP,
-        _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_UP_NORMAL].getData(),
-        _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_UP_PRESSED].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (upBtn == -1) {
-        gameDialogReviewWindowFree(win);
-        return -1;
-    }
-
-    buttonSetCallbacks(upBtn, _gsound_med_butt_press, _gsound_med_butt_release);
-
-    int downBtn = buttonCreate(*win,
-        475,
-        191,
-        gGameDialogReviewWindowButtonWidths[GAME_DIALOG_REVIEW_WINDOW_BUTTON_SCROLL_DOWN],
-        gGameDialogReviewWindowButtonHeights[GAME_DIALOG_REVIEW_WINDOW_BUTTON_SCROLL_DOWN],
-        -1,
-        -1,
-        -1,
-        KEY_ARROW_DOWN,
-        _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_DOWN_NORMAL].getData(),
-        _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_ARROW_DOWN_PRESSED].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (downBtn == -1) {
-        gameDialogReviewWindowFree(win);
-        return -1;
-    }
-
-    buttonSetCallbacks(downBtn, _gsound_med_butt_press, _gsound_med_butt_release);
-
-    int doneBtn = buttonCreate(*win,
-        499,
-        398,
-        gGameDialogReviewWindowButtonWidths[GAME_DIALOG_REVIEW_WINDOW_BUTTON_DONE],
-        gGameDialogReviewWindowButtonHeights[GAME_DIALOG_REVIEW_WINDOW_BUTTON_DONE],
-        -1,
-        -1,
-        -1,
-        KEY_ESCAPE,
-        _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_DONE_NORMAL].getData(),
-        _reviewFrmImages[GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_DONE_PRESSED].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (doneBtn == -1) {
-        gameDialogReviewWindowFree(win);
-        return -1;
-    }
-
-    buttonSetCallbacks(doneBtn, _gsound_red_butt_press, _gsound_red_butt_release);
 
     fontSetCurrent(101);
-
-    windowRefresh(*win);
-
     tickersRemove(gameDialogTicker);
-
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 102, 0, 0, 0);
-    if (!_reviewBackgroundFrmImage.lock(backgroundFid)) {
-        gameDialogReviewWindowFree(win);
-        return -1;
-    }
+    windowRefresh(*win);
 
     return 0;
 }
@@ -1438,11 +1336,7 @@ int gameDialogReviewWindowFree(int* win)
 {
     tickersAdd(gameDialogTicker);
 
-    for (int index = 0; index < GAME_DIALOG_REVIEW_WINDOW_BUTTON_FRM_COUNT; index++) {
-        _reviewFrmImages[index].unlock();
-    }
-
-    _reviewBackgroundFrmImage.unlock();
+    gDialogReviewBackground.clear();
 
     fontSetCurrent(gGameDialogReviewWindowOldFont);
 
@@ -1468,15 +1362,15 @@ int gameDialogShowReview()
         return -1;
     }
 
-    // probably current top line or something like this, which is used to scroll
-    int v1 = 0;
-    gameDialogReviewWindowUpdate(win, v1);
+    int origin = 0;
+    gameDialogReviewWindowUpdate(win, origin);
 
     while (true) {
         sharedFpsLimiter.mark();
 
         int keyCode = inputGetInput();
-        if (keyCode == 17 || keyCode == 24 || keyCode == 324) {
+        convertMouseWheelToArrowKey(&keyCode);
+        if (keyCode == KEY_CTRL_Q || keyCode == KEY_CTRL_X || keyCode == KEY_F10) {
             showQuitConfirmationDialog();
         }
 
@@ -1484,21 +1378,10 @@ int gameDialogShowReview()
             break;
         }
 
-        // likely scrolling
-        if (keyCode == 328) {
-            v1 -= 1;
-            if (v1 >= 0) {
-                gameDialogReviewWindowUpdate(win, v1);
-            } else {
-                v1 = 0;
-            }
-        } else if (keyCode == 336) {
-            v1 += 1;
-            if (v1 <= gGameDialogReviewEntriesLength - 1) {
-                gameDialogReviewWindowUpdate(win, v1);
-            } else {
-                v1 = gGameDialogReviewEntriesLength - 1;
-            }
+        if (keyCode == KEY_ARROW_UP && origin > 0) {
+            gameDialogReviewWindowUpdate(win, --origin);
+        } else if (keyCode == KEY_ARROW_DOWN && origin + 1 < gGameDialogReviewEntriesLength) {
+            gameDialogReviewWindowUpdate(win, ++origin);
         }
 
         renderPresent();
@@ -1521,102 +1404,55 @@ void gameDialogReviewButtonOnMouseUp(int btn, int keyCode)
 // 0x445D44
 void gameDialogReviewWindowUpdate(int win, int origin)
 {
-    Rect entriesRect;
-    entriesRect.left = 113;
-    entriesRect.top = 76;
-    entriesRect.right = 422;
-    entriesRect.bottom = 418;
-
-    int v20 = fontGetLineHeight() + 2;
-    unsigned char* windowBuffer = windowGetBuffer(win);
-    if (windowBuffer == nullptr) {
-        debugPrint("\nError: gdialog: review: can't find buffer!");
+    constexpr int width = GAME_DIALOG_REVIEW_WINDOW_WIDTH;
+    const auto& transcript = kReviewTranscript;
+    auto* pixels = windowGetBuffer(win);
+    if (pixels == nullptr || gDialogReviewBackground.empty()) {
         return;
     }
 
-    int width = GAME_DIALOG_WINDOW_WIDTH;
-    blitBufferToBuffer(
-        _reviewBackgroundFrmImage.getData() + width * entriesRect.top + entriesRect.left,
-        width,
-        entriesRect.bottom - entriesRect.top + 15,
-        width,
-        windowBuffer + width * entriesRect.top + entriesRect.left,
-        width);
+    const int offset = transcript.y * width + transcript.x;
+    blitBufferToBuffer(gDialogReviewBackground.data() + offset,
+        transcript.w, transcript.h, width, pixels + offset, width);
 
-    int y = 76;
+    const int lineHeight = fontGetLineHeight();
+    const int labelX = transcript.x + 15;
+    const int textX = labelX + 12;
+    const int bottom = transcript.y + transcript.h - 13;
+    int y = transcript.y + 14;
+
     for (int index = origin; index < gGameDialogReviewEntriesLength; index++) {
         GameDialogReviewEntry* dialogReviewEntry = &(gDialogReviewEntries[index]);
 
-        char name[60];
-        snprintf(name, sizeof(name), "%s:", objectGetName(gGameDialogSpeaker));
-        windowDrawText(win, name, 180, 88, y, _colorTable[992] | 0x2000000);
-        entriesRect.top += v20;
-
-        char* replyText;
-        if (dialogReviewEntry->replyMessageListId <= -3) {
-            replyText = dialogReviewEntry->replyText;
-        } else {
-            replyText = _scr_get_msg_str(dialogReviewEntry->replyMessageListId, dialogReviewEntry->replyMessageId);
-        }
-
-        if (replyText == nullptr) {
-            showMesageBox("\nGDialog::Error Grabbing text message!");
-            exit(1);
-        }
-
-        // NOTE: Uninline.
-        y = text_to_rect_wrapped(windowBuffer + 113,
-            &entriesRect,
-            replyText,
-            nullptr,
-            fontGetLineHeight(),
-            640,
-            _colorTable[768] | 0x2000000);
-
-        // SFALL: Cosmetic fix to the dialog review interface to prevent the
-        // player name from being displayed at the bottom of the window when the
-        // text is longer than one screen.
-        if (y >= 407) {
-            break;
-        }
+        const auto drawEntry = [&](Object* speaker, char* line, int nameColor) {
+            if (y + 2 * lineHeight + 2 > bottom || line == nullptr) {
+                return;
+            }
+            windowDrawText(win, objectGetName(speaker), transcript.w - 32, labelX, y,
+                nameColor | 0x2000000);
+            Rect textRect{textX, y + lineHeight + 2, transcript.x + transcript.w - 18, bottom};
+            y = text_to_rect_wrapped(pixels + textX, &textRect, line, nullptr, lineHeight,
+                width, _colorTable[30388] | 0x2000000) + 9;
+        };
+        char* reply = dialogReviewEntry->replyMessageListId <= -3
+            ? dialogReviewEntry->replyText
+            : _scr_get_msg_str(dialogReviewEntry->replyMessageListId, dialogReviewEntry->replyMessageId);
+        drawEntry(gGameDialogSpeaker, reply, _colorTable[29393]);
 
         if (dialogReviewEntry->optionMessageListId != -3) {
-            snprintf(name, sizeof(name), "%s:", objectGetName(gDude));
-            windowDrawText(win, name, 180, 88, y, _colorTable[21140] | 0x2000000);
-            entriesRect.top += v20;
-
-            char* optionText;
-            if (dialogReviewEntry->optionMessageListId <= -3) {
-                optionText = dialogReviewEntry->optionText;
-            } else {
-                optionText = _scr_get_msg_str(dialogReviewEntry->optionMessageListId, dialogReviewEntry->optionMessageId);
-            }
-
-            if (optionText == nullptr) {
-                showMesageBox("\nGDialog::Error Grabbing text message!");
-                exit(1);
-            }
-
-            // NOTE: Uninline.
-            y = text_to_rect_wrapped(windowBuffer + 113,
-                &entriesRect,
-                optionText,
-                nullptr,
-                fontGetLineHeight(),
-                640,
-                _colorTable[15855] | 0x2000000);
+            char* option = dialogReviewEntry->optionMessageListId <= -3
+                ? dialogReviewEntry->optionText
+                : _scr_get_msg_str(dialogReviewEntry->optionMessageListId, dialogReviewEntry->optionMessageId);
+            drawEntry(gDude, option, _colorTable[23056]);
         }
-
-        if (y >= 407) {
+        if (y + 2 * lineHeight + 2 > bottom) {
             break;
         }
     }
 
-    entriesRect.left = 88;
-    entriesRect.top = 76;
-    entriesRect.bottom += 14;
-    entriesRect.right = 434;
-    windowRefreshRect(win, &entriesRect);
+    Rect dirty{transcript.x, transcript.y,
+        transcript.x + transcript.w - 1, transcript.y + transcript.h - 1};
+    windowRefreshRect(win, &dirty);
 }
 
 // 0x445FDC
@@ -1771,8 +1607,6 @@ int _gdProcessInit()
         goto err_2;
     }
 
-    // CE: Move red buttons init to `_gdialogInitFromScript`.
-
     _talkOldFont = fontGetCurrent();
     fontSetCurrent(101);
 
@@ -1815,13 +1649,14 @@ int _gdProcessExit()
 {
     _gdProcessCleanup();
 
-    // CE: Move red buttons exit to `_gdialogExitFromScript`.
-
     windowDestroy(gGameDialogReplyWindow);
     gGameDialogReplyWindow = -1;
 
     windowDestroy(gGameDialogOptionsWindow);
     gGameDialogOptionsWindow = -1;
+    _gd_replyWin = -1;
+    _gd_optionsWin = -1;
+    gDialogOptionsBackground.clear();
 
     fontSetCurrent(_talkOldFont);
 
@@ -1837,7 +1672,9 @@ void gameDialogRenderCaps()
     rect.top = 36;
     rect.bottom = fontGetLineHeight() + 36;
 
-    _talkToRefreshDialogWindowRect(&rect);
+    if (_talkToRefreshDialogWindowRect(&rect) == -1) {
+        return;
+    }
 
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
@@ -1851,7 +1688,8 @@ void gameDialogRenderCaps()
         width = 60;
     }
 
-    windowDrawText(gGameDialogWindow, text, width, 38 - width / 2, 36, _colorTable[992] | 0x7000000);
+    windowDrawText(gGameDialogWindow, text, width, 38 - width / 2, 36, _colorTable[kDialogueTextColor] | 0x7000000);
+    windowRefreshRect(gGameDialogWindow, &rect);
 
     fontSetCurrent(oldFont);
 }
@@ -1878,7 +1716,7 @@ int _gdProcess()
     unsigned int tick = getTicks();
     int pageCount = 0;
     int pageIndex = 0;
-    int pageOffsets[10];
+    int pageOffsets[sizeof(gDialogReplyText)];
     pageOffsets[0] = 0;
     for (;;) {
         sharedFpsLimiter.mark();
@@ -1980,13 +1818,14 @@ int _gdProcess()
                 gameDialogOptionOnMouseEnter(keyCode - 1200);
             } else if (keyCode >= 1300 && keyCode <= 1330) {
                 gameDialogOptionOnMouseExit(keyCode - 1300);
-            } else if (keyCode >= 48 && keyCode <= 57) {
+            } else if ((keyCode >= KEY_0 && keyCode <= KEY_9)
+                || (keyCode >= kDialogChoiceEvent && keyCode < kDialogChoiceEvent + gGameDialogOptionEntriesLength)) {
                 // SFALL: Prevents from using 0 to escape from dialogue at any time.
                 if (keyCode == KEY_0 && gGameDialogFix) {
                     continue;
                 }
 
-                int v11 = keyCode - 49;
+                const int v11 = keyCode >= kDialogChoiceEvent ? keyCode - kDialogChoiceEvent : keyCode - KEY_1;
                 if (v11 < gGameDialogOptionEntriesLength) {
                     pageCount = 0;
                     pageIndex = 0;
@@ -2100,12 +1939,11 @@ int _gdProcessChoice(int a1)
 // 0x446A18
 void gameDialogOptionOnMouseEnter(int index)
 {
-    // FIXME: See explanation in `_gdProcessChoice`.
-    GameDialogOptionEntry dummy;
-    memset(&dummy, 0, sizeof(dummy));
-
-    GameDialogOptionEntry* dialogOptionEntry = index != -1 ? &(gDialogOptionEntries[index]) : &dummy;
-    if (dialogOptionEntry->btn == 0) {
+    if (index < 0 || index >= gGameDialogOptionEntriesLength) {
+        return;
+    }
+    GameDialogOptionEntry* dialogOptionEntry = &gDialogOptionEntries[index];
+    if (dialogOptionEntry->top >= dialogOptionEntry->bottom) {
         return;
     }
 
@@ -2154,7 +1992,13 @@ void gameDialogOptionOnMouseEnter(int index)
 // 0x446B5C
 void gameDialogOptionOnMouseExit(int index)
 {
-    GameDialogOptionEntry* dialogOptionEntry = &(gDialogOptionEntries[index]);
+    if (index < 0 || index >= gGameDialogOptionEntriesLength) {
+        return;
+    }
+    GameDialogOptionEntry* dialogOptionEntry = &gDialogOptionEntries[index];
+    if (dialogOptionEntry->top >= dialogOptionEntry->bottom) {
+        return;
+    }
 
     _optionRect.left = 0;
     _optionRect.top = dialogOptionEntry->top;
@@ -2162,7 +2006,7 @@ void gameDialogOptionOnMouseExit(int index)
     _optionRect.bottom = dialogOptionEntry->bottom;
     _gDialogRefreshOptionsRect(gGameDialogOptionsWindow, &_optionRect);
 
-    int color = _colorTable[992] | 0x2000000;
+    int color = _colorTable[kDialogueTextColor] | 0x2000000;
     if (perkGetRank(gDude, PERK_EMPATHY) != 0) {
         color = _colorTable[32747] | 0x2000000;
         switch (dialogOptionEntry->reaction) {
@@ -2170,7 +2014,7 @@ void gameDialogOptionOnMouseExit(int index)
             color = _colorTable[31] | 0x2000000;
             break;
         case GAME_DIALOG_REACTION_NEUTRAL:
-            color = _colorTable[992] | 0x2000000;
+            color = _colorTable[kDialogueTextColor] | 0x2000000;
             break;
         case GAME_DIALOG_REACTION_BAD:
             color = _colorTable[31744] | 0x2000000;
@@ -2218,8 +2062,8 @@ void gameDialogRenderReply()
         gDialogReplyText,
         &dword_58F4E0,
         fontGetLineHeight(),
-        379,
-        _colorTable[992] | 0x2000000);
+        GAME_DIALOG_REPLY_WINDOW_WIDTH,
+        _colorTable[kDialogueTextColor] | 0x2000000);
     windowRefresh(gGameDialogReplyWindow);
 }
 
@@ -2252,15 +2096,13 @@ void _gdProcessUpdate()
 
     gameDialogRenderReply();
 
-    int color = _colorTable[992] | 0x2000000;
+    int color = _colorTable[kDialogueTextColor] | 0x2000000;
 
     bool hasEmpathy = perkGetRank(gDude, PERK_EMPATHY) != 0;
 
     int width = _optionRect.right - _optionRect.left - 4;
 
     MessageListItem messageListItem;
-
-    int v21 = 0;
 
     for (int index = 0; index < gGameDialogOptionEntriesLength; index++) {
         GameDialogOptionEntry* dialogOptionEntry = &(gDialogOptionEntries[index]);
@@ -2271,7 +2113,7 @@ void _gdProcessUpdate()
                 color = _colorTable[31] | 0x2000000;
                 break;
             case GAME_DIALOG_REACTION_NEUTRAL:
-                color = _colorTable[992] | 0x2000000;
+                color = _colorTable[kDialogueTextColor] | 0x2000000;
                 break;
             case GAME_DIALOG_REACTION_BAD:
                 color = _colorTable[31744] | 0x2000000;
@@ -2337,6 +2179,8 @@ void _gdProcessUpdate()
             }
         }
 
+        dialogOptionEntry->top = 0;
+        dialogOptionEntry->bottom = 0;
         int estimate = _text_num_lines(dialogOptionEntry->text, _optionRect.right - _optionRect.left) * fontGetLineHeight() + _optionRect.top + 2;
         if (estimate < _optionRect.bottom) {
             int y = _optionRect.top;
@@ -2360,18 +2204,19 @@ void _gdProcessUpdate()
             dialogOptionEntry->bottom = _optionRect.top;
             _optionRect.top += 2;
 
-            dialogOptionEntry->btn = buttonCreate(gGameDialogOptionsWindow, 2, y, width, _optionRect.top - y - 4, 1200 + index, 1300 + index, -1, 49 + index, nullptr, nullptr, nullptr, 0);
+            const int hitHeight = _optionRect.top - y;
+            if (hitHeight <= 2) {
+                continue;
+            }
+            dialogOptionEntry->btn = buttonCreate(gGameDialogOptionsWindow, 2, y, width, hitHeight,
+                1200 + index, 1300 + index, -1, kDialogChoiceEvent + index, nullptr, nullptr, nullptr, 0);
             if (dialogOptionEntry->btn != -1) {
                 buttonSetCallbacks(dialogOptionEntry->btn, _gsound_red_butt_press, _gsound_red_butt_release);
             } else {
                 debugPrint("\nError: Can't create button!");
             }
         } else {
-            if (!v21) {
-                v21 = 1;
-            } else {
-                debugPrint("Error: couldn't make button because it went below the window.\n");
-            }
+            debugPrint("Error: dialogue option went below the window.\n");
         }
     }
 
@@ -2385,40 +2230,35 @@ int _gdCreateHeadWindow()
 {
     _dialogue_state = 1;
 
-    int windowWidth = GAME_DIALOG_WINDOW_WIDTH;
-
-    // NOTE: Uninline.
-    talk_to_create_background_window();
-    gameDialogWindowRenderBackground();
-
-    unsigned char* buf = windowGetBuffer(gGameDialogBackgroundWindow);
-
-    for (int index = 0; index < 8; index++) {
-        soundContinueAll();
-
-        Rect* rect = &(_backgrndRects[index]);
-        int width = rect->right - rect->left;
-        int height = rect->bottom - rect->top;
-        _backgrndBufs[index] = (unsigned char*)internal_malloc(width * height);
-        if (_backgrndBufs[index] == nullptr) {
-            return -1;
-        }
-
-        unsigned char* src = buf;
-        src += windowWidth * rect->top + rect->left;
-
-        blitBufferToBuffer(src, width, height, windowWidth, _backgrndBufs[index], width);
-    }
-
-    _gdialog_window_create();
-
-    gGameDialogDisplayBuffer = windowGetBuffer(gGameDialogBackgroundWindow) + windowWidth * 14 + 126;
-
-    // TODO: jnz at 0x447275 without cmp or test, not sure what that means.
-    if (false) {
+    constexpr int width = GAME_DIALOG_WINDOW_WIDTH;
+    if (talk_to_create_background_window() == -1 || gameDialogWindowRenderBackground() == -1) {
         _gdDestroyHeadWindow();
+        _dialogue_state = 0;
         return -1;
     }
+
+    auto* pixels = windowGetBuffer(gGameDialogBackgroundWindow);
+    for (int index = 0; index < 8; ++index) {
+        soundContinueAll();
+        const auto& rect = _backgrndRects[index];
+        const int rectWidth = rect.right - rect.left;
+        const int rectHeight = rect.bottom - rect.top;
+        _backgrndBufs[index] = static_cast<unsigned char*>(internal_malloc(rectWidth * rectHeight));
+        if (_backgrndBufs[index] == nullptr) {
+            _gdDestroyHeadWindow();
+            _dialogue_state = 0;
+            return -1;
+        }
+        blitBufferToBuffer(pixels + width * rect.top + rect.left, rectWidth, rectHeight,
+            width, _backgrndBufs[index], rectWidth);
+    }
+
+    if (_gdialog_window_create() == -1) {
+        _gdDestroyHeadWindow();
+        _dialogue_state = 0;
+        return -1;
+    }
+    gGameDialogDisplayBuffer = pixels + width * 14 + 126;
 
     return 0;
 }
@@ -2426,9 +2266,7 @@ int _gdCreateHeadWindow()
 // 0x447294
 void _gdDestroyHeadWindow()
 {
-    if (gGameDialogWindow != -1) {
-        gGameDialogDisplayBuffer = nullptr;
-    }
+    gGameDialogDisplayBuffer = nullptr;
 
     if (_dialogue_state == 1) {
         _gdialog_window_destroy();
@@ -2442,7 +2280,10 @@ void _gdDestroyHeadWindow()
     }
 
     for (int index = 0; index < 8; index++) {
-        internal_free(_backgrndBufs[index]);
+        if (_backgrndBufs[index] != nullptr) {
+            internal_free(_backgrndBufs[index]);
+            _backgrndBufs[index] = nullptr;
+        }
     }
 }
 
@@ -2674,32 +2515,7 @@ void _demo_copy_title(int win)
         return;
     }
 
-    int width = windowGetWidth(win);
-    if (width < 1) {
-        debugPrint("\nError: demo_copy_title: width invalid!");
-        return;
-    }
-
-    int height = windowGetHeight(win);
-    if (height < 1) {
-        debugPrint("\nError: demo_copy_title: length invalid!");
-        return;
-    }
-
-    if (gGameDialogBackgroundWindow == -1) {
-        debugPrint("\nError: demo_copy_title: dialogueBackWindow wasn't created!");
-        return;
-    }
-
-    unsigned char* src = windowGetBuffer(gGameDialogBackgroundWindow);
-    if (src == nullptr) {
-        debugPrint("\nError: demo_copy_title: couldn't get buffer!");
-        return;
-    }
-
-    unsigned char* dest = windowGetBuffer(win);
-
-    blitBufferToBuffer(src + 640 * 225 + 135, width, height, 640, dest, width);
+    paintDialoguePanel(windowGetBuffer(win), windowGetWidth(win), windowGetHeight(win), true);
 }
 
 // demo_copy_options
@@ -2713,88 +2529,39 @@ void _demo_copy_options(int win)
         return;
     }
 
-    int width = windowGetWidth(win);
-    if (width < 1) {
-        debugPrint("\nError: demo_copy_options: width invalid!");
+    const int width = windowGetWidth(win);
+    const int height = windowGetHeight(win);
+    auto* pixels = windowGetBuffer(win);
+    if (pixels == nullptr || width < 1 || height < 1) {
         return;
     }
-
-    int height = windowGetHeight(win);
-    if (height < 1) {
-        debugPrint("\nError: demo_copy_options: length invalid!");
-        return;
+    paintDialoguePanel(pixels, width, height, true);
+    if (win == gGameDialogOptionsWindow) {
+        gDialogOptionsBackground.assign(pixels, pixels + width * height);
     }
-
-    if (gGameDialogBackgroundWindow == -1) {
-        debugPrint("\nError: demo_copy_options: dialogueBackWindow wasn't created!");
-        return;
-    }
-
-    Rect windowRect;
-    windowGetRect(gGameDialogWindow, &windowRect);
-    windowRect.left -= (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
-    windowRect.top -= (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2;
-
-    unsigned char* src = windowGetBuffer(gGameDialogWindow);
-    if (src == nullptr) {
-        debugPrint("\nError: demo_copy_options: couldn't get buffer!");
-        return;
-    }
-
-    unsigned char* dest = windowGetBuffer(win);
-    blitBufferToBuffer(src + 640 * (335 - windowRect.top) + 127, width, height, 640, dest, width);
 }
 
 // gDialogRefreshOptionsRect
 // 0x447914
 void _gDialogRefreshOptionsRect(int win, Rect* drawRect)
 {
-    if (drawRect == nullptr) {
-        debugPrint("\nError: gDialogRefreshOptionsRect: drawRect NULL!");
+    if (win != gGameDialogOptionsWindow || drawRect == nullptr || gDialogOptionsBackground.empty()) {
+        return;
+    }
+    auto* pixels = windowGetBuffer(win);
+    if (pixels == nullptr) {
         return;
     }
 
-    if (win == -1) {
-        debugPrint("\nError: gDialogRefreshOptionsRect: win invalid!");
-        return;
-    }
-
-    if (gGameDialogBackgroundWindow == -1) {
-        debugPrint("\nError: gDialogRefreshOptionsRect: dialogueBackWindow wasn't created!");
-        return;
-    }
-
-    Rect windowRect;
-    windowGetRect(gGameDialogWindow, &windowRect);
-    windowRect.left -= (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
-    windowRect.top -= (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2;
-
-    unsigned char* src = windowGetBuffer(gGameDialogWindow);
-    if (src == nullptr) {
-        debugPrint("\nError: gDialogRefreshOptionsRect: couldn't get buffer!");
-        return;
-    }
-
-    if (drawRect->top >= drawRect->bottom) {
-        debugPrint("\nError: gDialogRefreshOptionsRect: Invalid Rect (too many options)!");
-        return;
-    }
-
-    if (drawRect->left >= drawRect->right) {
-        debugPrint("\nError: gDialogRefreshOptionsRect: Invalid Rect (too many options)!");
-        return;
-    }
-
-    int destWidth = windowGetWidth(win);
-    unsigned char* dest = windowGetBuffer(win);
-
-    blitBufferToBuffer(
-        src + (640 * (335 - windowRect.top) + 127) + (640 * drawRect->top + drawRect->left),
-        drawRect->right - drawRect->left,
-        drawRect->bottom - drawRect->top,
-        640,
-        dest + destWidth * drawRect->top,
-        destWidth);
+    const int width = windowGetWidth(win);
+    const int height = windowGetHeight(win);
+    const int left = std::clamp(drawRect->left, 0, width - 1);
+    const int top = std::clamp(drawRect->top, 0, height - 1);
+    const int right = std::clamp(drawRect->right, left, width - 1);
+    const int bottom = std::clamp(drawRect->bottom, top, height - 1);
+    const int offset = top * width + left;
+    blitBufferToBuffer(gDialogOptionsBackground.data() + offset,
+        right - left + 1, bottom - top + 1, width, pixels + offset, width);
 }
 
 // 0x447A58
@@ -2808,7 +2575,11 @@ void gameDialogTicker()
         GameMode::enterGameMode(GameMode::kSpecial);
 
         _gdialog_window_destroy();
-        _gdialog_barter_create_win();
+        if (_gdialog_barter_create_win() == -1) {
+            GameMode::exitGameMode(GameMode::kSpecial);
+            _dialogue_switch_mode = 1;
+            _dialogue_state = 1;
+        }
         break;
     case 1:
         _loop_cnt = -1;
@@ -2830,13 +2601,19 @@ void gameDialogTicker()
         _loop_cnt = -1;
         _dialogue_switch_mode = 9;
         _gdialog_window_destroy();
-        partyMemberControlWindowInit();
+        if (partyMemberControlWindowInit() == -1) {
+            _dialogue_switch_mode = 1;
+            _dialogue_state = 1;
+        }
         break;
     case 11:
         _loop_cnt = -1;
         _dialogue_switch_mode = 12;
         _gdialog_window_destroy();
-        partyMemberCustomizationWindowInit();
+        if (partyMemberCustomizationWindowInit() == -1) {
+            _dialogue_switch_mode = 8;
+            _dialogue_state = 10;
+        }
         break;
     }
 
@@ -3346,37 +3123,19 @@ int partyMemberControlWindowInit()
     ::maine::hd_ui::background(gGameDialogWindow, backgroundFrmImage);
     backgroundFrmImage.unlock();
 
-    // TALK
-    _gdialog_buttons[0] = buttonCreate(gGameDialogWindow, 593, 41, 14, 14, -1, -1, -1, KEY_ESCAPE, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
-    if (_gdialog_buttons[0] == -1) {
+    static std::array<MaineMenuButtonArt, 4> art;
+    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {554, 32, 77, 41},
+        "Back", KEY_ESCAPE, art[0]);
+    _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {554, 88, 77, 41},
+        "Trade", KEY_LOWERCASE_D, art[1]);
+    _gdialog_buttons[2] = maineMenuButton(gGameDialogWindow, {233, 8, 138, 30},
+        "Best Weapon", KEY_LOWERCASE_W, art[2]);
+    _gdialog_buttons[3] = maineMenuButton(gGameDialogWindow, {233, 42, 138, 30},
+        "Best Armor", KEY_LOWERCASE_A, art[3]);
+    if (std::find(_gdialog_buttons, _gdialog_buttons + 4, -1) != _gdialog_buttons + 4) {
         partyMemberControlWindowFree();
         return -1;
     }
-    buttonSetCallbacks(_gdialog_buttons[0], _gsound_med_butt_press, _gsound_med_butt_release);
-
-    // TRADE
-    _gdialog_buttons[1] = buttonCreate(gGameDialogWindow, 593, 97, 14, 14, -1, -1, -1, KEY_LOWERCASE_D, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
-    if (_gdialog_buttons[1] == -1) {
-        partyMemberControlWindowFree();
-        return -1;
-    }
-    buttonSetCallbacks(_gdialog_buttons[1], _gsound_med_butt_press, _gsound_med_butt_release);
-
-    // USE BEST WEAPON
-    _gdialog_buttons[2] = buttonCreate(gGameDialogWindow, 236, 15, 14, 14, -1, -1, -1, KEY_LOWERCASE_W, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
-    if (_gdialog_buttons[2] == -1) {
-        partyMemberControlWindowFree();
-        return -1;
-    }
-    buttonSetCallbacks(_gdialog_buttons[1], _gsound_med_butt_press, _gsound_med_butt_release);
-
-    // USE BEST ARMOR
-    _gdialog_buttons[3] = buttonCreate(gGameDialogWindow, 235, 46, 14, 14, -1, -1, -1, KEY_LOWERCASE_A, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
-    if (_gdialog_buttons[3] == -1) {
-        partyMemberControlWindowFree();
-        return -1;
-    }
-    buttonSetCallbacks(_gdialog_buttons[2], _gsound_med_butt_press, _gsound_med_butt_release);
 
     _control_buttons_start = 4;
 
@@ -3445,8 +3204,10 @@ int partyMemberControlWindowInit()
 
     _win_group_radio_buttons(5, &(_gdialog_buttons[_control_buttons_start]));
 
-    int disposition = aiGetDisposition(gGameDialogSpeaker);
-    _win_set_button_rest_state(_gdialog_buttons[_control_buttons_start + 4 - disposition], 1, 0);
+    const int disposition = aiGetDisposition(gGameDialogSpeaker);
+    if (disposition >= 0 && disposition < 5) {
+        _win_set_button_rest_state(_gdialog_buttons[_control_buttons_start + 4 - disposition], 1, 0);
+    }
 
     partyMemberControlWindowUpdate();
 
@@ -3749,103 +3510,38 @@ int partyMemberCustomizationWindowInit()
     }
 
     if (!messageListLoad(&gCustomMessageList, "game\\custom.msg")) {
+        messageListFree(&gCustomMessageList);
         return -1;
     }
 
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 391, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        return -1;
-    }
-
-    unsigned char* backgroundFrmData = backgroundFrmImage.getData();
-    if (backgroundFrmData == nullptr) {
-        // FIXME: Leaking background.
-        partyMemberCustomizationWindowFree();
-        return -1;
-    }
-
-    _dialogue_subwin_len = backgroundFrmImage.getHeight();
-
-    int customizationWindowX = (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
-    int customizationWindowY = (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2 + GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len;
-    gGameDialogWindow = windowCreate(customizationWindowX,
-        customizationWindowY,
-        GAME_DIALOG_WINDOW_WIDTH,
-        _dialogue_subwin_len,
-        256,
-        WINDOW_DONT_MOVE_TOP);
+    constexpr int width = GAME_DIALOG_WINDOW_WIDTH;
+    constexpr int height = kCompanionTacticsHeight;
+    _dialogue_subwin_len = height;
+    const int x = (screenGetWidth() - width) / 2;
+    const int y = (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2 + GAME_DIALOG_WINDOW_HEIGHT - height;
+    gGameDialogWindow = windowCreate(x, y, width, height, 256, WINDOW_DONT_MOVE_TOP);
     if (gGameDialogWindow == -1) {
-        partyMemberCustomizationWindowFree();
+        messageListFree(&gCustomMessageList);
         return -1;
     }
 
-    unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
-    unsigned char* parentWindowBuffer = windowGetBuffer(gGameDialogBackgroundWindow);
-    blitBufferToBuffer(parentWindowBuffer + (GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len) * GAME_DIALOG_WINDOW_WIDTH,
-        GAME_DIALOG_WINDOW_WIDTH,
-        _dialogue_subwin_len,
-        GAME_DIALOG_WINDOW_WIDTH,
-        windowBuffer,
-        GAME_DIALOG_WINDOW_WIDTH);
-
-    _gdialog_scroll_subwin(gGameDialogWindow, true, backgroundFrmData, windowBuffer, nullptr, _dialogue_subwin_len);
-    backgroundFrmImage.unlock();
-
-    _gdialog_buttons[0] = buttonCreate(gGameDialogWindow, 593, 101, 14, 14, -1, -1, -1, 13, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
+    paintDialoguePanel(windowGetBuffer(gGameDialogWindow), width, height);
+    static std::array<MaineMenuButtonArt, PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT + 1> art;
+    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {522, 8, 99, 34},
+        "Back", KEY_RETURN, art[0]);
     if (_gdialog_buttons[0] == -1) {
         partyMemberCustomizationWindowFree();
         return -1;
     }
-
-    buttonSetCallbacks(_gdialog_buttons[0], _gsound_med_butt_press, _gsound_med_butt_release);
-
-    int optionButton = 0;
-    _custom_buttons_start = 1;
-
-    for (int index = 0; index < PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT; index++) {
-        GameDialogButtonData* buttonData = &(_custom_button_info[index]);
-
-        int upButtonFid = buildFid(OBJ_TYPE_INTERFACE, buttonData->upFrmId, 0, 0, 0);
-        Art* upButtonFrm = artLock(upButtonFid, &(buttonData->upFrmHandle));
-        if (upButtonFrm == nullptr) {
+    for (int index = 0; index < PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT; ++index) {
+        const int left = 20 + (index % kTacticsColumns) * (kTacticsColumnWidth + 16);
+        const int top = 46 + (index / kTacticsColumns) * kTacticsRowHeight;
+        _gdialog_buttons[index + 1] = maineMenuButton(gGameDialogWindow,
+            {left, top, 125, 40}, kTacticsLabels[index], index, art[index + 1]);
+        if (_gdialog_buttons[index + 1] == -1) {
             partyMemberCustomizationWindowFree();
             return -1;
         }
-
-        int width = artGetWidth(upButtonFrm, 0, 0);
-        int height = artGetHeight(upButtonFrm, 0, 0);
-        unsigned char* upButtonFrmData = artGetFrameData(upButtonFrm, 0, 0);
-
-        int downButtonFid = buildFid(OBJ_TYPE_INTERFACE, buttonData->downFrmId, 0, 0, 0);
-        Art* downButtonFrm = artLock(downButtonFid, &(buttonData->downFrmHandle));
-        if (downButtonFrm == nullptr) {
-            partyMemberCustomizationWindowFree();
-            return -1;
-        }
-
-        unsigned char* downButtonFrmData = artGetFrameData(downButtonFrm, 0, 0);
-
-        optionButton++;
-        _gdialog_buttons[optionButton] = buttonCreate(gGameDialogWindow,
-            buttonData->x,
-            buttonData->y,
-            width,
-            height,
-            -1,
-            -1,
-            -1,
-            buttonData->keyCode,
-            upButtonFrmData,
-            downButtonFrmData,
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT);
-        if (_gdialog_buttons[optionButton] == -1) {
-            partyMemberCustomizationWindowFree();
-            return -1;
-        }
-
-        buttonSetCallbacks(_gdialog_buttons[index], _gsound_med_butt_press, _gsound_med_butt_release);
     }
 
     _custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE] = aiGetAreaAttackMode(gGameDialogSpeaker);
@@ -3869,40 +3565,9 @@ void partyMemberCustomizationWindowFree()
         return;
     }
 
-    for (int index = 0; index < 9; index++) {
-        buttonDestroy(_gdialog_buttons[index]);
-        _gdialog_buttons[index] = -1;
-    }
-
-    for (int index = 0; index < PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT; index++) {
-        GameDialogButtonData* buttonData = &(_custom_button_info[index]);
-
-        if (buttonData->upFrmHandle != nullptr) {
-            artUnlock(buttonData->upFrmHandle);
-            buttonData->upFrmHandle = nullptr;
-        }
-
-        if (buttonData->downFrmHandle != nullptr) {
-            artUnlock(buttonData->downFrmHandle);
-            buttonData->downFrmHandle = nullptr;
-        }
-
-        if (buttonData->disabledFrmHandle != nullptr) {
-            artUnlock(buttonData->disabledFrmHandle);
-            buttonData->disabledFrmHandle = nullptr;
-        }
-    }
-
-    FrmImage backgroundFrmImage;
-    // custom.frm - party member control interface
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 391, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        _gdialog_scroll_subwin(gGameDialogWindow, false, backgroundFrmImage.getData(), windowGetBuffer(gGameDialogWindow), windowGetBuffer(gGameDialogBackgroundWindow) + (GAME_DIALOG_WINDOW_WIDTH) * (480 - _dialogue_subwin_len), _dialogue_subwin_len);
-    }
-
     windowDestroy(gGameDialogWindow);
     gGameDialogWindow = -1;
-
+    std::fill(std::begin(_gdialog_buttons), std::end(_gdialog_buttons), -1);
     messageListFree(&gCustomMessageList);
 }
 
@@ -3941,266 +3606,122 @@ void partyMemberCustomizationWindowHandleEvents()
 // 0x449BB4
 void partyMemberCustomizationWindowUpdate()
 {
-    int oldFont = fontGetCurrent();
+    const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
+    auto* pixels = windowGetBuffer(gGameDialogWindow);
+    constexpr int pitch = GAME_DIALOG_WINDOW_WIDTH;
 
-    unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
-    int windowWidth = windowGetWidth(gGameDialogWindow);
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 391, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        return;
+    windowDrawText(gGameDialogWindow, "Companion Tactics", 350, 23, 19,
+        _colorTable[kDialogueTextColor] | 0x2000000);
+    MessageListItem message;
+    for (int option = 0; option < PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT; ++option) {
+        const int current = _custom_current_selected[option];
+        int messageId = 99; // Not applicable.
+        for (const auto& entry : _custom_settings[option]) {
+            if (entry.messageId != -1 && entry.value == current) {
+                messageId = entry.messageId;
+                break;
+            }
+        }
+        const int left = 152 + (option % kTacticsColumns) * (kTacticsColumnWidth + 16);
+        const int top = 46 + (option / kTacticsColumns) * kTacticsRowHeight;
+        auto* field = pixels + pitch * top + left;
+        paintDialoguePanel(field, 158, 40, true, pitch);
+        const char* label = getmsg(&gCustomMessageList, &message, messageId);
+        fontDrawText(field + pitch * ((40 - fontGetLineHeight()) / 2) + 7,
+            label, 145, pitch, _colorTable[kDialogueTextColor]);
     }
-
-    int backgroundWidth = backgroundFrmImage.getWidth();
-    int backgroundHeight = backgroundFrmImage.getHeight();
-    unsigned char* backgroundData = backgroundFrmImage.getData();
-    blitBufferToBuffer(backgroundData, backgroundWidth, backgroundHeight, backgroundWidth, windowBuffer, GAME_DIALOG_WINDOW_WIDTH);
-
-    backgroundFrmImage.unlock();
-
-    MessageListItem messageListItem;
-    int num;
-    char* msg;
-
-    // BURST
-    if (_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE] == -1) {
-        // Not Applicable
-        num = 99;
-    } else {
-        debugPrint("\nburst: %d", _custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE]);
-        num = _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE][_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE]].messageId;
-    }
-
-    msg = getmsg(&gCustomMessageList, &messageListItem, num);
-    fontDrawText(windowBuffer + windowWidth * 20 + 232, msg, 248, windowWidth, _colorTable[992]);
-
-    // RUN AWAY
-    msg = getmsg(&gCustomMessageList, &messageListItem, _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_RUN_AWAY_MODE][_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_RUN_AWAY_MODE]].messageId);
-    fontDrawText(windowBuffer + windowWidth * 48 + 232, msg, 248, windowWidth, _colorTable[992]);
-
-    // WEAPON PREF
-    msg = getmsg(&gCustomMessageList, &messageListItem, _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_BEST_WEAPON][_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_BEST_WEAPON]].messageId);
-    fontDrawText(windowBuffer + windowWidth * 78 + 232, msg, 248, windowWidth, _colorTable[992]);
-
-    // DISTANCE
-    msg = getmsg(&gCustomMessageList, &messageListItem, _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_DISTANCE][_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_DISTANCE]].messageId);
-    fontDrawText(windowBuffer + windowWidth * 108 + 232, msg, 248, windowWidth, _colorTable[992]);
-
-    // ATTACK WHO
-    msg = getmsg(&gCustomMessageList, &messageListItem, _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_ATTACK_WHO][_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_ATTACK_WHO]].messageId);
-    fontDrawText(windowBuffer + windowWidth * 137 + 232, msg, 248, windowWidth, _colorTable[992]);
-
-    // CHEM USE
-    msg = getmsg(&gCustomMessageList, &messageListItem, _custom_settings[PARTY_MEMBER_CUSTOMIZATION_OPTION_CHEM_USE][_custom_current_selected[PARTY_MEMBER_CUSTOMIZATION_OPTION_CHEM_USE]].messageId);
-    fontDrawText(windowBuffer + windowWidth * 166 + 232, msg, 248, windowWidth, _colorTable[992]);
-
-    windowRefresh(gGameDialogWindow);
     fontSetCurrent(oldFont);
+    windowRefresh(gGameDialogWindow);
 }
 
-// 0x449E64
-void _gdCustomSelectRedraw(unsigned char* dest, int pitch, int type, int selectedIndex)
+static bool partyMemberSupportsTacticsOption(int type, int value)
 {
-    MessageListItem messageListItem;
-
-    fontSetCurrent(101);
-
-    for (int index = 0; index < 6; index++) {
-        STRUCT_5189E4* ptr = &(_custom_settings[type][index]);
-        if (ptr->messageId != -1) {
-            bool enabled = false;
-            switch (type) {
-            case PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE:
-                enabled = partyMemberSupportsAreaAttackMode(gGameDialogSpeaker, ptr->value);
-                break;
-            case PARTY_MEMBER_CUSTOMIZATION_OPTION_RUN_AWAY_MODE:
-                enabled = partyMemberSupportsRunAwayMode(gGameDialogSpeaker, ptr->value);
-                break;
-            case PARTY_MEMBER_CUSTOMIZATION_OPTION_BEST_WEAPON:
-                enabled = partyMemberSupportsBestWeapon(gGameDialogSpeaker, ptr->value);
-                break;
-            case PARTY_MEMBER_CUSTOMIZATION_OPTION_DISTANCE:
-                enabled = partyMemberSupportsDistance(gGameDialogSpeaker, ptr->value);
-                break;
-            case PARTY_MEMBER_CUSTOMIZATION_OPTION_ATTACK_WHO:
-                enabled = partyMemberSupportsAttackWho(gGameDialogSpeaker, ptr->value);
-                break;
-            case PARTY_MEMBER_CUSTOMIZATION_OPTION_CHEM_USE:
-                enabled = partyMemberSupportsChemUse(gGameDialogSpeaker, ptr->value);
-                break;
-            }
-
-            int color;
-            if (enabled) {
-                if (index == selectedIndex) {
-                    color = _colorTable[32747];
-                } else {
-                    color = _colorTable[992];
-                }
-            } else {
-                color = _colorTable[15855];
-            }
-
-            const char* msg = getmsg(&gCustomMessageList, &messageListItem, ptr->messageId);
-            fontDrawText(dest + pitch * (fontGetLineHeight() * index + 42) + 42, msg, pitch - 84, pitch, color);
-        }
+    switch (type) {
+    case PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE:
+        return partyMemberSupportsAreaAttackMode(gGameDialogSpeaker, value);
+    case PARTY_MEMBER_CUSTOMIZATION_OPTION_RUN_AWAY_MODE:
+        return partyMemberSupportsRunAwayMode(gGameDialogSpeaker, value);
+    case PARTY_MEMBER_CUSTOMIZATION_OPTION_BEST_WEAPON:
+        return partyMemberSupportsBestWeapon(gGameDialogSpeaker, value);
+    case PARTY_MEMBER_CUSTOMIZATION_OPTION_DISTANCE:
+        return partyMemberSupportsDistance(gGameDialogSpeaker, value);
+    case PARTY_MEMBER_CUSTOMIZATION_OPTION_ATTACK_WHO:
+        return partyMemberSupportsAttackWho(gGameDialogSpeaker, value);
+    case PARTY_MEMBER_CUSTOMIZATION_OPTION_CHEM_USE:
+        return partyMemberSupportsChemUse(gGameDialogSpeaker, value);
     }
+    return false;
 }
 
 // 0x449FC0
-int _gdCustomSelect(int a1)
+int _gdCustomSelect(int option)
 {
-    int oldFont = fontGetCurrent();
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 419, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        return -1;
-    }
-
-    int backgroundFrmWidth = backgroundFrmImage.getWidth();
-    int backgroundFrmHeight = backgroundFrmImage.getHeight();
-
-    int selectWindowX = (screenGetWidth() - backgroundFrmWidth) / 2;
-    int selectWindowY = (screenGetHeight() - backgroundFrmHeight) / 2;
-    int win = windowCreate(selectWindowX, selectWindowY, backgroundFrmWidth, backgroundFrmHeight, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    constexpr int width = 500;
+    constexpr int height = 374;
+    constexpr int selectEvent = 2200;
+    const int x = (screenGetWidth() - width) / 2;
+    const int y = (screenGetHeight() - height) / 2;
+    const int win = windowCreate(x, y, width, height, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (win == -1) {
         return -1;
     }
 
-    unsigned char* windowBuffer = windowGetBuffer(win);
-    blitBufferToBuffer(backgroundFrmImage.getData(),
-        backgroundFrmWidth,
-        backgroundFrmHeight,
-        backgroundFrmWidth,
-        windowBuffer,
-        backgroundFrmWidth);
-
-    backgroundFrmImage.unlock();
-
-    int btn1 = buttonCreate(win, 70, 164, 14, 14, -1, -1, -1, KEY_RETURN, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
-    if (btn1 == -1) {
+    paintDialoguePanel(windowGetBuffer(win), width, height);
+    windowDrawText(win, kTacticsLabels[option], 440, 23, 21,
+        _colorTable[kDialogueTextColor] | 0x2000000);
+    std::array<MaineMenuButtonArt, 7> art;
+    if (maineMenuButton(win, {366, 321, 110, 39}, "Back", KEY_ESCAPE, art[6]) == -1) {
         windowDestroy(win);
         return -1;
     }
 
-    int btn2 = buttonCreate(win, 176, 163, 14, 14, -1, -1, -1, KEY_ESCAPE, _redButtonNormalFrmImage.getData(), _redButtonPressedFrmImage.getData(), nullptr, BUTTON_FLAG_TRANSPARENT);
-    if (btn2 == -1) {
-        windowDestroy(win);
-        return -1;
-    }
-
-    fontSetCurrent(103);
-
-    MessageListItem messageListItem;
-    const char* msg;
-
-    msg = getmsg(&gCustomMessageList, &messageListItem, a1);
-    fontDrawText(windowBuffer + backgroundFrmWidth * 15 + 40, msg, backgroundFrmWidth, backgroundFrmWidth, _colorTable[18979]);
-
-    msg = getmsg(&gCustomMessageList, &messageListItem, 10);
-    fontDrawText(windowBuffer + backgroundFrmWidth * 163 + 88, msg, backgroundFrmWidth, backgroundFrmWidth, _colorTable[18979]);
-
-    msg = getmsg(&gCustomMessageList, &messageListItem, 11);
-    fontDrawText(windowBuffer + backgroundFrmWidth * 162 + 193, msg, backgroundFrmWidth, backgroundFrmWidth, _colorTable[18979]);
-
-    int value = _custom_current_selected[a1];
-    _gdCustomSelectRedraw(windowBuffer, backgroundFrmWidth, a1, value);
-    windowRefresh(win);
-
-    int minX = selectWindowX + 42;
-    int minY = selectWindowY + 42;
-    int maxX = selectWindowX + backgroundFrmWidth - 42;
-    int maxY = selectWindowY + backgroundFrmHeight - 42;
-
-    bool done = false;
-    unsigned int v53 = 0;
-    while (!done) {
-        sharedFpsLimiter.mark();
-
-        int keyCode = inputGetInput();
-        if (keyCode != -1) {
-            if (keyCode == KEY_CTRL_Q || keyCode == KEY_CTRL_X || keyCode == KEY_F10) {
-                showQuitConfirmationDialog();
-            }
-
-            if (_game_user_wants_to_quit != 0) {
-                break;
-            }
-
-            if (keyCode == KEY_RETURN) {
-                STRUCT_5189E4* ptr = &(_custom_settings[a1][value]);
-                _custom_current_selected[a1] = value;
-                _gdCustomUpdateSetting(a1, ptr->value);
-                done = true;
-            } else if (keyCode == KEY_ESCAPE) {
-                done = true;
-            } else if (keyCode == -2) {
-                if ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_UP) != 0) {
-                    // No need to use mouseHitTestInWindow as these values are already
-                    // in screen coordinates.
-                    if (_mouse_click_in(minX, minY, maxX, maxY)) {
-                        int mouseX;
-                        int mouseY;
-                        mouseGetPosition(&mouseX, &mouseY);
-
-                        int lineHeight = fontGetLineHeight();
-                        int newValue = (mouseY - minY) / lineHeight;
-                        if (newValue < 6) {
-                            unsigned int timestamp = getTicks();
-                            if (newValue == value) {
-                                if (getTicksBetween(timestamp, v53) < 250) {
-                                    _custom_current_selected[a1] = newValue;
-                                    _gdCustomUpdateSetting(a1, newValue);
-                                    done = true;
-                                }
-                            } else {
-                                STRUCT_5189E4* ptr = &(_custom_settings[a1][newValue]);
-                                if (ptr->messageId != -1) {
-                                    bool enabled = false;
-                                    switch (a1) {
-                                    case PARTY_MEMBER_CUSTOMIZATION_OPTION_AREA_ATTACK_MODE:
-                                        enabled = partyMemberSupportsAreaAttackMode(gGameDialogSpeaker, ptr->value);
-                                        break;
-                                    case PARTY_MEMBER_CUSTOMIZATION_OPTION_RUN_AWAY_MODE:
-                                        enabled = partyMemberSupportsRunAwayMode(gGameDialogSpeaker, ptr->value);
-                                        break;
-                                    case PARTY_MEMBER_CUSTOMIZATION_OPTION_BEST_WEAPON:
-                                        enabled = partyMemberSupportsBestWeapon(gGameDialogSpeaker, ptr->value);
-                                        break;
-                                    case PARTY_MEMBER_CUSTOMIZATION_OPTION_DISTANCE:
-                                        enabled = partyMemberSupportsDistance(gGameDialogSpeaker, ptr->value);
-                                        break;
-                                    case PARTY_MEMBER_CUSTOMIZATION_OPTION_ATTACK_WHO:
-                                        enabled = partyMemberSupportsAttackWho(gGameDialogSpeaker, ptr->value);
-                                        break;
-                                    case PARTY_MEMBER_CUSTOMIZATION_OPTION_CHEM_USE:
-                                        enabled = partyMemberSupportsChemUse(gGameDialogSpeaker, ptr->value);
-                                        break;
-                                    }
-
-                                    if (enabled) {
-                                        value = newValue;
-                                        _gdCustomSelectRedraw(windowBuffer, backgroundFrmWidth, a1, newValue);
-                                        windowRefresh(win);
-                                    }
-                                }
-                            }
-                            v53 = timestamp;
-                        }
-                    }
-                }
-            }
+    std::array<bool, 6> supported{};
+    const auto& settings = _custom_settings[option];
+    MessageListItem message;
+    for (int index = 0; index < static_cast<int>(supported.size()); ++index) {
+        const auto& entry = settings[index];
+        if (entry.messageId == -1) {
+            continue;
         }
+        const char* text = getmsg(&gCustomMessageList, &message, entry.messageId);
+        char label[180];
+        snprintf(label, sizeof(label), "%s%s",
+            entry.value == _custom_current_selected[option] ? "Current: " : "", text);
+        const int button = maineMenuButton(win, {23, 51 + index * 44, 454, 40},
+            label, selectEvent + index, art[index]);
+        if (button == -1) {
+            windowDestroy(win);
+            return -1;
+        }
+        supported[index] = partyMemberSupportsTacticsOption(option, entry.value);
+        if (!supported[index]) {
+            buttonDisable(button);
+        }
+    }
 
+    windowRefresh(win);
+    while (true) {
+        sharedFpsLimiter.mark();
+        const int key = inputGetInput();
+        if (key == KEY_CTRL_Q || key == KEY_CTRL_X || key == KEY_F10) {
+            showQuitConfirmationDialog();
+        }
+        if (_game_user_wants_to_quit || key == KEY_ESCAPE || key == KEY_RETURN) {
+            break;
+        }
+        const int index = key - selectEvent;
+        if (index >= 0 && index < static_cast<int>(supported.size()) && supported[index]) {
+            const int value = settings[index].value;
+            _gdCustomUpdateSetting(option, value);
+            _custom_current_selected[option] = value;
+            break;
+        }
         renderPresent();
         sharedFpsLimiter.throttle();
     }
 
     windowDestroy(win);
-    fontSetCurrent(oldFont);
     return 0;
 }
 
@@ -4275,100 +3796,61 @@ void gameDialogBarterButtonUpMouseUp(int btn, int keyCode)
 // 0x44A62C
 int _gdialog_window_create()
 {
-    const int screenWidth = GAME_DIALOG_WINDOW_WIDTH;
-
     if (_gdialog_window_created) {
         return -1;
     }
 
-    for (int index = 0; index < 9; index++) {
-        _gdialog_buttons[index] = -1;
-    }
-
-    FrmImage backgroundFrmImage;
-    // 389 - di_talkp.frm - dialog screen subwindow (party members)
-    // 99 - di_talk.frm - dialog screen subwindow (NPC's)
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, gGameDialogSpeakerIsPartyMember ? 389 : 99, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
+    std::fill(std::begin(_gdialog_buttons), std::end(_gdialog_buttons), -1);
+    constexpr int width = GAME_DIALOG_WINDOW_WIDTH;
+    _dialogue_subwin_len = kTalkPanelHeight;
+    const int x = (screenGetWidth() - width) / 2;
+    const int y = (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2
+        + GAME_DIALOG_WINDOW_HEIGHT - kTalkPanelHeight;
+    gGameDialogWindow = windowCreate(x, y, width, kTalkPanelHeight, 256, WINDOW_DONT_MOVE_TOP);
+    if (gGameDialogWindow == -1) {
         return -1;
     }
 
-    unsigned char* backgroundFrmData = backgroundFrmImage.getData();
-    if (backgroundFrmData != nullptr) {
-        _dialogue_subwin_len = backgroundFrmImage.getHeight();
+    gDialogTalkBackground.resize(width * kTalkPanelHeight);
+    paintDialoguePanel(gDialogTalkBackground.data(), width, kTalkPanelHeight);
+    auto* pixels = windowGetBuffer(gGameDialogWindow);
+    auto* parent = windowGetBuffer(gGameDialogBackgroundWindow);
+    const int offset = width * (GAME_DIALOG_WINDOW_HEIGHT - kTalkPanelHeight);
+    blitBufferToBuffer(parent + offset, width, kTalkPanelHeight, width, pixels, width);
 
-        int dialogSubwindowX = (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
-        int dialogSubwindowY = (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2 + GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len;
-        gGameDialogWindow = windowCreate(dialogSubwindowX, dialogSubwindowY, screenWidth, _dialogue_subwin_len, 256, WINDOW_DONT_MOVE_TOP);
-        if (gGameDialogWindow != -1) {
+    if (_dialogue_just_started) {
+        windowRefresh(gGameDialogBackgroundWindow);
+    }
+    _gdialog_scroll_subwin(gGameDialogWindow, true, gDialogTalkBackground.data(), pixels,
+        nullptr, kTalkPanelHeight, _dialogue_just_started != 0);
+    _dialogue_just_started = 0;
 
-            unsigned char* windowBuf = windowGetBuffer(gGameDialogWindow);
-            unsigned char* bgWindowBuf = windowGetBuffer(gGameDialogBackgroundWindow);
-            // TODO: Not sure about offsets.
-            blitBufferToBuffer(bgWindowBuf + screenWidth * (GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len), screenWidth, _dialogue_subwin_len, screenWidth, windowBuf, screenWidth);
-
-            if (_dialogue_just_started) {
-                windowRefresh(gGameDialogBackgroundWindow);
-                _gdialog_scroll_subwin(gGameDialogWindow, true, backgroundFrmData, windowBuf, nullptr, _dialogue_subwin_len, true);
-                _dialogue_just_started = 0;
-            } else {
-                _gdialog_scroll_subwin(gGameDialogWindow, true, backgroundFrmData, windowBuf, nullptr, _dialogue_subwin_len, false);
-            }
-
-            // These buffers follow the dialogue window's button lifetime.
-            static std::array<MaineMenuButtonArt, 3> dialogueArt;
-            // BARTER/TRADE
-            _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {590, 33, 47, 29}, "Trade", -1, dialogueArt[0]);
-            if (_gdialog_buttons[0] != -1) {
-                buttonSetMouseCallbacks(_gdialog_buttons[0], nullptr, nullptr, nullptr, gameDialogBarterButtonUpMouseUp);
-                buttonSetCallbacks(_gdialog_buttons[0], _gsound_med_butt_press, _gsound_med_butt_release);
-
-                // di_rest1.frm - dialog rest button up
-                int upFid = buildFid(OBJ_TYPE_INTERFACE, 97, 0, 0, 0);
-                if (_reviewButtonNormalFrmImage.lock(upFid)) {
-                    // di_rest2.frm - dialog rest button down
-                    int downFid = buildFid(OBJ_TYPE_INTERFACE, 98, 0, 0, 0);
-                    if (_reviewButtonPressedFrmImage.lock(downFid)) {
-                        // REVIEW
-                        _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {13, 154, 59, 29}, "Review", -1, dialogueArt[1]);
-                        if (_gdialog_buttons[1] != -1) {
-                            buttonSetMouseCallbacks(_gdialog_buttons[1], nullptr, nullptr, nullptr, gameDialogReviewButtonOnMouseUp);
-
-                            if (!gGameDialogSpeakerIsPartyMember) {
-                                _gdialog_window_created = true;
-                                return 0;
-                            }
-
-                            // COMBAT CONTROL
-                            _gdialog_buttons[2] = maineMenuButton(gGameDialogWindow, {590, 108, 47, 29}, "Party", -1, dialogueArt[2]);
-                            if (_gdialog_buttons[2] != -1) {
-                                buttonSetMouseCallbacks(_gdialog_buttons[2], nullptr, nullptr, nullptr, gameDialogCombatControlButtonOnMouseUp);
-                                buttonSetCallbacks(_gdialog_buttons[2], _gsound_med_butt_press, _gsound_med_butt_release);
-
-                                _gdialog_window_created = true;
-                                return 0;
-                            }
-
-                            buttonDestroy(_gdialog_buttons[1]);
-                            _gdialog_buttons[1] = -1;
-                        }
-
-                        _reviewButtonPressedFrmImage.unlock();
-                    }
-
-                    _reviewButtonNormalFrmImage.unlock();
-                }
-
-                buttonDestroy(_gdialog_buttons[0]);
-                _gdialog_buttons[0] = -1;
-            }
-
-            windowDestroy(gGameDialogWindow);
-            gGameDialogWindow = -1;
-        }
+    static std::array<MaineMenuButtonArt, 3> art;
+    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {535, 37, 91, 42}, "Trade", -1, art[0]);
+    _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {14, 119, 91, 42}, "Review", -1, art[1]);
+    if (gGameDialogSpeakerIsPartyMember) {
+        _gdialog_buttons[2] = maineMenuButton(gGameDialogWindow, {535, 119, 91, 42}, "Party", -1, art[2]);
+    }
+    if (_gdialog_buttons[0] == -1 || _gdialog_buttons[1] == -1
+        || (gGameDialogSpeakerIsPartyMember && _gdialog_buttons[2] == -1)) {
+        windowDestroy(gGameDialogWindow);
+        gGameDialogWindow = -1;
+        std::fill(std::begin(_gdialog_buttons), std::end(_gdialog_buttons), -1);
+        return -1;
+    }
+    buttonSetMouseCallbacks(_gdialog_buttons[0], nullptr, nullptr, nullptr, gameDialogBarterButtonUpMouseUp);
+    buttonSetMouseCallbacks(_gdialog_buttons[1], nullptr, nullptr, nullptr, gameDialogReviewButtonOnMouseUp);
+    if (gGameDialogSpeakerIsPartyMember) {
+        buttonSetMouseCallbacks(_gdialog_buttons[2], nullptr, nullptr, nullptr, gameDialogCombatControlButtonOnMouseUp);
     }
 
-    return -1;
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    windowDrawText(gGameDialogWindow, "Responses", 393, 136, 20, _colorTable[kDialogueTextColor] | 0x2000000);
+    fontSetCurrent(oldFont);
+    windowRefresh(gGameDialogWindow);
+    _gdialog_window_created = true;
+    return 0;
 }
 
 // 0x44A9D8
@@ -4378,39 +3860,24 @@ void _gdialog_window_destroy()
         return;
     }
 
-    for (int index = 0; index < 9; index++) {
-        buttonDestroy(_gdialog_buttons[index]);
-        _gdialog_buttons[index] = -1;
+    for (int& button : _gdialog_buttons) {
+        if (button != -1) {
+            buttonDestroy(button);
+            button = -1;
+        }
     }
-
-    _reviewButtonNormalFrmImage.unlock();
-    _reviewButtonPressedFrmImage.unlock();
-
-    int offset = (GAME_DIALOG_WINDOW_WIDTH) * (480 - _dialogue_subwin_len);
-    unsigned char* backgroundWindowBuffer = windowGetBuffer(gGameDialogBackgroundWindow) + offset;
-
-    int frmId;
-    if (gGameDialogSpeakerIsPartyMember) {
-        // di_talkp.frm - dialog screen subwindow (party members)
-        frmId = 389;
-    } else {
-        // di_talk.frm - dialog screen subwindow (NPC's)
-        frmId = 99;
+    const int offset = GAME_DIALOG_WINDOW_WIDTH * (GAME_DIALOG_WINDOW_HEIGHT - kTalkPanelHeight);
+    auto* parent = windowGetBuffer(gGameDialogBackgroundWindow);
+    auto* pixels = windowGetBuffer(gGameDialogWindow);
+    if (parent != nullptr) {
+        _gdialog_scroll_subwin(gGameDialogWindow, false, gDialogTalkBackground.data(), pixels,
+            parent + offset, kTalkPanelHeight);
     }
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, frmId, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
-        _gdialog_scroll_subwin(gGameDialogWindow, false, backgroundFrmImage.getData(), windowBuffer, backgroundWindowBuffer, _dialogue_subwin_len);
-        windowDestroy(gGameDialogWindow);
-        _gdialog_window_created = 0;
-        gGameDialogWindow = -1;
-    }
+    windowDestroy(gGameDialogWindow);
+    gGameDialogWindow = -1;
+    _gdialog_window_created = false;
 }
 
-// NOTE: Inlined.
-//
 // 0x44AAD8
 static int talk_to_create_background_window()
 {
@@ -4454,33 +3921,14 @@ int gameDialogWindowRenderBackground()
 // 0x44ABA8
 int _talkToRefreshDialogWindowRect(Rect* rect)
 {
-    int frmId;
-    if (gGameDialogSpeakerIsPartyMember) {
-        // di_talkp.frm - dialog screen subwindow (party members)
-        frmId = 389;
-    } else {
-        // di_talk.frm - dialog screen subwindow (NPC's)
-        frmId = 99;
-    }
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, frmId, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
+    auto* pixels = windowGetBuffer(gGameDialogWindow);
+    if (pixels == nullptr || !_gdialog_window_created || gDialogTalkBackground.empty()) {
         return -1;
     }
-
-    int offset = 640 * rect->top + rect->left;
-
-    unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
-    blitBufferToBuffer(backgroundFrmImage.getData() + offset,
-        rect->right - rect->left,
-        rect->bottom - rect->top,
-        GAME_DIALOG_WINDOW_WIDTH,
-        windowBuffer + offset,
-        GAME_DIALOG_WINDOW_WIDTH);
-
-    windowRefreshRect(gGameDialogWindow, rect);
-
+    const int offset = GAME_DIALOG_WINDOW_WIDTH * rect->top + rect->left;
+    blitBufferToBuffer(gDialogTalkBackground.data() + offset,
+        rectGetWidth(rect), rectGetHeight(rect), GAME_DIALOG_WINDOW_WIDTH,
+        pixels + offset, GAME_DIALOG_WINDOW_WIDTH);
     return 0;
 }
 
@@ -4669,39 +4117,6 @@ static void gameDialogHighlightsExit()
 
     _upperHighlightFrmImage.unlock();
     _lowerHighlightFrmImage.unlock();
-}
-
-static void gameDialogRedButtonsInit()
-{
-    // di_rdbt2.frm - dialog red button up
-    int normalFid = buildFid(OBJ_TYPE_INTERFACE, 96, 0, 0, 0);
-    if (!_redButtonNormalFrmImage.lock(normalFid)) {
-        gameDialogRedButtonsExit();
-    }
-
-    // di_rdbt1.frm - dialog red button down
-    int pressedFid = buildFid(OBJ_TYPE_INTERFACE, 95, 0, 0, 0);
-    if (!_redButtonPressedFrmImage.lock(pressedFid)) {
-        gameDialogRedButtonsExit();
-        return;
-    }
-
-    const auto replace = [](FrmImage& image, MaineButtonState state) {
-        auto* pixels = image.getData();
-        const int width = image.getWidth();
-        const int height = image.getHeight();
-        if (!pixels || width < 1 || height < 1) return;
-        std::fill_n(pixels, width * height, 0);
-        mainePaintButton(pixels, width, height, state);
-    };
-    replace(_redButtonNormalFrmImage, MaineButtonState::Normal);
-    replace(_redButtonPressedFrmImage, MaineButtonState::Pressed);
-}
-
-static void gameDialogRedButtonsExit()
-{
-    _redButtonNormalFrmImage.unlock();
-    _redButtonPressedFrmImage.unlock();
 }
 
 } // namespace fallout

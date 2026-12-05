@@ -1,4 +1,12 @@
-# Maine Frozen Wasteland — resume here, 2026-12-04 evening
+# Maine Frozen Wasteland — resume here
+
+## Dialogue and companion tactics
+
+The dialogue response area and side controls now use Maine's painted panels and separate Trade, Review, and Party controls. Conversation Log uses a wider transcript, Earlier and Later controls, mouse-wheel scrolling, and clear speaker labels. The stock talking-head viewport remains in use. Dialogue replies use distinct touch event IDs and larger hit areas for visible answers. The original keyboard shortcuts and script callbacks remain wired.
+
+The companion control screen has larger Back, Trade, Best Weapon, and Best Armor controls. Companion Tactics uses two columns with the current values shown next to their controls. Its picker uses full-row buttons, disables settings the companion does not support, and passes the stored AI value through the existing setter. Check the companion's displayed choice, close and reopen the panel, and verify the same selection is shown. The disposition art in the companion control screen still needs an original artwork pass.
+
+Validation here includes native dialogue syntax compilation with SDL 2.26.1 headers, the portable C++ tests, and the 37-district, NPC and artwork audits. The Android workflow runs the JDK importer checks and builds the APK. On hardware, verify a complete conversation, paged reply, dialogue choice, review scroll and Back, companion tactics, then barter and return to the map.
 
 ## Merchant and companion trading
 
