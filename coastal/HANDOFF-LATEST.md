@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Inventory drag feedback and shop directions
+
+The source inventory slot gets an amber outline while an item is held. This uses the existing drag index, so the outline clears on redraw after drop or cancel. Kittery and Portland traders explain their different supplies and three-day restock, and Quinn Dyer points travelers toward Casey Frost at the docks. The previous terrain, restock and Android input build passed preflight, ARM64 compilation and signature verification in [run 47533775463](https://github.com/me1983jt/RPG/actions/runs/47533775463).
+
 ## Coastal terrain, stock and Android touch
 
 Outdoor pavement at Kittery's yard blends with grit. Portland port hardstand picks up worn timber tones, and Old Orchard Beach boardwalk wood blends with snow. This pass uses existing projected textures. Scenery and buildings retain their existing artwork.

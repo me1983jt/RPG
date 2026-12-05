@@ -1504,6 +1504,12 @@ static void _display_target_inventory(int stackOffset, int dragSlotIndex, Invent
 // 0x4705A0
 static void _display_inventory_info(Object* item, int quantity, unsigned char* dest, int pitch, bool isDragged)
 {
+    if (isDragged) {
+        const unsigned char amber = _colorTable[(26 << 10) | (19 << 5) | 8];
+        bufferDrawRect(dest - pitch - 1, pitch, 0, 0, INVENTORY_SLOT_WIDTH_PAD + 1,
+            INVENTORY_SLOT_HEIGHT_PAD + 1, amber);
+    }
+
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
 
