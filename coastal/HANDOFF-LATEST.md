@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Compact HUD and combat controls
+
+Combat actions now sit above equipment on the right. End Turn has a larger painted face, and companion cards sit above this area. The navigation rail starts folded until opened. The minimap keeps date and time visible and gives a pinned destination its own cyan line. Verify the 640×480 layout with four companions and combat active, plus navigation, pin visibility, and touch targets on Android.
+
 ## Save backups and HUD readability
 
 The Android launch menu can export save slots to a ZIP and restore into empty default save storage after game-data setup. This preserves slot files and companion prototypes. Restore stages and validates paths and headers before publication. Existing saves are protected. Custom master patch directories are outside the backup scope. Keep the export on shared storage before uninstalling an older build.

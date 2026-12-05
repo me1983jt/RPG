@@ -189,6 +189,9 @@ static bool gIndicatorBarIsVisible;
 
 constexpr int kEquipmentWidth = 188;
 constexpr int kEquipmentHeight = 67;
+constexpr int kCombatActionHeight = 46;
+constexpr int kEndTurnWidth = 144;
+constexpr int kEndFightWidth = 100;
 
 // intface_init
 // 0x45D880
@@ -197,8 +200,8 @@ using HudButtonArt = std::array<std::array<unsigned char, Width * Height>, 3>;
 
 static HudButtonArt<kEquipmentWidth, kEquipmentHeight> gEquipmentArt;
 static HudButtonArt<84, 36> gCombatStartArt;
-static HudButtonArt<84, 36> gEndTurnButtonArt;
-static HudButtonArt<84, 36> gEndCombatButtonArt;
+static HudButtonArt<kEndTurnWidth, kCombatActionHeight> gEndTurnButtonArt;
+static HudButtonArt<kEndFightWidth, kCombatActionHeight> gEndCombatButtonArt;
 static int gMaineEquipmentControlsWindow = -1;
 static int gMaineCombatStartWindow = -1;
 static int gMaineCombatWindow = -1;
@@ -211,7 +214,7 @@ static int gMaineMinimapWindow = -1;
 static int gMaineMinimapButton = -1;
 static int gMaineVitalsWindow = -1;
 constexpr int kHudMapSize = 96;
-constexpr int kHudMapHeight = kHudMapSize + 43;
+constexpr int kHudMapHeight = kHudMapSize + 56;
 constexpr int kHudShortcutWidth = 80;
 constexpr int kHudShortcutHeight = 6 * 44;
 constexpr int kHudGap = 6;
@@ -338,7 +341,7 @@ static void maineHudRenderCompanions()
         auto& card = gMaineCompanionCards[cardIndex];
         if (card.window == -1) {
             const int x = screenGetWidth() - kHudMargin - (cardIndex + 1) * cardWidth - cardIndex * kHudGap;
-            const int y = screenGetHeight() - 74 - cardHeight - kHudMargin - kHudGap;
+            const int y = screenGetHeight() - kEquipmentHeight - kCombatActionHeight - cardHeight - kHudMargin - 2 * kHudGap;
             card.window = windowCreate(x, y, cardWidth, cardHeight, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
             if (card.window == -1) {
                 continue;
@@ -655,8 +658,12 @@ static void maineHudRefreshMap()
             pitch - 10, pitch, rgb(29, 26, 19));
         fontDrawText(conditions + (4 + lineHeight) * pitch + 5, date,
             pitch - 10, pitch, rgb(29, 26, 19));
-        fontDrawText(conditions + (4 + 2 * lineHeight) * pitch + 5, mainePinnedDestination() ? mainePinnedDestination() : gameTimeGetTimeString(),
+        fontDrawText(conditions + (4 + 2 * lineHeight) * pitch + 5, gameTimeGetTimeString(),
             pitch - 10, pitch, rgb(29, 26, 19));
+        if (const char* pin = mainePinnedDestination()) {
+            fontDrawText(conditions + (5 + 3 * lineHeight) * pitch + 5, pin,
+                pitch - 10, pitch, rgb(15, 27, 25));
+        }
     }
     fontSetCurrent(oldFont);
     windowRefresh(gMaineMinimapWindow);
@@ -737,21 +744,24 @@ int interfaceInit()
     const int bottom = screenGetHeight() - kHudMargin;
     const int equipmentX = screenGetWidth() - kHudMargin - 64 - kHudGap - kEquipmentWidth;
     const int equipmentY = bottom - kEquipmentHeight;
-    const int contextY = bottom - 74 - kHudGap - 36;
+    const int contextY = equipmentY - kHudGap - kCombatActionHeight;
+    const int contextWidth = kEndTurnWidth + kHudGap + kEndFightWidth;
+    const int contextX = screenGetWidth() - kHudMargin - contextWidth;
     constexpr int panelFlags = WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP;
 
     gInterfaceBarWindow = windowCreate(equipmentX, equipmentY, kEquipmentWidth, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
     gMaineEquipmentControlsWindow = windowCreate(equipmentX + kEquipmentWidth + kHudGap,
         equipmentY, 64, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
-    gMaineCombatStartWindow = windowCreate(kHudMargin, contextY, 84, 36, rgb(5, 4, 3), panelFlags);
-    gMaineCombatWindow = windowCreate(kHudMargin, contextY, 174, 36, rgb(5, 4, 3), panelFlags);
+    gMaineCombatStartWindow = windowCreate(screenGetWidth() - kHudMargin - 84,
+        equipmentY - kHudGap - 36, 84, 36, rgb(5, 4, 3), panelFlags);
+    gMaineCombatWindow = windowCreate(contextX, contextY, contextWidth, kCombatActionHeight, rgb(5, 4, 3), panelFlags);
     if (gInterfaceBarWindow == -1 || gMaineEquipmentControlsWindow == -1
         || gMaineCombatStartWindow == -1 || gMaineCombatWindow == -1) {
         return intface_fatal_error(-1);
     }
 
     const int minimapX = screenGetWidth() - kHudMapSize - kHudMargin;
-    gMaineNavigationExpanded = true;
+    gMaineNavigationExpanded = false;
     gMaineNavigationToggleWindow = windowCreate(kHudMargin, kHudMargin,
         kHudShortcutWidth, 44, rgb(5, 5, 4), WINDOW_HIDDEN);
     if (gMaineNavigationToggleWindow == -1) {
@@ -833,8 +843,8 @@ int interfaceInit()
     gChangeHandsButton = maineHudButton<64, 32>(0, 0, "SWAP", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
     gMaineItemModeButton = maineHudButton<64, 32>(0, 35, "MODE", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
     gMaineCombatStartButton = maineHudButton<84, 36>(0, 0, "COMBAT", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true);
-    gEndTurnButton = maineHudButton<84, 36>(0, 0, "END TURN", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow);
-    gEndCombatButton = maineHudButton<84, 36>(90, 0, "END FIGHT", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
+    gEndTurnButton = maineHudButton<kEndTurnWidth, kCombatActionHeight>(0, 0, "END TURN", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow, true);
+    gEndCombatButton = maineHudButton<kEndFightWidth, kCombatActionHeight>(kEndTurnWidth + kHudGap, 0, "END FIGHT", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
     if (gChangeHandsButton == -1 || gMaineItemModeButton == -1 || gMaineCombatStartButton == -1
         || gEndTurnButton == -1 || gEndCombatButton == -1) {
         return intface_fatal_error(-1);
