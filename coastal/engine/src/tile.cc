@@ -1731,6 +1731,9 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
             && mapName[1] >= '1' && mapName[1] <= '5') {
             blend = ::maine::floor_library::yorkPavement(blend, fid & 0xFFF, gx, gy, seed);
         }
+        if (!indoor && (family == 4 || family == 5 || family == 7)) {
+            blend = ::maine::floor_library::coastalPavement(blend, mapName, family, fid & 0xFFF, gx, gy, seed);
+        }
         replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement, frameWidth, frameHeight, _cmap, _mappedColor, _colorTable, blend.second, blend.weight);
         if (replaced) floorPixels = replacement;
     }

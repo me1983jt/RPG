@@ -90,6 +90,21 @@ inline Blend yorkPavement(Blend base, int id, unsigned x, unsigned y, unsigned s
  if (wear < 95) base.second = ranges[4][0] + (base.second - ranges[4][0] + 1) % ranges[4][1];
  return base;
 }
+inline Blend coastalPavement(Blend base, std::string_view name, int material, int id,
+    unsigned x, unsigned y, unsigned seed)
+{
+ const int weather = snowField(x, y, seed ^ 0x62f319edu);
+ if (name.substr(0, 2) == "k1" && material == 4 && weather < 135) {
+  return {base.first, variant(2, y * 100 + x, id), (135 - weather) / 2};
+ }
+ if (name.substr(0, 2) == "p1" && material == 5 && weather > 115) {
+  return {base.first, variant(7, y * 100 + x, id), std::min(185, (weather - 115) * 2)};
+ }
+ if (name.substr(0, 3) == "oob" && material == 7 && weather > 120) {
+  return {base.first, variant(1, y * 100 + x, id), std::min(150, (weather - 120) * 2)};
+ }
+ return base;
+}
 inline int mixColor(int a,int b,int w){int c=0;for(int shift=0;shift<=10;shift+=5)c|=((((a>>shift)&31)*(256-w)+((b>>shift)&31)*w+128)/256)<<shift;return c;}
 inline bool render(int index,const unsigned char* native,unsigned char* out,int w,int h,const unsigned char* pal,const unsigned char* mapped,const unsigned char* table,int second=-1,int weight=0){
  if(index<0||index>=600||!native||!out||!pal||!mapped||!table||w!=80||h!=36)return false;

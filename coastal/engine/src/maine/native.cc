@@ -43,6 +43,7 @@ static bool clockError=false;
 using Trail = std::array<char, 5000>;
 static std::map<int, Trail> trails;
 static unsigned travelFlags;
+static std::array<unsigned, 2> merchantStockDay{};
 static int currentDistrict = -1;
 static int previousDistrict = -1;
 int mainePreviousDistrict() { return previousDistrict; }
@@ -81,19 +82,41 @@ void maineRecordLead(int pid)
 }
 bool maineStockTrader(Object* trader)
 {
-    const unsigned bit = trader->pid == 16777755 ? 1u << 8
-        : trader->pid == 16777792 ? 1u << 9 : 0;
-    if (!bit) return false;
-    if (!(travelFlags & bit)) {
-        Object* stock = nullptr;
-        const int supply = trader->pid == 16777755 ? PROTO_ID_STIMPACK : PROTO_ID_RADAWAY;
-        if (objectCreateWithFidPid(&stock, -1, supply) == -1) return false;
-        if (itemAdd(trader, stock, 4) == -1) {
-            objectDestroy(stock, nullptr);
-            return false;
-        }
-        travelFlags |= bit;
+    const int merchant = trader->pid == 16777755 ? 0 : trader->pid == 16777792 ? 1 : -1;
+    if (merchant < 0) return false;
+    const unsigned bit = 1u << (8 + merchant);
+    const unsigned day = 1 + gameTimeGetTime() / (24u * GAME_TIME_TICKS_PER_HOUR);
+    auto& last = merchantStockDay[merchant];
+    if ((travelFlags & bit) && last == 0) {
+        // TRV1 recorded an initial stock grant but did not keep a date.
+        last = day;
+        return true;
     }
+    if (last != 0 && (day < last || day - last < 3)) return true;
+
+    struct Stock { int pid; int limit; };
+    static constexpr Stock supplies[][3] = {
+        {{PROTO_ID_STIMPACK, 4}, {PROTO_ID_FLARE, 6}, {PROTO_ID_MONEY, 100}},
+        {{PROTO_ID_RADAWAY, 4}, {PROTO_ID_GEIGER_COUNTER_I, 1}, {PROTO_ID_MONEY, 120}},
+    };
+    for (const auto& supply : supplies[merchant]) {
+        int present = 0;
+        const auto& inventory = trader->data.inventory;
+        for (int i = 0; i < inventory.length; ++i) {
+            if (inventory.items[i].item->pid == supply.pid) {
+                present += std::min(inventory.items[i].quantity, supply.limit - present);
+            }
+        }
+        if (present >= supply.limit) continue;
+        Object* stock = nullptr;
+        if (objectCreateWithFidPid(&stock, -1, supply.pid) == -1) return true;
+        if (itemAdd(trader, stock, supply.limit - present) == -1) {
+            objectDestroy(stock, nullptr);
+            return true;
+        }
+    }
+    travelFlags |= bit;
+    last = day;
     return true;
 }
 static void trackTravel()
@@ -213,7 +236,7 @@ bool maineChooseOrigin(){
     paletteFadeTo(gPaletteBlack);if(hidden)mouseHideCursor();fontSetCurrent(oldFont);return accepted;
 }
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
-void maineReset(){trails.clear();travelFlags=0;currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
+void maineReset(){trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
 void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());}}
 void maineUpdate(){trackTravel();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.
@@ -227,11 +250,12 @@ bool maineWriteSave(File* stream)
         auto data = maine::integration::frame(*session);
         std::string trailData;
         maine::integration::put32(trailData, travelFlags);
+        for (const auto day : merchantStockDay) maine::integration::put32(trailData, day);
         for (const auto& [key, trail] : trails) {
             maine::integration::put32(trailData, key);
             trailData.append(trail.data(), trail.size());
         }
-        data += "TRV1";
+        data += "TRV2";
         maine::integration::put32(data, maine::integration::checksum(trailData));
         data += trailData;
         return fileWrite(data.data(), 1, data.size(), stream) == data.size();
@@ -249,7 +273,7 @@ void maineReadSave(File* stream)
         if (pos < 0 || size < pos) throw std::runtime_error("save size");
         if (size == pos) return;
         constexpr size_t entrySize = 4 + Trail{}.size();
-        if (size - pos < 12 || size - pos > 16396 + 12 + trailLimit * entrySize) {
+        if (size - pos < 12 || size - pos > 16396 + 20 + trailLimit * entrySize) {
             throw std::runtime_error("extension size");
         }
         std::string data(size - pos, '\0');
@@ -259,15 +283,23 @@ void maineReadSave(File* stream)
         auto next = maine::integration::unframe(data.substr(0, end));
         if (next.absoluteHour != hour()) throw std::runtime_error("extension clock mismatch");
         if (end != data.size()) {
-            if (data.size() - end < 12 || data.compare(end, 4, "TRV1") != 0
-                || (data.size() - end - 12) % entrySize != 0) throw std::runtime_error("travel frame size");
+            const bool hasStockDates = data.compare(end, 4, "TRV2") == 0;
+            const size_t headerSize = hasStockDates ? 20 : 12;
+            if (data.size() - end < headerSize
+                || (!hasStockDates && data.compare(end, 4, "TRV1") != 0)
+                || (data.size() - end - headerSize) % entrySize != 0) throw std::runtime_error("travel frame size");
             const auto payload = data.substr(end + 8);
             if (maine::integration::checksum(payload) != maine::integration::get32(data, end + 4)) {
                 throw std::runtime_error("travel checksum");
             }
             travelFlags = maine::integration::get32(payload, 0);
+            if (hasStockDates) {
+                for (size_t i = 0; i < merchantStockDay.size(); ++i) {
+                    merchantStockDay[i] = maine::integration::get32(payload, 4 + 4 * i);
+                }
+            }
             std::map<int, Trail> loaded;
-            for (size_t offset = 4; offset < payload.size(); offset += entrySize) {
+            for (size_t offset = headerSize - 8; offset < payload.size(); offset += entrySize) {
                 const auto key = maine::integration::get32(payload, offset);
                 if (key >= trailLimit || loaded.count(key)) throw std::runtime_error("travel map key");
                 std::copy_n(payload.data() + offset + 4, Trail{}.size(), loaded[key].data());

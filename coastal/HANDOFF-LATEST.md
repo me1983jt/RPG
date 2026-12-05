@@ -1,5 +1,13 @@
 # Maine Frozen Wasteland — resume here
 
+## Coastal terrain, stock and Android touch
+
+Outdoor pavement at Kittery's yard blends with grit. Portland port hardstand picks up worn timber tones, and Old Orchard Beach boardwalk wood blends with snow. This pass uses existing projected textures. Scenery and buildings retain their existing artwork.
+
+The Kittery yard foreman and Portland dock trader have distinct inventory lists and top up to fixed quantities every three in-game days on conversation. TRV2 stores both stock dates, and reads TRV1 with a three-day wait starting at the first post-upgrade conversation for existing merchants.
+
+Gesture recognition allows more finger jitter and suppresses click events when a swipe exceeds the threshold before release. Android long-press begins at the touched item rather than the old cursor location. Android Back sends Escape to the active engine screen. Verify tapping and deliberate hold-and-drag on hardware, and check Back across nested panels and gameplay.
+
 ## Coastal exploration follow-up
 
 The travel journal now has All, Open and Reached filters and four entries per page. Three more leads connect the port to Congress Street, Wells to Ogunquit, and Ogunquit to Old Orchard Beach. Existing lead and merchant save bits retain their meanings. The local map has a button for its legend and uses the map registry filename when a destination has no localized title. Phone checks should include reaching a destination, filtering journal entries and tapping an exit with a missing title.

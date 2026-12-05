@@ -15,7 +15,7 @@ namespace fallout {
 #define MAX_TOUCHES 10
 
 #define TAP_MAXIMUM_DURATION 75
-#define PAN_MINIMUM_MOVEMENT 4
+#define PAN_MINIMUM_MOVEMENT 9
 #define LONG_PRESS_MINIMUM_DURATION 500
 
 struct TouchLocation {
@@ -40,6 +40,7 @@ struct Touch {
     TouchLocation currentLocation;
     Uint32 currentTimestamp;
     int phase;
+    bool movedBeyondTap;
 };
 
 static Touch touches[MAX_TOUCHES];
@@ -114,6 +115,7 @@ void touch_handle_start(SDL_TouchFingerEvent* event)
         touch->currentTimestamp = touch->startTimestamp;
         touch->currentLocation = touch->startLocation;
         touch->phase = TOUCH_PHASE_BEGAN;
+        touch->movedBeyondTap = false;
     }
 }
 
@@ -125,6 +127,8 @@ void touch_handle_move(SDL_TouchFingerEvent* event)
         touch->currentTimestamp = event->timestamp;
         touch->currentLocation.x = touchPixel(event->x, screenGetWidth());
         touch->currentLocation.y = touchPixel(event->y, screenGetHeight());
+        touch->movedBeyondTap |= std::abs(touch->currentLocation.x - touch->startLocation.x) >= PAN_MINIMUM_MOVEMENT
+            || std::abs(touch->currentLocation.y - touch->startLocation.y) >= PAN_MINIMUM_MOVEMENT;
         touch->phase = TOUCH_PHASE_MOVED;
     }
 }
@@ -137,6 +141,8 @@ void touch_handle_end(SDL_TouchFingerEvent* event)
         touch->currentTimestamp = event->timestamp;
         touch->currentLocation.x = touchPixel(event->x, screenGetWidth());
         touch->currentLocation.y = touchPixel(event->y, screenGetHeight());
+        touch->movedBeyondTap |= std::abs(touch->currentLocation.x - touch->startLocation.x) >= PAN_MINIMUM_MOVEMENT
+            || std::abs(touch->currentLocation.y - touch->startLocation.y) >= PAN_MINIMUM_MOVEMENT;
         touch->phase = TOUCH_PHASE_ENDED;
     }
 }
@@ -239,14 +245,16 @@ void touch_process_gesture()
             Uint32 endEarliestTimestamp = -1;
             Uint32 endLatestTimestamp = 0;
 
+            bool stationary = true;
             for (int index = 0; index < endedCount; index++) {
+                stationary &= !touches[ended[index]].movedBeyondTap;
                 startEarliestTimestamp = std::min(startEarliestTimestamp, touches[ended[index]].startTimestamp);
                 startLatestTimestamp = std::max(startLatestTimestamp, touches[ended[index]].startTimestamp);
                 endEarliestTimestamp = std::min(endEarliestTimestamp, touches[ended[index]].currentTimestamp);
                 endLatestTimestamp = std::max(endLatestTimestamp, touches[ended[index]].currentTimestamp);
             }
 
-            if (startLatestTimestamp - startEarliestTimestamp <= TAP_MAXIMUM_DURATION
+            if (stationary && startLatestTimestamp - startEarliestTimestamp <= TAP_MAXIMUM_DURATION
                 && endLatestTimestamp - endEarliestTimestamp <= TAP_MAXIMUM_DURATION) {
                 TouchLocation currentCentroid = touch_get_current_location_centroid(ended, endedCount);
 

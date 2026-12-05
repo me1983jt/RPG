@@ -32,4 +32,16 @@ int main() {
         }
     }
     assert(snow > 0 && asphalt > 0);
+    for (const auto name : {"k1yard.map", "p1port.map", "oob1.map"}) {
+        const int material = name[0] == 'k' ? 4 : name[0] == 'p' ? 5 : 7;
+        bool varied = false;
+        for (unsigned x = 0; x < 100; ++x) {
+            const auto base = terrainBlend(material, 18, false, false, x, 0, 42, 0, x);
+            const auto finish = coastalPavement(base, name, material, 18, x, 0, 42);
+            assert(finish.first == base.first);
+            assert(finish.weight >= 0 && finish.weight <= 255);
+            varied |= finish.second != base.second;
+        }
+        assert(varied);
+    }
 }

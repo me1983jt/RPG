@@ -417,6 +417,11 @@ void _mouse_info()
             if (gesture.state == kBegan) {
                 prevx = gesture.x;
                 prevy = gesture.y;
+#if defined(__ANDROID__)
+                if (gesture.type == kLongPress) {
+                    mouseGetPosition(&prevx, &prevy);
+                }
+#endif
             }
 
             if (gesture.type == kLongPress && gesture.state == kEnded) {
