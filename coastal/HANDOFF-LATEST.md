@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Winter building finish
+
+The exterior roof pass uses warm exposed roofing under patchy pale snow, with a darker ridge pattern. Wooden doors use alternating weathered plank tones while retaining cool hardware colors. Both finishes preserve native transparency and special palette indices. Verify roof joins and alternating door frames in York on Android.
+
 ## HUD reference artwork pass
 
 The left collapsible rail and vitals now use the packaged icons from the approved HUD reference. Each icon sits with a live text label, and the shortcuts keep their existing touch and keyboard actions. The health, AP and XP icons use the same colors and positions as their live meters. Device checks should cover font fit at 640×480, readability and button press feedback.

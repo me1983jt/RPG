@@ -21,18 +21,32 @@ inline bool apply(Finish f,unsigned char* pixels,std::size_t size,int w,int h,co
    int rr,gg,bb;
    if(f==Finish::woodDoor){ // Preserve cool metal hardware, brighten neutral/warm wood into weathered pine.
     if(b>r+2||g>r+2)continue;
-    int v=std::clamp(l+3,3,25);rr=v+2;gg=v;bb=v-3;
+    const int weather = j == 0 ? -2 : j == 2 ? 3 : 0;
+    int v=std::clamp(l+3+weather,3,25);rr=v+3;gg=v;bb=v-4;
    }else{ // Keep dark shingle grooves and add snow to exposed roof surface.
-    int v=j==0?std::clamp(l+4,4,24):std::clamp(17+l/2+(j==2?2:0),5,28);
-    rr=v;gg=v+1;bb=v+2;
+    if (j == 0) {
+     const int v = std::clamp(l, 4, 22);
+     rr = v + 5; gg = v - 1; bb = v - 3;
+    } else {
+     const int v = std::clamp(14 + l / 2 + (j == 2 ? 5 : 0), 5, 28);
+     rr = v; gg = v + 1; bb = v + 3;
+    }
    }
    auto q=snow_terrain::nearest(pal,mapped,std::clamp(rr,0,31),std::clamp(gg,0,31),std::clamp(bb,0,31));if(q)lut[j][i]=q;
   }
  }
  for(int y=0;y<h;++y)for(int x=0;x<w;++x){auto k=static_cast<std::size_t>(y)*w+x;int group=0;
   if(f==Finish::roof){ // Deterministic isometric roof pattern; actual tile seams need visual testing.
-   int u=x*9+y*20,v=x*9-y*20+720;int band=(v/45)%8;int stagger=(u/90+band*3)%7;
-   group=(band==0||stagger==0)?0:((band+stagger)%4==0?2:1);
+   const int ridge = (x * 9 - y * 20 + 720) / 45;
+   const int overlap = (x * 9 + y * 20) / 90;
+   const unsigned grain = static_cast<unsigned>(ridge / 2 + 1) * 374761393u
+       ^ static_cast<unsigned>(overlap / 2 + 1) * 668265263u;
+   const unsigned drift = (grain ^ (grain >> 13)) % 100;
+   group = ridge % 6 == 0 || drift < 42 ? 0 : drift > 78 ? 2 : 1;
+  } else if (f == Finish::woodDoor) {
+   const int plank = (x + 2) / 8;
+   const int bevel = (x + 2) % 8;
+   group = bevel == 0 ? 0 : bevel == 1 || (plank % 3 == 0 && y % 37 < 12) ? 2 : 1;
   }
   pixels[k]=lut[group][pixels[k]];
  }
