@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## York landmark artwork in the main menu
+
+The Android main menu now uses a split composition with an original York General Store illustration, large painted buttons, and a 32-bit artwork layer with indexed fallback. This introduces the landmark art in the game's live menu. District placement, collision, roof cutaways and the interior still need their own integration.
+
 ## Winter building finish
 
 The exterior roof pass uses warm exposed roofing under patchy pale snow, with a darker ridge pattern. Wooden doors use alternating weathered plank tones while retaining cool hardware colors. Both finishes preserve native transparency and special palette indices. Verify roof joins and alternating door frames in York on Android.

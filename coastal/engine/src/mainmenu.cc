@@ -119,9 +119,19 @@ int mainMenuWindowInit()
         fontDrawText(gMainMenuWindowBuffer + y * width + x, text, width - x - 12, width, color);
     };
     const auto cream = rgb(30, 27, 21);
-    const int buttonWidth = std::min(width / 2, 460);
+    static const auto yorkStore = [] {
+        std::vector<uint8_t> art(384 * 264 * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/landmarks/york-store.rgba", art)) art.clear();
+        return art;
+    }();
+    const bool showStore = !yorkStore.empty() && width <= 1024 && height <= 768;
+    const int buttonWidth = showStore ? std::min(width / 3, 314) : std::min(width / 2, 460);
     const int buttonHeight = std::clamp((height - 112) / MAIN_MENU_BUTTON_COUNT - 6, 44, 70);
-    const int x = (width - buttonWidth) / 2;
+    const int x = showStore ? 34 : (width - buttonWidth) / 2;
+    const int storeWidth = std::min(396, width - x - buttonWidth - 68);
+    const int storeHeight = storeWidth * 132 / 192;
+    const int storeX = (x + buttonWidth + width - storeWidth) / 2;
+    const int storeY = (height - storeHeight) / 2;
     // Keep artwork in the gaps between buttons. Text drawn afterward remains
     // visible through the compositor's native-pixel comparison.
     if (width <= 1024 && height <= 768) {
@@ -139,6 +149,14 @@ int mainMenuWindowInit()
                 0, 0, width, height, gMainMenuWindowBuffer, width,
                 ::maine::true_color_ui::wood, false, mask.data());
         }
+    }
+    if (showStore) {
+        auto* background = gMainMenuWindowBuffer + storeY * width + storeX;
+        mainePaintIndexedArtwork(background, storeWidth, storeHeight, width,
+            yorkStore, 384, 264, 0, 0);
+        ::maine::true_color_ui::loadArtwork(gMainMenuWindow, width, height,
+            storeX, storeY, storeWidth, storeHeight, background, width,
+            "maine/art/landmarks/york-store.rgba", nullptr, 192, 132);
     }
     fontSetCurrent(104);
     drawCentered("Maine Frozen Wasteland", 32, cream);
