@@ -533,12 +533,17 @@ static void renderHdWindows() {
     if (!pal || pal->ncolors<256) return;
     const auto* screen=static_cast<const uint8_t*>(gSdlSurface->pixels);
     Rect mouse; mouseGetRect(&mouse);
+    static ::maine::world_art::Surface uiSurface;
     for (const auto& entry : ::maine::hd_ui::layers) {
         int owner=entry.first; const auto& layer=entry.second;
         Window* win=windowGetWindow(owner);
         if (!win || !win->buffer || (win->flags & WINDOW_HIDDEN) || win->width!=layer.width || win->height!=layer.height) continue;
         int w=layer.width*2,h=layer.height*2;
-        std::vector<uint8_t> rgba(size_t(w)*h*4,0);
+        if (uiSurface.width != w || uiSurface.height != h) {
+            if (!uiSurface.resize(w,h)) continue;
+        }
+        auto& rgba = uiSurface.pixels;
+        std::fill(rgba.begin(),rgba.end(),uint8_t(0));
         bool any=false;
         for (const auto& cell : layer.cells) {
             int x=cell.first%layer.width,y=cell.first/layer.width;
