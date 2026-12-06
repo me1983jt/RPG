@@ -19,4 +19,16 @@ int main(){
  assert(composite(d.data(),d.size(),2,1,12,a,-1,0));
  assert(d[0]==120&&d[1]==70&&d[2]==20&&d[3]==255);
  for(int i=4;i<12;++i)assert(d[i]==20);
+ Surface surface;
+ assert(surface.resize(2,1));
+ std::vector<uint8_t> palette(768,0);
+ palette[3]=40;palette[4]=80;palette[5]=120;
+ const uint8_t indexed[]={1,0,99};
+ assert(surface.importIndexed(indexed,sizeof(indexed),3,palette.data(),palette.size()));
+ assert(surface.pixels[0]==40&&surface.pixels[1]==80&&surface.pixels[2]==120&&surface.pixels[3]==255);
+ assert(!surface.importIndexed(indexed,1,3,palette.data(),palette.size()));
+ assert(!surface.resize(0,1)&&surface.width==2);
+ assert(loadRGBA(1,1,{200,100,0,128},a));
+ assert(surface.draw(a,0,0));
+ assert(surface.pixels[0]==120&&surface.pixels[1]==90&&surface.pixels[2]==60);
 }
