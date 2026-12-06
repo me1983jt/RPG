@@ -793,6 +793,70 @@ static std::vector<CustomKarmaFolderDescription> gCustomKarmaFolderDescriptions;
 static std::vector<TownReputationEntry> gCustomTownReputationEntries;
 
 // Return -1 to open the detailed legacy sheet with the same edit session.
+// Paint the derived combat and travel stats on their own record page.
+static bool characterEditorShowDerivedRecord()
+{
+    constexpr int width = 584;
+    constexpr int height = 364;
+    constexpr int openLegacy = 18131;
+    const int win = windowCreate((screenGetWidth() - width) / 2,
+        (screenGetHeight() - height) / 2, width, height, _colorTable[0],
+        WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (win == -1) return false;
+
+    auto* pixels = windowGetBuffer(win);
+    const int oldFont = fontGetCurrent();
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const ::maine::material_ui::Colors metal{
+        rgb(4, 3, 2), rgb(9, 9, 6), rgb(14, 12, 8), rgb(6, 5, 3),
+        rgb(13, 8, 4), rgb(17, 11, 6), 0, 0, 0, rgb(20, 15, 10)
+    };
+    ::maine::material_ui::texture(pixels, width, width, height,
+        {0, 0, width, height}, metal, false);
+    mainePaintWindow(pixels, width, height);
+    fontSetCurrent(103);
+    windowDrawText(win, "Character Record", 440, 24, 20, rgb(30, 27, 21) | 0x2000000);
+
+    fontSetCurrent(101);
+    char header[112];
+    snprintf(header, sizeof(header), "%s  |  Level %d  |  %d unspent skill points",
+        critterGetName(gDude), pcGetStat(PC_STAT_LEVEL), pcGetStat(PC_STAT_UNSPENT_SKILL_POINTS));
+    windowDrawText(win, header, 528, 24, 46, rgb(28, 26, 20) | 0x2000000);
+    for (int index = 0; index < EDITOR_DERIVED_STAT_COUNT; ++index) {
+        const int x = 24 + (index / 5) * 274;
+        const int y = 75 + (index % 5) * 42;
+        const int stat = gCharacterEditorDerivedStatsMap[index];
+        ::maine::material_ui::texture(pixels, width, width, height,
+            {x, y, 260, 36}, metal, false);
+        const bool percent = stat == STAT_DAMAGE_RESISTANCE || stat == STAT_POISON_RESISTANCE
+            || stat == STAT_RADIATION_RESISTANCE || stat == STAT_CRITICAL_CHANCE;
+        char value[24];
+        snprintf(value, sizeof(value), percent ? "%d%%" : "%d", critterGetStat(gDude, stat));
+        const int valueWidth = fontGetStringWidth(value);
+        windowDrawText(win, statGetName(stat), 189, x + 10, y + 11, rgb(28, 26, 20) | 0x2000000);
+        windowDrawText(win, value, valueWidth, x + 245 - valueWidth, y + 11, rgb(28, 28, 15) | 0x2000000);
+    }
+
+    MaineMenuButtonArt legacyArt;
+    MaineMenuButtonArt backArt;
+    const bool ready = maineMenuButton(win, {24, 309, 172, 38}, "Full record", openLegacy, legacyArt) != -1
+        && maineMenuButton(win, {388, 309, 172, 38}, "Back", KEY_ESCAPE, backArt) != -1;
+    int key = KEY_ESCAPE;
+    if (ready) {
+        windowRefresh(win);
+        while (!_game_user_wants_to_quit) {
+            sharedFpsLimiter.mark();
+            key = inputGetInput();
+            if (key == KEY_ESCAPE || key == KEY_RETURN || key == openLegacy) break;
+            renderPresent();
+            sharedFpsLimiter.throttle();
+        }
+    }
+    windowDestroy(win);
+    fontSetCurrent(oldFont);
+    return key == openLegacy;
+}
+
 static int characterEditorShowFieldRecord(bool creation)
 {
     constexpr int tabEvent = 18000;
@@ -1079,7 +1143,7 @@ static int characterEditorShowFieldRecord(bool creation)
                 label(upgrade, tab == 0 ? hint : "", true);
             }
             const char* footerLabels[] = {creation ? "Back" : "Cancel changes",
-                creation ? "More options" : "Detailed record", creation ? "Continue" : "Back to game"};
+                creation ? "More options" : "Derived stats", creation ? "Continue" : "Back to game"};
             for (int i = 0; i < 3; ++i) {
                 const bool enabled = i != 2 || !creation || ready;
                 plate(footerBox(i), i == 2, enabled);
@@ -1117,9 +1181,10 @@ static int characterEditorShowFieldRecord(bool creation)
         }
         if (key == detailsEvent) {
             if (!creation) {
-                break;
+                if (characterEditorShowDerivedRecord()) break;
+            } else {
+                characterEditorShowOptions();
             }
-            characterEditorShowOptions();
             redraw = true;
             sharedFpsLimiter.throttle();
             continue;

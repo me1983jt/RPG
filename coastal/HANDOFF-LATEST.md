@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Original asset replacement
+
+The goal is an original Maine HUD, menus and visual assets on the existing engine. The Character Record now opens a painted Derived Stats page for the ten live engine stats, character level and unspent points. Full Record still reaches native details and export while those screens are migrated. Remaining graphic replacements include legacy interface dependencies, character animation sets, town scenery and world map artwork.
+
 ## Companion travel persistence
 
 Follow stays active across district transitions and saves. Wait stays active when reloading in the same district and clears when you leave. The HUD shows Follow and Wait badges. TRV3 retains travel information from TRV1 and TRV2 and appends companion orders keyed by prototype. Phone checks should cover save and reload with both orders and crossing a district exit with Follow active.
