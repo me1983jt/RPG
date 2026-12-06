@@ -11,6 +11,7 @@
 #include "memory.h"
 #include "maine/enhanced-display.h"
 #include "maine/hd-character.h"
+#include "maine/world-art.h"
 #include "maine/hd-ui.h"
 #include "map.h"
 #include "color.h"
@@ -501,7 +502,14 @@ static void renderTrueColorWorld() {
         if(!hdTexture)return;hdWidth=w;hdHeight=h;
         if(SDL_SetTextureBlendMode(hdTexture,SDL_BLENDMODE_BLEND)!=0||SDL_SetTextureScaleMode(hdTexture,SDL_ScaleModeNearest)!=0){SDL_DestroyTexture(hdTexture);hdTexture=nullptr;return;}
     }
-    std::vector<unsigned char> rgba(size_t(w)*h*4,0);
+    // Reuse the owned RGBA surface for world presentation. Transparent cells
+    // leave the indexed compatibility layer visible.
+    static ::maine::world_art::Surface worldSurface;
+    if (worldSurface.width != w || worldSurface.height != h) {
+        if (!worldSurface.resize(w,h)) return;
+    }
+    auto& rgba = worldSurface.pixels;
+    std::fill(rgba.begin(),rgba.end(),uint8_t(0));
     Rect mouse;mouseGetRect(&mouse);bool showMouse=!cursorIsHidden();
     const auto* pal=gSdlSurface->format->palette;if(!pal||pal->ncolors<256)return;
     const auto* screen=static_cast<const unsigned char*>(gSdlSurface->pixels);
