@@ -1,3 +1,9 @@
+## Latest inventory checkpoint — 2026-12-06
+
+Source checkpoint: f497a255f03b8d31b5b82b06a6f536ffc63f4213. Normal inventory now targets 640x480 logical fullscreen with 18 visible cells (3x6), separate equipment event IDs, exactly armor and two weapon wells, no character portrait, larger scroll/Done controls, and existing full-color icon support. Preserve weight-based capacity and existing equipment mechanics. User approved portrait-free painted olive drab, weathered metal and wood UI across major screens. No extra equipment or survival systems.
+
+Pending: integrate individual original RGBA artwork (concept sheets are not runtime assets), dedicated item actions, audit all grid indexing, equipment and summary geometry, drag/drop and touch event routing, compile and run preflight, then verify on Android. Fullscreen backdrop is not equivalent to responsive full-screen controls. Do not claim the latest inventory is tested. Continue other major menus after inventory validation; retain floating HUD and compact confirmation dialogs. Last user-confirmed working build was #109; preserve recovery checkpoint.
+
 # Maine Frozen Wasteland — resume here
 
 ## Town surface and landmark pass
