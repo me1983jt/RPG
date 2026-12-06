@@ -2481,7 +2481,7 @@ static void inventoryRenderSummary()
     };
     ::maine::material_ui::texture(windowBuffer, INVENTORY_WINDOW_WIDTH,
         INVENTORY_WINDOW_WIDTH, windowGetHeight(gInventoryWindow),
-        {INVENTORY_SUMMARY_X - 5, INVENTORY_SUMMARY_Y - 5, 162, 198}, metal, false);
+        {INVENTORY_SUMMARY_X - 5, INVENTORY_SUMMARY_Y - 5, 205, 350}, metal, false);
 
     // Render character name.
     const char* critterName = critterGetName(_stack[0]);
@@ -2758,6 +2758,11 @@ static void inventoryRenderSummary()
             fontDrawText(windowBuffer + offset + 30, formattedText, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
         }
     }
+
+    // Fixed footer stays clear of the equipment wells and scroll controls.
+    snprintf(formattedText, sizeof(formattedText), "Caps: %d", itemGetTotalCaps(_stack[0]));
+    inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, 220, 370, 195, 32);
+    fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * 380 + 230, formattedText, 175, INVENTORY_WINDOW_WIDTH, rgb(30, 28, 22));
 
     fontSetCurrent(oldFont);
 }
