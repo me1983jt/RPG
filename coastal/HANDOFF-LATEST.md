@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Shared building kit
+
+Seven wall tile types verified in York use a shared vertical plank finish with warmer wood and frost at the lower edge. The renderer preserves the original silhouettes and map geometry. York General Store still has its own targeted sign and amber window art. This pass does not redraw doorways, roof cutaways, or collision.
+
 ## York General Store on the playable map
 
 Three audited wall tiles in York Village now carry the General Store sign and two amber window panels with snowy sills. The store is a scenery landmark only. The existing wall silhouettes, door, collision and render order are preserved. This is an indexed street-scale treatment based on the storefront example. Verify scale and placement on the phone.
