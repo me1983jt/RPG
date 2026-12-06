@@ -793,6 +793,19 @@ static bool _setup_inventory(int inventoryWindowType)
             bodyWell(INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y);
         }
 
+        if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
+            const int previousFont = fontGetCurrent();
+            fontSetCurrent(101);
+            const auto label = [&](int x, int y, const char* name) {
+                fontDrawText(dest + width * y + x, name, width - x, width, rgb(30, 28, 22));
+            };
+            label(18, 23, "PACK");
+            label(INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y - 14, "ARMOR");
+            label(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y - 14, "LEFT HAND");
+            label(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y - 14, "RIGHT HAND");
+            fontSetCurrent(previousFont);
+        }
+
         const char* title = inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON ? "Choose an item"
             : inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT ? "Transfer items" : "Backpack";
         const int oldFont = fontGetCurrent();
@@ -1884,7 +1897,7 @@ static void _inven_pickup(int buttonCode, int indexOffset)
         break;
     }
 
-    if (itemIndex == -1 || _pud->items[indexOffset + itemIndex].quantity <= 1) {
+    if (itemIndex == -1 || _pud->items[_pud->length - 1 - indexOffset - itemIndex].quantity <= 1) {
         unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
         if (gInventoryRightHandItem != gInventoryLeftHandItem || item != gInventoryLeftHandItem) {
             int height;
