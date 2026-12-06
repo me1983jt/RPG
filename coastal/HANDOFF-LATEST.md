@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Higher-contrast HUD
+
+The vitals chassis now uses its original 32-bit artwork, overlaid by brighter meter rails, visible fill tips and a distinct armor and level footer. Primary combat buttons use larger lettering, warm highlight rules and a lower pressed text position. Button events, hitboxes and disabled states are preserved. Verify pressed text, low HP readability, and live updates on Android.
+
 ## True-color painted panels
 
 Options, Field Journal and Derived Stats now submit their painted panel backdrops in 32-bit RGBA with fixed-width bevels. The indexed copy remains available for compatibility, and later text and controls remain native. This pass changes interface surfaces only. World scenery and character art need separate original replacements.

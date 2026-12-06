@@ -478,12 +478,18 @@ static void maineHudRenderVitals(bool redraw)
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     bufferFill(pixels, panelWidth, panelHeight, pitch, rgb(5, 4, 3));
     mainePaintIndexedArtwork(pixels, panelWidth, panelHeight, pitch, panel, 300, 148, 28, 20);
+    if (!panel.empty()) {
+        ::maine::true_color_ui::artwork(gMaineVitalsWindow, panelWidth, panelHeight,
+            0, 0, panelWidth, panelHeight, pixels, pitch, panel);
+    }
+
 
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
     const int xpBase = values[7];
     const int xpSpan = values[5] - xpBase;
-    const std::array barColors{rgb(24, 9, 7), rgb(21, 23, 10), rgb(29, 20, 8)};
+    const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10), rgb(26, 18, 6)};
+    const std::array highlights{rgb(31, 18, 13), rgb(27, 30, 15), rgb(31, 25, 12)};
     constexpr std::array labels{"HP", "AP", "XP"};
     for (int row = 0; row < 3; ++row) {
         char value[32];
@@ -495,21 +501,25 @@ static void maineHudRenderVitals(bool redraw)
             snprintf(value, sizeof(value), "%d/%d", current, maximum);
         }
         auto* line = pixels + (5 + row * 16) * pitch;
-        fontDrawText(line + 9, labels[row], 26, pitch, barColors[row]);
+        fontDrawText(line + 9, labels[row], 26, pitch, highlights[row]);
         const int valueWidth = std::min(panelWidth - 47, fontGetStringWidth(value));
         fontDrawText(line + panelWidth - 9 - valueWidth, value, valueWidth, pitch, rgb(30, 27, 21));
         auto* track = line + 10 * pitch + 9;
         constexpr int trackWidth = panelWidth - 18;
-        bufferFill(track, trackWidth, 3, pitch, rgb(4, 3, 2));
+        bufferFill(track, trackWidth, 4, pitch, rgb(4, 3, 2));
+        bufferFill(track + 2 * pitch, trackWidth, 1, pitch, rgb(10, 8, 6));
         const int base = row == 2 ? xpBase : 0;
         const int span = maximum - base;
         const int fill = span > 0
             ? static_cast<int>(static_cast<long long>(std::clamp(current - base, 0, span)) * trackWidth / span)
             : trackWidth;
         if (fill > 0) {
-            bufferFill(track, fill, 2, pitch, barColors[row]);
+            bufferFill(track + pitch, fill, 2, pitch, barColors[row]);
+            bufferFill(track + pitch, fill, 1, pitch, highlights[row]);
+            if (fill >= 3) bufferFill(track + pitch + fill - 2, 2, 2, pitch, rgb(31, 28, 20));
         }
     }
+    bufferFill(pixels + 54 * pitch + 9, panelWidth - 18, 1, pitch, rgb(15, 12, 8));
     char armor[24];
     snprintf(armor, sizeof(armor), "ARMOR %d", values[6]);
     fontDrawText(pixels + 58 * pitch + 9, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
@@ -709,7 +719,8 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
         rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     const int oldFont = fontGetCurrent();
-    fontSetCurrent(101);
+    fontSetCurrent(contextFace ? 103 : 101);
+    if (fontGetStringWidth(label) > Width - 16) fontSetCurrent(101);
     const int labelX = (Width - fontGetStringWidth(label)) / 2;
     const int labelY = (Height - fontGetLineHeight()) / 2;
     for (int pressed = 0; pressed < 3; ++pressed) {
@@ -731,8 +742,18 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
         } else {
             mainePaintButton(pixels, Width, Height, static_cast<MaineButtonState>(pressed));
         }
-        if (labelX >= 0 && labelY >= 0) {
-            fontDrawText(pixels + labelY * Width + labelX, label, Width - labelX, Width, pressed == 2 ? rgb(16, 17, 14) : rgb(29, 29, 23));
+        if (contextFace && pressed == 0) {
+            const int ruleWidth = Width - 30;
+            bufferFill(pixels + (Height - 7) * Width + 15, ruleWidth, 2, Width, rgb(25, 17, 7));
+            bufferFill(pixels + (Height - 7) * Width + 15, ruleWidth, 1, Width, rgb(30, 24, 12));
+        }
+        const int move = pressed == 1 ? 1 : 0;
+        if (labelX >= 0 && labelY >= 0 && labelY + move + fontGetLineHeight() < Height) {
+            const int x = labelX + move;
+            const int y = labelY + move;
+            fontDrawText(pixels + (y + 1) * Width + x + 1, label, Width - x - 1, Width, rgb(4, 3, 2));
+            fontDrawText(pixels + y * Width + x, label, Width - x, Width,
+                pressed == 2 ? rgb(16, 17, 14) : rgb(31, 29, 22));
         }
     }
     fontSetCurrent(oldFont);
