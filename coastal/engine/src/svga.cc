@@ -552,7 +552,22 @@ static void renderHdWindows() {
             bool cursor=!cursorIsHidden()&&sx>=mouse.left&&sx<=mouse.right&&sy>=mouse.top&&sy<=mouse.bottom;
             const auto& p=cell.second; auto col=pal->colors[p.expected]; const auto* orig=_cmap+3*p.expected;
             int before=(orig[0]+orig[1]+orig[2])*4,after=col.r+col.g+col.b;
+            // Black indexed placeholders can carry colored RGBA artwork.
+            // Use the brightest palette entry as a fade reference for those cells.
             unsigned fade=before?std::clamp(after*256/before,0,256):0;
+            if (!before) {
+                int brightest=0, reference=0;
+                for(int k=0;k<256;++k) {
+                    const auto* base=_cmap+3*k;
+                    int intensity=(base[0]+base[1]+base[2])*4;
+                    if(intensity>brightest) {
+                        brightest=intensity;
+                        auto current=pal->colors[k];
+                        reference=current.r+current.g+current.b;
+                    }
+                }
+                if(brightest) fade=std::clamp(reference*256/brightest,0,256);
+            }
             uint8_t pixels[16];
             if(!::maine::hd_ui::composite(p,win->buffer[y*layer.width+x],screen[sy*gSdlSurface->pitch+sx],owner,windowGetVisibleAtPoint(sx,sy),cursor,fade,pixels))continue;
             for(int j=0;j<2;j++)for(int i=0;i<2;i++)for(int k=0;k<4;k++)rgba[(size_t(y*2+j)*w+x*2+i)*4+k]=pixels[(j*2+i)*4+k];
