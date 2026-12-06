@@ -1,3 +1,6 @@
+## York environment density standard — 2026-12-06
+User requests upgrading York town maps as the reference for all towns. Preserve existing maps, interiors, NPCs, scripts and transitions. Add varied closed small house exteriors, cabins, sheds, tents, fences, continuous walls, vegetation, snowbanks and region-appropriate waterways. Keep larger important buildings enterable. Use realistic original painted isometric artwork; collision must match scenery, with clear walkable routes and reachable entrances and exits. Avoid uniform grids and repeated props. Validate map connectivity and Android runtime before marking complete. This is a design requirement, not an implemented map update.
+
 ## Latest inventory checkpoint — 2026-12-06
 
 Source checkpoint: f497a255f03b8d31b5b82b06a6f536ffc63f4213. Normal inventory now targets 640x480 logical fullscreen with 18 visible cells (3x6), separate equipment event IDs, exactly armor and two weapon wells, no character portrait, larger scroll/Done controls, and existing full-color icon support. Preserve weight-based capacity and existing equipment mechanics. User approved portrait-free painted olive drab, weathered metal and wood UI across major screens. No extra equipment or survival systems.
