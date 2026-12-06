@@ -4,6 +4,8 @@
 
 Pending perks can be compared and selected from the Perks tab. That tab shows the eligible count and unspent skill points, and the owned list refreshes after a selection. SPECIAL shows equipped armor contribution to AC. The detailed record retains the native perk picker. An empty perk list and cancellation of Tag or Mutate keep the pending perk available. Test level-up with a pending perk, skill spending, defer and return, and a cancelled sub-picker on Android.
 
+The [level-up Android build](https://github.com/me1983jt/RPG/actions/runs/47569788662) passed preflight, ARM64 compilation, and signature verification. The [tester ZIP](https://github.com/me1983jt/RPG/actions/runs/47569788662/artifacts/15954390131) contains the APK, matching game data, and checksums. On a phone, enter York, verify the collapsed navigation and End Turn, then open Character Record with a pending perk and check defer, compare, choose, and cancel. Verify export and restore using a separate empty save folder. Phone runtime checks are pending.
+
 ## Compact HUD and combat controls
 
 Combat actions now sit above equipment on the right. End Turn has a larger painted face, and companion cards sit above this area. The navigation rail starts folded until opened. The minimap keeps date and time visible and gives a pinned destination its own cyan line. Verify the 640×480 layout with four companions and combat active, plus navigation, pin visibility, and touch targets on Android.
