@@ -169,6 +169,7 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
     }
 
 #ifdef __ANDROID__
+    fullscreen = true; // Android uses the entire landscape display.
     // Expand the logical canvas to the landscape aspect ratio. Keeping its
     // height preserves the size of controls and avoids stretching the artwork.
     SDL_DisplayMode displayMode;
@@ -176,7 +177,7 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
         && displayMode.w > displayMode.h && displayMode.h > 0) {
         const auto displayWidth = (static_cast<long long>(height) * displayMode.w
             + displayMode.h / 2) / displayMode.h;
-        if (displayWidth >= width && displayWidth <= INT_MAX / scale) {
+        if (displayWidth >= 640 && displayWidth <= INT_MAX / scale) {
             width = static_cast<int>(displayWidth);
         }
     }
@@ -218,7 +219,11 @@ int _GNW95_init_window(int width, int height, bool fullscreen, int scale)
         Uint32 windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI;
 
         if (fullscreen) {
+            #ifdef __ANDROID__
+            windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#else
             windowFlags |= SDL_WINDOW_FULLSCREEN;
+#endif
         }
 
         gSdlWindow = SDL_CreateWindow(gProgramWindowTitle, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width * scale, height * scale, windowFlags);
