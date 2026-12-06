@@ -18,23 +18,23 @@ struct Landmark {
     Sign sign;
 };
 
-inline constexpr int wallArt = 376;
-inline constexpr int narrowWallArt = 375;
+inline constexpr int streetWallArt = 395;
+inline constexpr int streetTrimArt = 396;
 inline constexpr Landmark landmarks[] = {
-    {181, 10458, {"YORK", "GENERAL", "STORE"}},
-    {204, 24098, {"KITTERY", "SALVAGE", "YARD"}},
-    {205, 24100, {"KITTERY", "TOWN", "MARKET"}},
-    {206, 24094, {"COAST", "ROAD", "POST"}},
-    {219, 24096, {"PORT", "DOCK", "OFFICE"}},
-    {220, 24096, {"CONGRESS", "STREET", "MARKET"}},
-    {221, 24100, {"WEST", "END", "SUPPLY"}},
-    {222, 22874, {"EAST", "END", "DEPOT"}},
-    {239, 24100, {"OGUNQUIT", "HARBOR", "SUPPLY"}},
-    {293, 24100, {"BIDDEF.", "MILL", "OFFICE"}},
-    {294, 24096, {"MILL", "WORKS", "SUPPLY"}},
-    {336, 24100, {"WELLS", "ROAD", "MARKET"}},
-    {346, 24100, {"ORCHARD", "BEACH", "GATE"}},
-    {347, 22874, {"ORCHARD", "BEACH", "OUTPOST"}},
+    {181, 18118, {"YORK", "GENERAL", "STORE"}},
+    {204, 18118, {"KITTERY", "SALVAGE", "YARD"}},
+    {205, 18120, {"KITTERY", "TOWN", "MARKET"}},
+    {206, 18120, {"COAST", "ROAD", "POST"}},
+    {219, 18120, {"PORT", "DOCK", "OFFICE"}},
+    {220, 18120, {"CONGRESS", "STREET", "MARKET"}},
+    {221, 18122, {"WEST", "END", "SUPPLY"}},
+    {222, 26894, {"EAST", "END", "DEPOT"}},
+    {239, 18120, {"OGUNQUIT", "HARBOR", "SUPPLY"}},
+    {293, 18122, {"BIDDEF.", "MILL", "OFFICE"}},
+    {294, 18130, {"MILL", "WORKS", "SUPPLY"}},
+    {336, 18120, {"WELLS", "ROAD", "MARKET"}},
+    {346, 18122, {"ORCHARD", "BEACH", "GATE"}},
+    {347, 26896, {"ORCHARD", "BEACH", "OUTPOST"}},
 };
 
 inline const Landmark* landmarkFor(int map)
@@ -50,14 +50,23 @@ inline Panel panelFor(const Landmark* landmark, int tile, int artNumber)
     if (!landmark) return Panel::None;
     const int offset = tile - landmark->center;
     const bool portland = landmark->map == 219 || landmark->map == 220;
-    if (portland && artNumber == narrowWallArt && (offset == -3 || offset == -1 || offset == 1 || offset == 3)) {
-        return Panel::Siding;
+    if (portland) {
+        // Storefront wraps around the actual doorway. Leave the two jambs
+        // and the intervening door opening in the native renderer.
+        if (artNumber == streetTrimArt && offset % 2 != 0 && ((offset >= -3 && offset <= 3) || (offset >= 7 && offset <= 15))) {
+            return Panel::Siding;
+        }
+        if (artNumber != streetWallArt) return Panel::None;
+        if (offset == 0) return Panel::Sign;
+        if (offset == -4 || offset == 12) return Panel::Window;
+        if (offset == -2 || offset == 2 || offset == 8 || offset == 10 || offset == 14) {
+            return landmark->map == 219 ? Panel::Shutter : Panel::Siding;
+        }
+        return Panel::None;
     }
-    if (artNumber != wallArt) return Panel::None;
+    if (artNumber != streetWallArt) return Panel::None;
     if (offset == 0) return Panel::Sign;
-    if (offset == -4 || offset == 4) return Panel::Window;
-    if (landmark->map == 219 && (offset == -2 || offset == 2)) return Panel::Shutter;
-    if (portland && (offset == -2 || offset == 2)) return Panel::Siding;
+    if (offset == -2 || offset == 2) return Panel::Window;
     return Panel::None;
 }
 
@@ -171,14 +180,14 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
     const unsigned char* colorTable, const Sign& lines, int map = -1, std::uint8_t* rgba = nullptr)
 {
     const bool portland = map == 219 || map == 220;
-    const bool narrow = portland && type == Panel::Siding && width == 16 && height == 127;
+    const bool narrow = portland && type == Panel::Siding && width == 16 && height == 120;
     if (type == Panel::None || !pixels || !colorTable || (!narrow && (width != 32 || height != 120))) return false;
     struct Color { unsigned char index; int r, g, b; };
     const auto color = [&](int r, int g, int b) {
         return Color{colorTable[(r << 10) | (g << 5) | b], r, g, b};
     };
     const auto put = [&](int x, int y, Color shade) {
-        const int row = y + (width - 1 - x) / 4 + (narrow ? 6 : 0);
+        const int row = y + (width - 1 - x) / 4;
         auto& pixel = pixels[row * width + x];
         if (pixel == 0 || pixel >= 229) return;
         if (shade.index > 0 && shade.index < 229) pixel = shade.index;

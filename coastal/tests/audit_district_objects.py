@@ -33,8 +33,8 @@ if __name__=='__main__':
  # Storefront overlays depend on exact ground-level native wall art and positions.
  header = Path(__file__).resolve().parents[1] / 'engine/src/maine/york-storefront.h'
  text = header.read_text()
- wall_art = int(re.search(r'wallArt = (\d+)', text)[1])
- narrow_art = int(re.search(r'narrowWallArt = (\d+)', text)[1])
+ wall_art = int(re.search(r'streetWallArt = (\d+)', text)[1])
+ narrow_art = int(re.search(r'streetTrimArt = (\d+)', text)[1])
  landmarks = {int(map_id): int(center) for map_id, center in
               re.findall(r'^    \{(\d+), (\d+), \{', text, re.M)}
  registry = f['data\\maps.txt'].decode('latin1')
@@ -45,7 +45,7 @@ if __name__=='__main__':
  count = 0
  for map_id, name in expected.items():
   _, records = parse(f['maps\\' + name + '.map'])
-  offsets = range(-4, 5) if map_id in (219, 220) else (-4, 0, 4)
+  offsets = [*range(-4, 4), *range(7, 16)] if map_id in (219, 220) else (-2, 0, 2)
   for offset in offsets:
    tile = landmarks[map_id] + offset
    art = narrow_art if offset % 2 else wall_art

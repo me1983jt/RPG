@@ -16,17 +16,17 @@ int main()
     for (const auto& landmark : landmarks) {
         assert(maps.insert(landmark.map).second);
         const auto* entry = landmarkFor(landmark.map);
-        assert(panelFor(entry, landmark.center, wallArt) == Panel::Sign);
-        assert(panelFor(entry, landmark.center - 4, wallArt) == Panel::Window);
-        assert(panelFor(entry, landmark.center + 4, wallArt) == Panel::Window);
-        assert(panelFor(entry, landmark.center, wallArt + 1) == Panel::None);
-        const auto middle = landmark.map == 219 ? Panel::Shutter
-            : landmark.map == 220 ? Panel::Siding : Panel::None;
-        assert(panelFor(entry, landmark.center - 2, wallArt) == middle);
-        assert(panelFor(entry, landmark.center + 2, wallArt) == middle);
-        const auto narrow = landmark.map == 219 || landmark.map == 220 ? Panel::Siding : Panel::None;
-        assert(panelFor(entry, landmark.center - 3, narrowWallArt) == narrow);
-        assert(panelFor(entry, landmark.center + 1, narrowWallArt) == narrow);
+        const bool portland = landmark.map == 219 || landmark.map == 220;
+        assert(panelFor(entry, landmark.center, streetWallArt) == Panel::Sign);
+        assert(panelFor(entry, landmark.center + (portland ? -4 : -2), streetWallArt) == Panel::Window);
+        assert(panelFor(entry, landmark.center + (portland ? 12 : 2), streetWallArt) == Panel::Window);
+        assert(panelFor(entry, landmark.center, streetTrimArt) == Panel::None);
+        if (portland) {
+            const auto middle = landmark.map == 219 ? Panel::Shutter : Panel::Siding;
+            assert(panelFor(entry, landmark.center + 2, streetWallArt) == middle);
+            assert(panelFor(entry, landmark.center - 3, streetTrimArt) == Panel::Siding);
+            assert(panelFor(entry, landmark.center + 5, streetTrimArt) == Panel::None);
+        }
 
         for (const auto line : landmark.sign) {
             assert(!line.empty() && line.size() <= 8);
@@ -55,12 +55,12 @@ int main()
     assert(paint(Panel::Window, market.data(), 32, 120, palette.data(), landmarkFor(220)->sign, 220));
     assert(paint(Panel::Shutter, shutter.data(), 32, 120, palette.data(), landmarkFor(219)->sign, 219));
     assert(dock != market && dock != window && market != window && shutter != dock);
-    std::array<unsigned char, 16 * 127> narrowWall;
+    std::array<unsigned char, 16 * 120> narrowWall;
     narrowWall.fill(1);
     const auto bareWall = narrowWall;
-    assert(paint(Panel::Siding, narrowWall.data(), 16, 127, palette.data(), landmarkFor(220)->sign, 220));
+    assert(paint(Panel::Siding, narrowWall.data(), 16, 120, palette.data(), landmarkFor(220)->sign, 220));
     assert(narrowWall != bareWall);
-    assert(!paint(Panel::Sign, narrowWall.data(), 16, 127, palette.data(), landmarkFor(220)->sign, 220));
+    assert(!paint(Panel::Sign, narrowWall.data(), 16, 120, palette.data(), landmarkFor(220)->sign, 220));
     auto fullColorWall = wall;
     std::array<std::uint8_t, 32 * 120 * 64> rgba{};
     assert(paint(Panel::Window, fullColorWall.data(), 32, 120, palette.data(),
