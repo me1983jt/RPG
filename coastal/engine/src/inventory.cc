@@ -497,6 +497,7 @@ static Inventory* _pud;
 
 // 0x59E964
 static int gInventoryWindow;
+static int gInventoryBackdrop = -1;
 
 // item2
 // 0x59E968
@@ -754,13 +755,15 @@ static bool _setup_inventory(int inventoryWindowType)
     if (inventoryWindowType <= INVENTORY_WINDOW_TYPE_LOOT) {
         const InventoryWindowDescription* windowDescription = &(gInventoryWindowDescriptions[inventoryWindowType]);
 
-        // Maintain original position in original resolution, otherwise center it.
-        int inventoryWindowX = screenGetWidth() != 640
-            ? (screenGetWidth() - windowDescription->width) / 2
-            : INVENTORY_WINDOW_X;
-        int inventoryWindowY = screenGetHeight() != 480
-            ? (screenGetHeight() - windowDescription->height) / 2
-            : INVENTORY_WINDOW_Y;
+        // Fullscreen painted backdrop; preserve native content pitch and hit targets.
+        gInventoryBackdrop = windowCreate(0, 0, screenGetWidth(), screenGetHeight(), 257, 0);
+        if (gInventoryBackdrop != -1) {
+            mainePaintWindow(windowGetBuffer(gInventoryBackdrop), screenGetWidth(), screenGetHeight());
+            windowRefresh(gInventoryBackdrop);
+        }
+        // Center the interactive content on the fullscreen backdrop.
+        int inventoryWindowX = (screenGetWidth() - windowDescription->width) / 2;
+        int inventoryWindowY = (screenGetHeight() - windowDescription->height) / 2;
         gInventoryWindow = windowCreate(inventoryWindowX,
             inventoryWindowY,
             windowDescription->width,
@@ -1188,6 +1191,10 @@ static void _exit_inventory(bool shouldEnableIso)
     }
 
     windowDestroy(gInventoryWindow);
+    if (gInventoryBackdrop != -1) {
+        windowDestroy(gInventoryBackdrop);
+        gInventoryBackdrop = -1;
+    }
 
     _gmouse_enable();
 
