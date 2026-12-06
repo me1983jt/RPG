@@ -5130,8 +5130,8 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
         }
     }
 
-    // Opaque scenery only; translucent walls and egg cutaways stay native.
-    if (!paintedStorefront && (type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL) &&
+    // Opaque environment, item and NPC frames; translucent effects stay native.
+    if (!paintedStorefront && (type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL || type == OBJ_TYPE_ITEM || (type == OBJ_TYPE_CRITTER && object != gDude)) &&
         ((object->flags & OBJECT_FLAG_0xFC000) == 0 || (object->flags & OBJECT_FLAG_0xFC000) == OBJECT_TRANS_NONE) &&
         ::maine::hd_character::enabled()) {
         if (const auto* hd = ::maine::hd_environment::frame(object->fid, art, object->rotation, object->frame)) {
