@@ -684,7 +684,7 @@ void inventoryOpen()
                     windowRefresh(gInventoryWindow);
                 }
             } else if ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_DOWN) != 0) {
-                if (keyCode >= 1000 && keyCode <= 1008) {
+                if ((keyCode >= 1000 && keyCode < 1000 + gInventorySlotsCount) || (keyCode >= 1100 && keyCode <= 1102)) {
                     if (gInventoryCursor == INVENTORY_WINDOW_CURSOR_ARROW) {
                         inventoryWindowOpenContextMenu(keyCode, INVENTORY_WINDOW_TYPE_NORMAL);
                     } else {
@@ -747,7 +747,7 @@ static bool _setup_inventory(int inventoryWindowType)
     _dropped_explosive = 0;
     _curr_stack = 0;
     _stack_offset[0] = 0;
-    gInventorySlotsCount = 6;
+    gInventorySlotsCount = inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL ? 12 : 6;
     _pud = &(_inven_dude->data.inventory);
     _stack[0] = _inven_dude;
 
@@ -1003,9 +1003,9 @@ static bool _setup_inventory(int inventoryWindowType)
             INVENTORY_RIGHT_HAND_SLOT_Y,
             INVENTORY_LARGE_SLOT_WIDTH,
             INVENTORY_LARGE_SLOT_HEIGHT,
-            1006,
+            1100,
             -1,
-            1006,
+            1100,
             -1,
             nullptr,
             nullptr,
@@ -1021,9 +1021,9 @@ static bool _setup_inventory(int inventoryWindowType)
             INVENTORY_LEFT_HAND_SLOT_Y,
             INVENTORY_LARGE_SLOT_WIDTH,
             INVENTORY_LARGE_SLOT_HEIGHT,
-            1007,
+            1101,
             -1,
-            1007,
+            1101,
             -1,
             nullptr,
             nullptr,
@@ -1039,9 +1039,9 @@ static bool _setup_inventory(int inventoryWindowType)
             INVENTORY_ARMOR_SLOT_Y,
             INVENTORY_LARGE_SLOT_WIDTH,
             INVENTORY_LARGE_SLOT_HEIGHT,
-            1008,
+            1102,
             -1,
-            1008,
+            1102,
             -1,
             nullptr,
             nullptr,
@@ -1077,8 +1077,8 @@ static bool _setup_inventory(int inventoryWindowType)
             down = maineMenuButton(gInventoryWindow, {x, 75, 42, 33}, "Down", downEvent, scrollArt[index + 1], true);
         };
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
-            gInventoryScrollUpButton = maineMenuButton(gInventoryWindow, {18, 190, 60, 33}, "Up", KEY_ARROW_UP, scrollArt[0], true);
-            gInventoryScrollDownButton = maineMenuButton(gInventoryWindow, {82, 190, 64, 33}, "Down", KEY_ARROW_DOWN, scrollArt[1], true);
+            gInventoryScrollUpButton = maineMenuButton(gInventoryWindow, {18, 326, 60, 33}, "Up", KEY_ARROW_UP, scrollArt[0], true);
+            gInventoryScrollDownButton = maineMenuButton(gInventoryWindow, {82, 326, 64, 33}, "Down", KEY_ARROW_DOWN, scrollArt[1], true);
         } else {
             addInventoryScroll(122, KEY_ARROW_UP, KEY_ARROW_DOWN, 0,
                 gInventoryScrollUpButton, gInventoryScrollDownButton);
@@ -1857,27 +1857,27 @@ static void _inven_pickup(int buttonCode, int indexOffset)
     Rect rect;
 
     switch (buttonCode) {
-    case 1006:
+    case 1100:
         rect.left = 245;
         rect.top = 286;
         if (_inven_dude == gDude && interfaceGetCurrentHand() != HAND_LEFT) {
             itemInHand = item;
         }
         break;
-    case 1007:
+    case 1101:
         rect.left = 154;
         rect.top = 286;
         if (_inven_dude == gDude && interfaceGetCurrentHand() == HAND_LEFT) {
             itemInHand = item;
         }
         break;
-    case 1008:
+    case 1102:
         rect.left = 154;
         rect.top = 183;
         break;
     default:
         // NOTE: Original code a little bit different, this code path
-        // is only for key codes below 1006.
+        // is only for backpack slot codes.
         itemIndex = buttonCode - 1000;
         rect.left = INVENTORY_GRID_X(itemIndex);
         rect.top = INVENTORY_GRID_Y(itemIndex);
@@ -3028,17 +3028,17 @@ static int _inven_from_button(int keyCode, Object** outItem, Object*** outItemSl
     int quantity = 0;
 
     switch (keyCode) {
-    case 1006:
+    case 1100:
         itemSlot = &gInventoryRightHandItem;
         owner = _stack[0];
         item = gInventoryRightHandItem;
         break;
-    case 1007:
+    case 1101:
         itemSlot = &gInventoryLeftHandItem;
         owner = _stack[0];
         item = gInventoryLeftHandItem;
         break;
-    case 1008:
+    case 1102:
         itemSlot = &gInventoryArmor;
         owner = _stack[0];
         item = gInventoryArmor;
