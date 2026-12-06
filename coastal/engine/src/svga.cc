@@ -31,6 +31,8 @@ static bool trueColorUiRequested = true;
 static SDL_Texture* enhancedTexture = nullptr;
 static SDL_Texture* hdTexture = nullptr;
 static int hdWidth=0,hdHeight=0;
+static SDL_Texture* uiTexture=nullptr;
+static int uiWidth=0,uiHeight=0;
 static bool enhancedDirty = true;
 
 // screen rect
@@ -456,6 +458,8 @@ static void destroyRenderer()
 {
     if (hdTexture) SDL_DestroyTexture(hdTexture);
     hdTexture=nullptr; hdWidth=hdHeight=0;
+    if(uiTexture) SDL_DestroyTexture(uiTexture);
+    uiTexture=nullptr; uiWidth=uiHeight=0;
     freeEnhancedTexture();
     if (gSdlTextureSurface != nullptr) {
         SDL_FreeSurface(gSdlTextureSurface);
@@ -575,12 +579,18 @@ static void renderHdWindows() {
         if (SDL_GetRendererInfo(gSdlRenderer,&limits)==0 &&
             ((limits.max_texture_width>0 && w>limits.max_texture_width) ||
              (limits.max_texture_height>0 && h>limits.max_texture_height))) continue;
-        SDL_Texture* texture=SDL_CreateTexture(gSdlRenderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,w,h);
-        if(!texture)continue;
-        if(SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND)==0&&SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest)==0&&SDL_UpdateTexture(texture,nullptr,rgba.data(),w*4)==0){
-            SDL_Rect dst{win->rect.left,win->rect.top,layer.width,layer.height}; SDL_RenderCopy(gSdlRenderer,texture,nullptr,&dst);
+        if(!uiTexture||uiWidth!=w||uiHeight!=h){
+            if(uiTexture) SDL_DestroyTexture(uiTexture);
+            uiTexture=SDL_CreateTexture(gSdlRenderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,w,h);
+            if(!uiTexture)continue;
+            if(SDL_SetTextureBlendMode(uiTexture,SDL_BLENDMODE_BLEND)!=0||SDL_SetTextureScaleMode(uiTexture,SDL_ScaleModeNearest)!=0){
+                SDL_DestroyTexture(uiTexture);uiTexture=nullptr;continue;
+            }
+            uiWidth=w;uiHeight=h;
         }
-        SDL_DestroyTexture(texture);
+        if(SDL_UpdateTexture(uiTexture,nullptr,rgba.data(),w*4)==0){
+            SDL_Rect dst{win->rect.left,win->rect.top,layer.width,layer.height}; SDL_RenderCopy(gSdlRenderer,uiTexture,nullptr,&dst);
+        }
     }
 }
 
