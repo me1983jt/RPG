@@ -290,6 +290,7 @@ static int optionsWindowInit()
     ::maine::material_ui::texture(gOptionsWindowBuffer, panelWidth, panelWidth, panelHeight,
         {0, 0, panelWidth, panelHeight}, metal, false);
     mainePaintWindow(gOptionsWindowBuffer, panelWidth, panelHeight, true);
+    maineWindowTrueColor(gOptionsWindow, gOptionsWindowBuffer, panelWidth, panelHeight, true);
     fontSetCurrent(103);
 
     const int buttonWidth = _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getWidth();

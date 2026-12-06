@@ -814,6 +814,7 @@ static bool characterEditorShowDerivedRecord()
     ::maine::material_ui::texture(pixels, width, width, height,
         {0, 0, width, height}, metal, false);
     mainePaintWindow(pixels, width, height);
+    maineWindowTrueColor(win, pixels, width, height);
     fontSetCurrent(103);
     windowDrawText(win, "Character Record", 440, 24, 20, rgb(30, 27, 21) | 0x2000000);
 

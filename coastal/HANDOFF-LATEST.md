@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## True-color painted panels
+
+Options, Field Journal and Derived Stats now submit their painted panel backdrops in 32-bit RGBA with fixed-width bevels. The indexed copy remains available for compatibility, and later text and controls remain native. This pass changes interface surfaces only. World scenery and character art need separate original replacements.
+
 ## Original asset replacement
 
 The goal is an original Maine HUD, menus and visual assets on the existing engine. The Character Record now opens a painted Derived Stats page for the ten live engine stats, character level and unspent points. Full Record still reaches native details and export while those screens are migrated. Remaining graphic replacements include legacy interface dependencies, character animation sets, town scenery and world map artwork.

@@ -9,6 +9,14 @@ namespace fallout {
 
 enum class MaineButtonState { Normal, Pressed, Disabled, Selected };
 
+inline int maineArtworkSample(int pos, int dest, int src, int inset)
+{
+    const int edge = std::min(inset / 2, dest / 3);
+    if (pos < edge) return pos * inset / edge;
+    if (pos >= dest - edge) return src - (dest - pos) * inset / edge;
+    return inset + (pos - edge) * (src - 2 * inset) / (dest - 2 * edge);
+}
+
 inline void mainePaintIndexedArtwork(unsigned char* pixels, int width, int height, int pitch,
     const std::vector<uint8_t>& image, int sourceWidth, int sourceHeight,
     int horizontalInset, int verticalInset)
@@ -17,21 +25,10 @@ inline void mainePaintIndexedArtwork(unsigned char* pixels, int width, int heigh
         return;
     }
 
-    // Keep the bevels and clipped ends when fitting controls to their hitboxes.
-    const auto sample = [](int pos, int dest, int src, int inset) {
-        const int edge = std::min(inset / 2, dest / 3);
-        if (pos < edge) {
-            return pos * inset / edge;
-        }
-        if (pos >= dest - edge) {
-            return src - (dest - pos) * inset / edge;
-        }
-        return inset + (pos - edge) * (src - 2 * inset) / (dest - 2 * edge);
-    };
     for (int y = 0; y < height; ++y) {
-        const int sy = sample(y, height, sourceHeight, verticalInset);
+        const int sy = maineArtworkSample(y, height, sourceHeight, verticalInset);
         for (int x = 0; x < width; ++x) {
-            const int sx = sample(x, width, sourceWidth, horizontalInset);
+            const int sx = maineArtworkSample(x, width, sourceWidth, horizontalInset);
             const auto* rgba = image.data() + (sy * sourceWidth + sx) * 4;
             if (rgba[3] >= 128) {
                 pixels[y * pitch + x] = _colorTable[((rgba[0] >> 3) << 10)
@@ -58,6 +55,40 @@ inline void mainePaintWindow(unsigned char* pixels, int width, int height, bool 
     } else {
         mainePaintIndexedArtwork(pixels, width, height, width, window, 640, 420, 38, 34);
     }
+}
+
+// Use the same fixed edges as the indexed panel, at two physical samples per pixel.
+inline bool maineWindowTrueColor(int owner, const unsigned char* native,
+    int width, int height, bool modal = false)
+{
+    if (!native || width < 1 || height < 1 || width > 1024 || height > 768) return false;
+    const auto load = [](const char* path, int w, int h) {
+        std::vector<uint8_t> art(static_cast<size_t>(w) * h * 4);
+        if (!::maine::true_color_ui::readArtwork(path, art)) art.clear();
+        return art;
+    };
+    static const auto fullArt = load("maine/art/ui/panels/window.rgba", 640, 420);
+    static const auto modalArt = load("maine/art/ui/panels/modal.rgba", 520, 272);
+    const auto& source = modal ? modalArt : fullArt;
+    if (source.empty()) return false;
+    const int sourceWidth = modal ? 520 : 640;
+    const int sourceHeight = modal ? 272 : 420;
+    const int insetX = modal ? 32 : 38;
+    const int insetY = modal ? 20 : 34;
+    const int outputWidth = width * 2;
+    const int outputHeight = height * 2;
+    std::vector<uint8_t> rgba(static_cast<size_t>(outputWidth) * outputHeight * 4);
+    for (int y = 0; y < outputHeight; ++y) {
+        const int sy = maineArtworkSample(y, outputHeight, sourceHeight, insetY);
+        for (int x = 0; x < outputWidth; ++x) {
+            const int sx = maineArtworkSample(x, outputWidth, sourceWidth, insetX);
+            const auto from = (static_cast<size_t>(sy) * sourceWidth + sx) * 4;
+            const auto to = (static_cast<size_t>(y) * outputWidth + x) * 4;
+            std::copy_n(source.data() + from, 4, rgba.data() + to);
+        }
+    }
+    return ::maine::true_color_ui::artwork(owner, width, height,
+        0, 0, width, height, native, width, rgba);
 }
 
 // Convert the painted faces to the active palette so the native button manager
