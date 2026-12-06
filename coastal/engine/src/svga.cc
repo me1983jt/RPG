@@ -565,11 +565,15 @@ static void renderHdWindows() {
     }
     const unsigned blackFade=brightest?std::clamp(reference*256/brightest,0,256):0;
     static ::maine::world_art::Surface uiSurface;
+    SDL_RendererInfo limits{};
+    const bool haveLimits=SDL_GetRendererInfo(gSdlRenderer,&limits)==0;
     for (const auto& entry : ::maine::hd_ui::layers) {
         int owner=entry.first; const auto& layer=entry.second;
         Window* win=windowGetWindow(owner);
         if (!win || !win->buffer || (win->flags & WINDOW_HIDDEN) || win->width!=layer.width || win->height!=layer.height) continue;
         int w=layer.width*2,h=layer.height*2;
+        if(haveLimits && ((limits.max_texture_width>0 && w>limits.max_texture_width) ||
+                          (limits.max_texture_height>0 && h>limits.max_texture_height))) continue;
         if (uiSurface.width != w || uiSurface.height != h) {
             if (!uiSurface.resize(w,h)) continue;
         }
@@ -590,10 +594,6 @@ static void renderHdWindows() {
             any=true;
         }
         if(!any)continue;
-        SDL_RendererInfo limits{};
-        if (SDL_GetRendererInfo(gSdlRenderer,&limits)==0 &&
-            ((limits.max_texture_width>0 && w>limits.max_texture_width) ||
-             (limits.max_texture_height>0 && h>limits.max_texture_height))) continue;
         if(!uiTexture||uiWidth!=w||uiHeight!=h){
             if(uiTexture) SDL_DestroyTexture(uiTexture);
             uiTexture=SDL_CreateTexture(gSdlRenderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,w,h);
