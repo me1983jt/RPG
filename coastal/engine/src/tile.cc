@@ -1674,6 +1674,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
     unsigned char replacement[2880];
     unsigned char* floorPixels = nullptr;
     bool replaced = false;
+    ::maine::hd_character::Frame replacementHD;
     int savedX = x;
     int savedY = y;
 
@@ -1733,7 +1734,29 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         }
         blend = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
         replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement, frameWidth, frameHeight, _cmap, _mappedColor, _colorTable, blend.second, blend.weight);
-        if (replaced) floorPixels = replacement;
+        if (replaced) {
+            if (::maine::hd_character::enabled()) {
+                replacementHD.w = frameWidth;
+                replacementHD.h = frameHeight;
+                replacementHD.rgba.resize(size_t(frameWidth) * frameHeight * 64);
+                for (int py = 0; py < frameHeight; ++py) {
+                    for (int px = 0; px < frameWidth; ++px) {
+                        int i = py * frameWidth + px;
+                        int c = ::maine::floor_library::rgb[blend.first][i];
+                        if (blend.second >= 0 && blend.second < 600 && blend.weight > 0 && blend.weight <= 256)
+                            c = ::maine::floor_library::mixColor(c, ::maine::floor_library::rgb[blend.second][i], blend.weight);
+                        for (int j = 0; j < 4; ++j) for (int k = 0; k < 4; ++k) {
+                            auto* d = &replacementHD.rgba[(size_t(py*4+j)*frameWidth*4+px*4+k)*4];
+                            d[0] = ((c >> 10) & 31) * 255 / 31;
+                            d[1] = ((c >> 5) & 31) * 255 / 31;
+                            d[2] = (c & 31) * 255 / 31;
+                            d[3] = replacement[i] ? 255 : 0;
+                        }
+                    }
+                }
+            }
+            floorPixels = replacement;
+        }
     }
 
     if (left < x) {
@@ -1791,7 +1814,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
                 overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
                 Rect clip{x, y, x + v77 - 1, y + v76 - 1};
                 overlay.erase(clip, buf + frameWidth * v78 + v79, frameWidth);
-                if (const auto* hd = replaced ? nullptr : ::maine::hd_environment::frame(fid, art, 0, 0)) {
+                if (const auto* hd = replaced ? (replacementHD.rgba.empty() ? nullptr : &replacementHD) : ::maine::hd_environment::frame(fid, art, 0, 0)) {
                     if (::maine::hd_character::maskMatches(*hd, buf))
                         overlay.put(*hd, savedX, savedY, clip, buf, gTileWindowBuffer, gTileWindowPitch, _verticies[0].intensity);
                 }
@@ -1799,7 +1822,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
             goto out;
         }
 
-        // Gradient-lit tiles remain native, including overlapping coverage.
+        // Clear previous coverage before rendering gradient-lit tiles.
         if (::maine::hd_character::enabled()) {
             Rect clip{x, y, x + v77 - 1, y + v76 - 1};
             ::maine::hd_character::overlay.erase(clip, floorPixels + frameWidth * v78 + v79, frameWidth);
@@ -1939,7 +1962,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
             overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
             Rect clip{x, y, x + v77 - 1, y + gradientHeight - 1};
             auto* native = floorPixels;
-            if (const auto* hd = replaced ? nullptr : ::maine::hd_environment::frame(fid, art, 0, 0)) {
+            if (const auto* hd = replaced ? (replacementHD.rgba.empty() ? nullptr : &replacementHD) : ::maine::hd_environment::frame(fid, art, 0, 0)) {
                 if (::maine::hd_character::maskMatches(*hd, native))
                     overlay.put(*hd, savedX, savedY, clip, native, gTileWindowBuffer, gTileWindowPitch, 65536, gradient, 80);
             }
