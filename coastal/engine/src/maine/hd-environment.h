@@ -39,7 +39,7 @@ inline const hd_character::Frame* frame(int fid,Art* art,int rotation,int index)
  std::string key="maine-hd-env/"+std::to_string(FID_TYPE(fid))+"/"+name+"."+std::to_string(rotation)+"."+std::to_string(index)+".rgba";
  // Bounded cache, including misses; restart to reload artwork.
  static std::unordered_map<std::string,hd_character::Frame> cache;
- auto it=cache.find(key);if(it!=cache.end())return it->second.w==w&&it->second.h==h?&it->second:nullptr;
+ auto it=cache.find(key);if(it!=cache.end())return it->second.w==w&&it->second.h==h&&it->second.rgba.size()==size_t(w)*h*64?&it->second:nullptr;
  if(cache.size()>=32)cache.clear();
  auto& f=cache[key];std::ifstream file(key,std::ios::binary|std::ios::ate);
  if(!file){std::vector<uint8_t> bytes;if(!readPack(key,bytes,size_t(w)*h*16)||!decode(bytes,w,h,f))return nullptr;return &f;}
