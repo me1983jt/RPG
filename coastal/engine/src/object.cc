@@ -4933,14 +4933,26 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     unsigned char* src = artGetFrameData(art, object->frame, object->rotation);
     std::array<unsigned char, 32 * 120> storefront;
     bool paintedStorefront = false;
+    const bool opaque = (object->flags & OBJECT_FLAG_0xFC000) == 0
+        || (object->flags & OBJECT_FLAG_0xFC000) == OBJECT_TRANS_NONE;
+    // Reuse the full-color buffer while the renderer processes visible wall faces.
+    static ::maine::hd_character::Frame paintedFrame;
+    bool hasTrueColorStorefront = false;
     if (type == OBJ_TYPE_WALL && object->elevation == 0 && src != nullptr
-        && frameWidth == 32 && frameHeight == 120) {
+        && ((frameWidth == 32 && frameHeight == 120) || (frameWidth == 16 && frameHeight == 127))) {
         const auto* landmark = ::maine::york_storefront::landmarkFor(mapGetCurrentMap());
         const auto panel = ::maine::york_storefront::panelFor(landmark, object->tile, object->fid & 0xFFF);
         if (panel != ::maine::york_storefront::Panel::None) {
-            std::copy_n(src, storefront.size(), storefront.data());
+            std::copy_n(src, frameWidth * frameHeight, storefront.data());
+            if (opaque && ::maine::hd_character::trueColorWorld) {
+                paintedFrame.w = frameWidth;
+                paintedFrame.h = frameHeight;
+                paintedFrame.rgba.assign(static_cast<size_t>(frameWidth) * frameHeight * 64, 0);
+                hasTrueColorStorefront = true;
+            }
             paintedStorefront = ::maine::york_storefront::paint(panel, storefront.data(),
-                frameWidth, frameHeight, _colorTable, landmark->sign);
+                frameWidth, frameHeight, _colorTable, landmark->sign, landmark->map,
+                hasTrueColorStorefront ? paintedFrame.rgba.data() : nullptr);
             if (paintedStorefront) src = storefront.data();
         }
     }
@@ -4951,7 +4963,7 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     int objectWidth = objectRect.right - objectRect.left + 1;
     int objectHeight = objectRect.bottom - objectRect.top + 1;
 
-    if (::maine::hd_character::enabled()) {
+    if (::maine::hd_character::enabled() || ::maine::hd_character::trueColorWorld) {
         ::maine::hd_character::overlay.begin(gObjectsWindowBuffer, gObjectsWindowPitch, gObjectsWindowRect.bottom + 1);
         ::maine::hd_character::overlay.erase(objectRect, src, frameWidth);
     }
@@ -5106,8 +5118,12 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
         break;
     }
 
-    // Only the playable character uses this experimental true-color pass.
-    // Other critters, outlines, roofs, and the UI retain native compositing.
+    if (paintedStorefront && hasTrueColorStorefront) {
+        ::maine::hd_character::overlay.put(paintedFrame, object->sx, object->sy, objectRect,
+            src2, gObjectsWindowBuffer, gObjectsWindowPitch, light);
+    }
+
+    // The optional character artwork uses the same compositing path.
     if (object == gDude && ((object->flags & OBJECT_FLAG_0xFC000) == 0 || (object->flags & OBJECT_FLAG_0xFC000) == OBJECT_TRANS_NONE) && ::maine::hd_character::enabled()) {
         if (const auto* hd = ::maine::hd_character::frame(object->fid, art, object->rotation, object->frame)) {
             if (::maine::hd_character::maskMatches(*hd, src2)) ::maine::hd_character::overlay.put(*hd, object->sx, object->sy, objectRect, src2, gObjectsWindowBuffer, gObjectsWindowPitch, light);

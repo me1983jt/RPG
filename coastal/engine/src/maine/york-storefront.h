@@ -2,12 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstdint>
 #include <string_view>
 
 namespace maine::york_storefront {
 
-enum class Panel { None, Sign, Window };
+enum class Panel { None, Sign, Window, Siding, Shutter };
 
 using Sign = std::array<std::string_view, 3>;
 
@@ -18,13 +19,14 @@ struct Landmark {
 };
 
 inline constexpr int wallArt = 376;
+inline constexpr int narrowWallArt = 375;
 inline constexpr Landmark landmarks[] = {
     {181, 10458, {"YORK", "GENERAL", "STORE"}},
     {204, 24098, {"KITTERY", "SALVAGE", "YARD"}},
     {205, 24100, {"KITTERY", "TOWN", "MARKET"}},
     {206, 24094, {"COAST", "ROAD", "POST"}},
-    {219, 24094, {"PORT", "DOCK", "OFFICE"}},
-    {220, 24098, {"CONGRESS", "STREET", "MARKET"}},
+    {219, 24096, {"PORT", "DOCK", "OFFICE"}},
+    {220, 24096, {"CONGRESS", "STREET", "MARKET"}},
     {221, 24100, {"WEST", "END", "SUPPLY"}},
     {222, 22874, {"EAST", "END", "DEPOT"}},
     {239, 24100, {"OGUNQUIT", "HARBOR", "SUPPLY"}},
@@ -45,10 +47,17 @@ inline const Landmark* landmarkFor(int map)
 
 inline Panel panelFor(const Landmark* landmark, int tile, int artNumber)
 {
-    if (!landmark || artNumber != wallArt) return Panel::None;
+    if (!landmark) return Panel::None;
     const int offset = tile - landmark->center;
+    const bool portland = landmark->map == 219 || landmark->map == 220;
+    if (portland && artNumber == narrowWallArt && (offset == -3 || offset == -1 || offset == 1 || offset == 3)) {
+        return Panel::Siding;
+    }
+    if (artNumber != wallArt) return Panel::None;
     if (offset == 0) return Panel::Sign;
     if (offset == -4 || offset == 4) return Panel::Window;
+    if (landmark->map == 219 && (offset == -2 || offset == 2)) return Panel::Shutter;
+    if (portland && (offset == -2 || offset == 2)) return Panel::Siding;
     return Panel::None;
 }
 
@@ -83,26 +92,123 @@ inline std::array<int, 5> glyph(char c)
     }
 }
 
-inline bool paint(Panel type, unsigned char* pixels, int width, int height,
-    const unsigned char* colorTable, const Sign& lines)
+// The larger Portland facade treatment borrows the weathered timber, frosted
+// corrugation and warm light from the York building reference.
+template <typename Put, typename Color>
+inline void paintPortland(Panel panel, int map, int width, Put put, Color color)
 {
-    if (type == Panel::None || !pixels || !colorTable || width != 32 || height != 120) return false;
-    const auto color = [&](int r, int g, int b) { return colorTable[(r << 10) | (g << 5) | b]; };
-    const auto put = [&](int x, int y, unsigned char shade) {
-        auto& pixel = pixels[(y + (31 - x) / 4) * width + x];
-        if (pixel > 0 && pixel < 229 && shade > 0 && shade < 229) pixel = shade;
-    };
-    for (int y = 34; y < 74; ++y) {
-        for (int x = 1; x < 31; ++x) {
-            const bool frame = x < 3 || x > 28 || y < 37 || y > 71;
-            const unsigned grain = (static_cast<unsigned>(x) * 137u + static_cast<unsigned>(y) * 197u) % 4;
-            unsigned char shade;
-            if (y == 34 || (y == 73 && grain < 3)) shade = color(24, 25, 25);
-            else if (frame) shade = color(13 + grain, 9 + grain, 5 + grain);
-            else if (type == Panel::Sign) shade = color(8 + grain, 5 + grain, 3);
-            else if (x == 15 || x == 16 || y == 52 || y == 53) shade = color(9, 6, 4);
-            else shade = color(30, 11 + (y - 37) / 3 + grain, 3 + grain);
+    const bool dock = map == 219;
+    for (int y = 19; y < 108; ++y) {
+        for (int x = 0; x < width; ++x) {
+            unsigned grain = static_cast<unsigned>(x + 13) * 0x9e3779b9u
+                ^ static_cast<unsigned>(y + 5) * 0x85ebca6bu;
+            grain ^= grain >> 15;
+            const int wear = static_cast<int>(grain & 3u);
+            const int joint = dock ? (x % 7) : (y % 6);
+            if (y >= 98) {
+                const int mortar = y % 5 == 0 || (x + (y / 5 % 2) * 4) % 9 == 0;
+                const bool frost = y >= 103 && (grain & 7u) >= 3u;
+                put(x, y, frost ? color(22 + wear, 23 + wear, 24 + wear)
+                    : mortar ? color(8, 8, 8) : color(12 + wear, 11 + wear, 10 + wear));
+            } else if (joint == 0) {
+                put(x, y, dock ? color(8, 5, 4) : color(7, 8, 5));
+            } else if (joint == 1 || (grain & 15u) == 8u) {
+                put(x, y, color(15 + wear, 12 + wear, 8 + wear));
+            } else {
+                put(x, y, dock ? color(12 + wear, 7 + wear, 5 + wear)
+                    : color(7 + wear, 10 + wear, 6 + wear));
+            }
+        }
+    }
+
+    if (panel == Panel::Siding) return;
+    if (panel == Panel::Shutter) {
+        for (int y = 48; y <= 96; ++y) {
+            for (int x = 1; x < 31; ++x) {
+                const bool trim = x < 3 || x >= 29 || y == 48;
+                const bool rail = y % 12 == 0 || y % 12 == 1;
+                const int wear = (x * 11 + y * 7) % 4;
+                put(x, y, trim ? color(16 + wear, 11 + wear, 7 + wear)
+                    : rail ? color(20, 16, 11)
+                    : color(7 + wear, 7 + wear, 7 + wear));
+            }
+        }
+        return;
+    }
+
+    const bool sign = panel == Panel::Sign;
+    const int top = sign ? 34 : 59;
+    const int bottom = sign ? 73 : 94;
+    for (int y = top; y <= bottom; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const int grain = (x * 19 + y * 17) % 5;
+            auto shade = color(10 + grain, 6 + grain, 4 + grain);
+            if (x < 2 || x > 29 || y < top + 2 || y >= bottom - 2) {
+                shade = color(16 + grain, 12 + grain, 8 + grain);
+                if (y == bottom && grain < 4) shade = color(24, 25, 27);
+            } else if (!sign && x != 10 && x != 21 && y != 72 && y != 82) {
+                const int glow = std::max(0, 12 - std::abs(x - 18) / 2 - std::abs(y - 82) / 2);
+                shade = color(13 + glow + grain, 6 + glow / 2 + grain, 2 + grain);
+            }
             put(x, y, shade);
+        }
+    }
+
+    if (dock) return;
+    const int canopy = sign ? 76 : 48;
+    for (int y = canopy; y <= canopy + 7; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const int rib = (x + (y - canopy) / 2) % 5;
+            const bool snow = y < canopy + 2 + ((x * 7 + x / 3) % 4);
+            put(x, y, y == canopy + 7 ? color(10, 7, 5)
+                : snow ? color(22 + rib, 23 + rib, 24 + rib)
+                : color(15 + rib, 8 + rib, 5 + rib));
+        }
+    }
+}
+
+inline bool paint(Panel type, unsigned char* pixels, int width, int height,
+    const unsigned char* colorTable, const Sign& lines, int map = -1, std::uint8_t* rgba = nullptr)
+{
+    const bool portland = map == 219 || map == 220;
+    const bool narrow = portland && type == Panel::Siding && width == 16 && height == 127;
+    if (type == Panel::None || !pixels || !colorTable || (!narrow && (width != 32 || height != 120))) return false;
+    struct Color { unsigned char index; int r, g, b; };
+    const auto color = [&](int r, int g, int b) {
+        return Color{colorTable[(r << 10) | (g << 5) | b], r, g, b};
+    };
+    const auto put = [&](int x, int y, Color shade) {
+        const int row = y + (width - 1 - x) / 4 + (narrow ? 6 : 0);
+        auto& pixel = pixels[row * width + x];
+        if (pixel == 0 || pixel >= 229) return;
+        if (shade.index > 0 && shade.index < 229) pixel = shade.index;
+        if (!rgba) return;
+        for (int dy = 0; dy < 4; ++dy) {
+            for (int dx = 0; dx < 4; ++dx) {
+                const int variation = ((x * 13 + row * 7 + dx * 5 + dy * 3) & 7) - 3;
+                auto* subpixel = rgba + ((row * 4 + dy) * width * 4 + x * 4 + dx) * 4;
+                subpixel[0] = static_cast<std::uint8_t>(std::clamp(shade.r * 255 / 31 + variation, 0, 255));
+                subpixel[1] = static_cast<std::uint8_t>(std::clamp(shade.g * 255 / 31 + variation, 0, 255));
+                subpixel[2] = static_cast<std::uint8_t>(std::clamp(shade.b * 255 / 31 + variation, 0, 255));
+                subpixel[3] = 255;
+            }
+        }
+    };
+    if (portland) {
+        paintPortland(type, map, width, put, color);
+    } else {
+        for (int y = 34; y < 74; ++y) {
+            for (int x = 1; x < 31; ++x) {
+                const bool frame = x < 3 || x > 28 || y < 37 || y > 71;
+                const unsigned grain = (static_cast<unsigned>(x) * 137u + static_cast<unsigned>(y) * 197u) % 4;
+                Color shade;
+                if (y == 34 || (y == 73 && grain < 3)) shade = color(24, 25, 25);
+                else if (frame) shade = color(13 + grain, 9 + grain, 5 + grain);
+                else if (type == Panel::Sign) shade = color(8 + grain, 5 + grain, 3);
+                else if (x == 15 || x == 16 || y == 52 || y == 53) shade = color(9, 6, 4);
+                else shade = color(30, 11 + (y - 37) / 3 + grain, 3 + grain);
+                put(x, y, shade);
+            }
         }
     }
     if (type == Panel::Sign) {

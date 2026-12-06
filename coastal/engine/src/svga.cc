@@ -126,6 +126,8 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
                 enhancedRequested = enabled != 0;
             if (configGetInt(&graphicsConfig, "Maine", "TrueColorUI", &enabled))
                 trueColorUiRequested = enabled != 0;
+            if (configGetInt(&graphicsConfig, "Maine", "TrueColorWorld", &enabled))
+                ::maine::hd_character::trueColorWorld = enabled != 0;
         }
         configFree(&graphicsConfig);
     }
@@ -483,9 +485,11 @@ void handleWindowSizeChanged()
 
 // Draw only native-visible player pixels. Native clipping, map ownership,
 // palette fades and software cursor all take precedence over HD detail.
-static void renderHdPlayer() {
+static void renderTrueColorWorld() {
     auto& o=::maine::hd_character::overlay;
-    if (!::maine::hd_character::enabled() || !enhancedRequested || !gSdlSurface || o.cells.empty() || SDL_MUSTLOCK(gSdlSurface)) return;
+    const bool allowWorldArtwork = ::maine::hd_character::trueColorWorld
+        || (::maine::hd_character::enabled() && enhancedRequested);
+    if (!allowWorldArtwork || !gSdlSurface || o.cells.empty() || SDL_MUSTLOCK(gSdlSurface)) return;
     Window* map=windowGetWindow(gIsoWindow);
     if (!map || map->buffer!=o.buffer || (map->flags & WINDOW_HIDDEN) || map->rect.left!=0 || map->rect.top!=0) return;
     int l=std::max(0,o.bounds.left),t=std::max(0,o.bounds.top),r=std::min(gSdlSurface->w-1,o.bounds.right),b=std::min(gSdlSurface->h-1,o.bounds.bottom);
@@ -577,7 +581,7 @@ void renderPresent()
         if (SDL_UpdateTexture(gSdlTexture, nullptr, gSdlTextureSurface->pixels, gSdlTextureSurface->pitch) == 0)
             SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
     }
-    renderHdPlayer();
+    renderTrueColorWorld();
     renderHdWindows();
     SDL_RenderPresent(gSdlRenderer);
 }

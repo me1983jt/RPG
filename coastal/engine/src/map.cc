@@ -694,7 +694,7 @@ int mapScroll(int dx, int dy)
         return -1;
     }
 
-    if (::maine::hd_character::enabled()) {
+    if (::maine::hd_character::enabled() || !::maine::hd_character::overlay.cells.empty()) {
         ::maine::hd_character::overlay.reset();
         tileWindowRefresh();
         return 0;

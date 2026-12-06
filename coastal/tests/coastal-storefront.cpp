@@ -20,7 +20,13 @@ int main()
         assert(panelFor(entry, landmark.center - 4, wallArt) == Panel::Window);
         assert(panelFor(entry, landmark.center + 4, wallArt) == Panel::Window);
         assert(panelFor(entry, landmark.center, wallArt + 1) == Panel::None);
-        assert(panelFor(entry, landmark.center + 2, wallArt) == Panel::None);
+        const auto middle = landmark.map == 219 ? Panel::Shutter
+            : landmark.map == 220 ? Panel::Siding : Panel::None;
+        assert(panelFor(entry, landmark.center - 2, wallArt) == middle);
+        assert(panelFor(entry, landmark.center + 2, wallArt) == middle);
+        const auto narrow = landmark.map == 219 || landmark.map == 220 ? Panel::Siding : Panel::None;
+        assert(panelFor(entry, landmark.center - 3, narrowWallArt) == narrow);
+        assert(panelFor(entry, landmark.center + 1, narrowWallArt) == narrow);
 
         for (const auto line : landmark.sign) {
             assert(!line.empty() && line.size() <= 8);
@@ -42,7 +48,32 @@ int main()
     assert(paint(Panel::Sign, sign.data(), 32, 120, palette.data(), landmarks[1].sign));
     assert(paint(Panel::Window, window.data(), 32, 120, palette.data(), landmarks[1].sign));
     assert(sign != wall && window != wall && sign != window);
-    for (const auto& texture : {sign, window}) {
+    auto dock = wall;
+    auto market = wall;
+    auto shutter = wall;
+    assert(paint(Panel::Window, dock.data(), 32, 120, palette.data(), landmarkFor(219)->sign, 219));
+    assert(paint(Panel::Window, market.data(), 32, 120, palette.data(), landmarkFor(220)->sign, 220));
+    assert(paint(Panel::Shutter, shutter.data(), 32, 120, palette.data(), landmarkFor(219)->sign, 219));
+    assert(dock != market && dock != window && market != window && shutter != dock);
+    std::array<unsigned char, 16 * 127> narrowWall;
+    narrowWall.fill(1);
+    const auto bareWall = narrowWall;
+    assert(paint(Panel::Siding, narrowWall.data(), 16, 127, palette.data(), landmarkFor(220)->sign, 220));
+    assert(narrowWall != bareWall);
+    assert(!paint(Panel::Sign, narrowWall.data(), 16, 127, palette.data(), landmarkFor(220)->sign, 220));
+    auto fullColorWall = wall;
+    std::array<std::uint8_t, 32 * 120 * 64> rgba{};
+    assert(paint(Panel::Window, fullColorWall.data(), 32, 120, palette.data(),
+        landmarkFor(220)->sign, 220, rgba.data()));
+    assert(fullColorWall == market);
+    const auto subpixel = [&](int x, int y, int dx, int dy) {
+        return &rgba[((y * 4 + dy) * 32 * 4 + x * 4 + dx) * 4];
+    };
+    assert(subpixel(24, 40, 0, 0)[3] == 0);
+    assert(subpixel(25, 40, 0, 0)[3] == 0);
+    assert(subpixel(12, 77, 0, 0)[3] == 255);
+    assert(subpixel(12, 77, 0, 0)[0] != subpixel(12, 77, 1, 0)[0]);
+    for (const auto& texture : {sign, window, dock, market, shutter}) {
         assert(texture[40 * 32 + 24] == 0);
         assert(texture[40 * 32 + 25] == 229);
     }

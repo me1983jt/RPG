@@ -1,12 +1,16 @@
 # Maine Frozen Wasteland — resume here
 
+## Portland facade artwork
+
+The Old Port dock office and Congress Street market expand their exterior treatments to nine audited wall faces each. Old Port uses worn red vertical siding and metal cargo shutters. Congress Street uses chipped olive clapboards, amber divided windows, snow-covered rusty awnings and a frosted stone base. These are native-scale painted wall faces inspired by the approved York General Store sample. All 14 coastal landmarks submit their paint in 32-bit RGBA through the world compositor by default. The native palette copy supports cutaways and provides a fallback with [Maine] TrueColorWorld=0. The other coast landmarks use the three-panel composition. The project still uses indexed art for legacy world assets and most terrain. Verify the nine-panel composition, roof cutaways and readability during an actual Android walk through both districts. The sample's full building silhouettes still require original roof and wall assets and map placement work.
+
 ## Portland street surfaces
 
 Old Port and Congress Street originally shared all 10,000 floor squares, 347 walls and 43 scenery placements. Their first map-specific pass draws dock office and warehouse platforms over the Old Port yard, with gravel cargo and service areas. Congress Street uses connected paved frontage, an arrival plaza, and pedestrian approaches to the existing shop buildings. The authored areas target only ground-level grass and asphalt placeholder tiles and blend at the boundary. Existing roofs, wall footprints, exit grids, traversal and gameplay hooks use their existing data. On Android verify which surfaces are visible from each arrival point, the transitions around the shop facades, and both directions of the district connection.
 
 ## Southern Coast district pass
 
-All 13 districts outside York now use a named landmark facade on existing ground-level wall tiles. Each borrows York's painted sign treatment and two amber window panels. The map audit checks the 14 landmark locations including York, all 42 wall positions and their artwork IDs against the shipped DAT. These are exterior visual landmarks. Existing trade, quests and doors use their current gameplay hooks.
+All 13 districts outside York now use a named landmark facade on existing ground-level wall tiles. Each borrows York's painted sign treatment and two amber window panels. The map audit checks the 14 landmark locations including York, all storefront wall positions and their artwork IDs against the shipped DAT. These are exterior visual landmarks. Existing trade, quests and doors use their current gameplay hooks.
 
 The road renderer uses York-style snow and wear across the 18 Southern Coast districts, including the existing Kittery grit and Portland dock treatments. Beach districts can pick up snow over exposed boards. Fresh non-York coastal entries prefer two resident bands, near the arrival point and farther into the district, with existing path and spacing checks. Existing local saves keep their serialized residents.
 

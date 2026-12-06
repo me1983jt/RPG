@@ -34,6 +34,7 @@ if __name__=='__main__':
  header = Path(__file__).resolve().parents[1] / 'engine/src/maine/york-storefront.h'
  text = header.read_text()
  wall_art = int(re.search(r'wallArt = (\d+)', text)[1])
+ narrow_art = int(re.search(r'narrowWallArt = (\d+)', text)[1])
  landmarks = {int(map_id): int(center) for map_id, center in
               re.findall(r'^    \{(\d+), (\d+), \{', text, re.M)}
  registry = f['data\\maps.txt'].decode('latin1')
@@ -41,11 +42,15 @@ if __name__=='__main__':
             re.findall(r'^\[Map (\d+)\].*?^map_name\s*=\s*([^\r\n;]+)', registry, re.M | re.S)}
  expected = {map_ids[name]: name for name in [NAMES[0], *NAMES[5:18]]}
  assert landmarks.keys() == expected.keys(), (landmarks, expected)
+ count = 0
  for map_id, name in expected.items():
   _, records = parse(f['maps\\' + name + '.map'])
-  for offset in (-4, 0, 4):
+  offsets = range(-4, 5) if map_id in (219, 220) else (-4, 0, 4)
+  for offset in offsets:
    tile = landmarks[map_id] + offset
+   art = narrow_art if offset % 2 else wall_art
    matches = [v for v in records if v[1] == tile and v[10] == 0
-              and v[11] >> 24 == 3 and v[8] & 4095 == wall_art]
+              and v[11] >> 24 == 3 and v[8] & 4095 == art]
    assert len(matches) == 1, (name, tile, len(matches))
- print(f'{len(expected)} storefront landmarks and {len(expected) * 3} wall panels validated')
+   count += 1
+ print(f'{len(expected)} storefront landmarks and {count} wall panels validated')
