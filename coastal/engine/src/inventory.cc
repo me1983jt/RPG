@@ -1093,8 +1093,8 @@ static bool _setup_inventory(int inventoryWindowType)
             down = maineMenuButton(gInventoryWindow, {x, 75, 42, 33}, "Down", downEvent, scrollArt[index + 1], true);
         };
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
-            gInventoryScrollUpButton = maineMenuButton(gInventoryWindow, {18, 326, 60, 33}, "Up", KEY_ARROW_UP, scrollArt[0], true);
-            gInventoryScrollDownButton = maineMenuButton(gInventoryWindow, {82, 326, 64, 33}, "Down", KEY_ARROW_DOWN, scrollArt[1], true);
+            gInventoryScrollUpButton = maineMenuButton(gInventoryWindow, {18, 336, 90, 44}, "Up", KEY_ARROW_UP, scrollArt[0], true);
+            gInventoryScrollDownButton = maineMenuButton(gInventoryWindow, {116, 336, 94, 44}, "Down", KEY_ARROW_DOWN, scrollArt[1], true);
         } else {
             addInventoryScroll(122, KEY_ARROW_UP, KEY_ARROW_DOWN, 0,
                 gInventoryScrollUpButton, gInventoryScrollDownButton);
@@ -1113,7 +1113,7 @@ static bool _setup_inventory(int inventoryWindowType)
             if (inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON) {
                 maineMenuButton(gInventoryWindow, {190, 323, 90, 39}, "Cancel", KEY_ESCAPE, closeArt);
             } else {
-                maineMenuButton(gInventoryWindow, {376, 323, 111, 39}, "Done", KEY_ESCAPE, closeArt);
+                maineMenuButton(gInventoryWindow, {490, 410, 130, 48}, "Done", KEY_ESCAPE, closeArt);
             }
         }
     }
@@ -1880,7 +1880,7 @@ static void _inven_pickup(int buttonCode, int indexOffset)
     switch (buttonCode) {
     case 1100:
         rect.left = INVENTORY_RIGHT_HAND_SLOT_X;
-        rect.top = 286;
+        rect.top = INVENTORY_LEFT_HAND_SLOT_Y;
         if (_inven_dude == gDude && interfaceGetCurrentHand() != HAND_LEFT) {
             itemInHand = item;
         }
@@ -1894,7 +1894,7 @@ static void _inven_pickup(int buttonCode, int indexOffset)
         break;
     case 1102:
         rect.left = INVENTORY_LEFT_HAND_SLOT_X;
-        rect.top = 183;
+        rect.top = INVENTORY_ARMOR_SLOT_Y;
         break;
     default:
         // NOTE: Original code a little bit different, this code path
@@ -2044,7 +2044,7 @@ static void _inven_pickup(int buttonCode, int indexOffset)
                 gInventoryArmor = item;
             }
         }
-    } else if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y, INVENTORY_PC_BODY_VIEW_MAX_X, INVENTORY_PC_BODY_VIEW_MAX_Y)) {
+    } else if (false) {
         if (_curr_stack != 0) {
             // If we are looking inside nested inventory (such as backpack item), we see this item in the PC Body View instead of the player.
             // So we drop item into it.
