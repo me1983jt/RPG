@@ -500,6 +500,10 @@ static void renderTrueColorWorld() {
     int l=std::max(0,o.bounds.left),t=std::max(0,o.bounds.top),r=std::min(gSdlSurface->w-1,o.bounds.right),b=std::min(gSdlSurface->h-1,o.bounds.bottom);
     if(l>r||t>b||r-l>=1024||b-t>=768)return;
     int w=(r-l+1)*4,h=(b-t+1)*4;
+    SDL_RendererInfo limits{};
+    if(SDL_GetRendererInfo(gSdlRenderer,&limits)==0 &&
+       ((limits.max_texture_width>0 && w>limits.max_texture_width) ||
+        (limits.max_texture_height>0 && h>limits.max_texture_height))) return;
     if (!hdTexture || hdWidth!=w || hdHeight!=h) {
         if(hdTexture)SDL_DestroyTexture(hdTexture);
         hdTexture=SDL_CreateTexture(gSdlRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,w,h);
