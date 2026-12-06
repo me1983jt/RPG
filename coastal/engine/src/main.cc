@@ -364,6 +364,7 @@ static void mainLoop()
 
         mapHandleTransition();
         maineUpdate();
+        maineUpdateCompanions();
 
         if (_main_game_paused != 0) {
             _main_game_paused = 0;

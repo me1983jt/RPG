@@ -237,7 +237,7 @@ static bool maineCompanionVisible(const Object* actor)
 static void maineCompanionCommands(Object* actor)
 {
     constexpr int width = 390;
-    constexpr int height = 192;
+    constexpr int height = 258;
     const int window = windowCreate((screenGetWidth() - width) / 2,
         (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (window == -1) return;
@@ -248,23 +248,26 @@ static void maineCompanionCommands(Object* actor)
         : distance == DISTANCE_STAY ? "Combat distance: Hold position"
         : "Combat distance: Uses current tactics";
     windowDrawText(window, order, 350, 20, 37, _colorTable[31381] | 0x2000000);
-    std::array<MaineMenuButtonArt, 5> art;
-    const int talk = maineMenuButton(window, {20, 58, 170, 38}, "Talk", 18100, art[0]);
-    const int inventory = maineMenuButton(window, {200, 58, 170, 38}, "Inventory", 18101, art[1]);
-    const int close = maineMenuButton(window, {20, 104, 170, 38}, "Stay close in combat", 18102, art[2]);
-    const int hold = maineMenuButton(window, {200, 104, 170, 38}, "Hold in combat", 18103, art[3]);
-    const int back = maineMenuButton(window, {200, 148, 170, 34}, "Back", KEY_ESCAPE, art[4]);
+    windowDrawText(window, maineCompanionTravelOrder(actor), 350, 20, 58, _colorTable[31381] | 0x2000000);
+    std::array<MaineMenuButtonArt, 7> art;
+    const int talk = maineMenuButton(window, {20, 82, 170, 38}, "Talk", 18100, art[0]);
+    const int inventory = maineMenuButton(window, {200, 82, 170, 38}, "Inventory", 18101, art[1]);
+    const int close = maineMenuButton(window, {20, 128, 170, 38}, "Stay close in combat", 18102, art[2]);
+    const int hold = maineMenuButton(window, {200, 128, 170, 38}, "Hold in combat", 18103, art[3]);
+    const int follow = maineMenuButton(window, {20, 174, 170, 38}, "Follow here", 18104, art[4]);
+    const int wait = maineMenuButton(window, {200, 174, 170, 38}, "Wait here", 18105, art[5]);
+    const int back = maineMenuButton(window, {200, 218, 170, 34}, "Back", KEY_ESCAPE, art[6]);
     const bool canStayClose = partyMemberSupportsDistance(actor, DISTANCE_STAY_CLOSE);
     const bool canHold = partyMemberSupportsDistance(actor, DISTANCE_STAY);
     int choice = KEY_ESCAPE;
-    if (talk != -1 && inventory != -1 && close != -1 && hold != -1 && back != -1) {
+    if (talk != -1 && inventory != -1 && close != -1 && hold != -1 && follow != -1 && wait != -1 && back != -1) {
         if (!canStayClose) buttonDisable(close);
         if (!canHold) buttonDisable(hold);
         windowRefresh(window);
         while (!_game_user_wants_to_quit) {
             sharedFpsLimiter.mark();
             const int event = inputGetInput();
-            if (event == KEY_ESCAPE || (event >= 18100 && event <= 18103)) {
+            if (event == KEY_ESCAPE || (event >= 18100 && event <= 18105)) {
                 choice = event;
                 break;
             }
@@ -277,6 +280,7 @@ static void maineCompanionCommands(Object* actor)
     else if (choice == 18101) inventoryOpenLooting(gDude, actor);
     else if (choice == 18102 && canStayClose) aiSetDistance(actor, DISTANCE_STAY_CLOSE);
     else if (choice == 18103 && canHold) aiSetDistance(actor, DISTANCE_STAY);
+    else if (choice == 18104 || choice == 18105) maineSetCompanionFollow(actor, choice == 18104);
 }
 
 void interfaceTalkToCompanion(int slot)

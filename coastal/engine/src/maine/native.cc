@@ -4,6 +4,9 @@
 #include "material-ui.h"
 #include <deque>
 #include <map>
+#include "../animation.h"
+#include "../party_member.h"
+#include "../tile.h"
 #include "../proto_types.h"
 #include <vector>
 #include "shared/native-integration/runtime.h"
@@ -42,6 +45,57 @@ static int origin=0, profession=0;
 static bool clockError=false;
 using Trail = std::array<char, 5000>;
 static std::map<int, Trail> trails;
+static std::map<int, bool> companionFollowOrders;
+static int companionOrderMap = -1;
+
+void maineSetCompanionFollow(Object* actor, bool follow)
+{
+    if (actor == nullptr || !objectIsPartyMember(actor)) return;
+    if (companionOrderMap != mapGetCurrentMap()) {
+        companionFollowOrders.clear();
+        companionOrderMap = mapGetCurrentMap();
+    }
+    const auto prior = companionFollowOrders.find(actor->id);
+    if (!follow && prior != companionFollowOrders.end() && prior->second) {
+        reg_anim_clear(actor);
+    }
+    companionFollowOrders[actor->id] = follow;
+}
+
+const char* maineCompanionTravelOrder(const Object* actor)
+{
+    if (actor == nullptr || companionOrderMap != mapGetCurrentMap()) return "Travel: Standard";
+    const auto it = companionFollowOrders.find(actor->id);
+    if (it == companionFollowOrders.end()) return "Travel: Standard";
+    return it->second ? "Travel: Following" : "Travel: Waiting here";
+}
+
+void maineUpdateCompanions()
+{
+    const int map = mapGetCurrentMap();
+    if (map != companionOrderMap) {
+        companionFollowOrders.clear();
+        companionOrderMap = map;
+    }
+    if (companionFollowOrders.empty() || gDude == nullptr || gDude->tile < 0
+        || gameUiIsDisabled() || isInCombat() || GameMode::getCurrentGameMode() != 0) return;
+    static Uint32 last;
+    const Uint32 now = SDL_GetTicks();
+    if (now - last < 420) return;
+    last = now;
+    for (auto* actor : get_all_party_members_objects(false)) {
+        const auto order = companionFollowOrders.find(actor->id);
+        if (actor == gDude || order == companionFollowOrders.end() || !order->second
+            || actor->tile < 0 || actor->elevation != gDude->elevation || !critterIsActive(actor)
+            || tileDistanceBetween(actor->tile, gDude->tile) < 4
+            || animationIsBusy(actor) != 0) continue;
+        if (reg_anim_begin(0) == 0
+            && animationRegisterMoveToObject(actor, gDude, -1, 0) == 0) {
+            reg_anim_end();
+        }
+    }
+}
+
 static unsigned travelFlags;
 static std::array<unsigned, 2> merchantStockDay{};
 static int currentDistrict = -1;
@@ -302,7 +356,7 @@ bool maineChooseOrigin(){
     paletteFadeTo(gPaletteBlack);if(hidden)mouseHideCursor();fontSetCurrent(oldFont);return accepted;
 }
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
-void maineReset(){trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
+void maineReset(){companionFollowOrders.clear();companionOrderMap=-1;trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
 void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());}}
 void maineUpdate(){trackTravel();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.

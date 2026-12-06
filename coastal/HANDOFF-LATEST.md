@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Companion travel orders
+
+The companion HUD command panel now shows the local travel order and offers Follow Here and Wait Here. Follow uses native path movement outside combat and Wait cancels an active follow move. These orders apply to the current district and session. Map transitions and reloading use the engine's normal party placement and begin with standard travel behavior. Phone tests should verify both orders, path blockers, combat entry, and loading or traveling to another district.
+
 ## Level-up from the Character Record
 
 Pending perks can be compared and selected from the Perks tab. That tab shows the eligible count and unspent skill points, and the owned list refreshes after a selection. SPECIAL shows equipped armor contribution to AC. The detailed record retains the native perk picker. An empty perk list and cancellation of Tag or Mutate keep the pending perk available. Test level-up with a pending perk, skill spending, defer and return, and a cancelled sub-picker on Android.
