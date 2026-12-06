@@ -457,8 +457,8 @@ static void maineHudRenderVitals(bool redraw)
         return;
     }
 
-    constexpr int panelWidth = 150;
-    constexpr int panelHeight = 74;
+    constexpr int panelWidth = 208;
+    constexpr int panelHeight = 108;
     constexpr int pitch = panelWidth;
     auto* pixels = windowGetBuffer(gMaineVitalsWindow);
     if (pixels == nullptr) {
@@ -495,7 +495,7 @@ static void maineHudRenderVitals(bool redraw)
 
 
     const int oldFont = fontGetCurrent();
-    fontSetCurrent(101);
+    fontSetCurrent(103);
     const int xpBase = values[7];
     const int xpSpan = values[5] - xpBase;
     const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10), rgb(26, 18, 6)};
@@ -512,15 +512,15 @@ static void maineHudRenderVitals(bool redraw)
         } else {
             snprintf(value, sizeof(value), "%d/%d", current, maximum);
         }
-        auto* line = pixels + (5 + row * 16) * pitch;
+        auto* line = pixels + (7 + row * 24) * pitch;
         const auto& icon = icons[row];
-        mainePaintIndexedArtwork(line + 9, 10, 10, pitch, icon, 48, 48, 0, 0);
-        fontDrawText(line + (icon.empty() ? 9 : 23), labels[row], 26, pitch, highlights[row]);
+        mainePaintIndexedArtwork(line + 9, 16, 16, pitch, icon, 48, 48, 0, 0);
+        fontDrawText(line + (icon.empty() ? 9 : 29), labels[row], 26, pitch, highlights[row]);
         const int valueWidth = std::min(panelWidth - 47, fontGetStringWidth(value));
         fontDrawText(line + panelWidth - 9 - valueWidth, value, valueWidth, pitch, rgb(30, 27, 21));
-        auto* track = line + 10 * pitch + 9;
+        auto* track = line + 16 * pitch + 9;
         constexpr int trackWidth = panelWidth - 18;
-        bufferFill(track, trackWidth, 4, pitch, rgb(4, 3, 2));
+        bufferFill(track, trackWidth, 6, pitch, rgb(4, 3, 2));
         bufferFill(track + 2 * pitch, trackWidth, 1, pitch, rgb(10, 8, 6));
         const int base = row == 2 ? xpBase : 0;
         const int span = maximum - base;
@@ -528,19 +528,19 @@ static void maineHudRenderVitals(bool redraw)
             ? static_cast<int>(static_cast<long long>(std::clamp(current - base, 0, span)) * trackWidth / span)
             : trackWidth;
         if (fill > 0) {
-            bufferFill(track + pitch, fill, 2, pitch, barColors[row]);
+            bufferFill(track + pitch, fill, 4, pitch, barColors[row]);
             bufferFill(track + pitch, fill, 1, pitch, highlights[row]);
             if (fill >= 3) bufferFill(track + pitch + fill - 2, 2, 2, pitch, rgb(31, 28, 20));
         }
     }
-    bufferFill(pixels + 54 * pitch + 9, panelWidth - 18, 1, pitch, rgb(15, 12, 8));
+    bufferFill(pixels + 80 * pitch + 9, panelWidth - 18, 1, pitch, rgb(15, 12, 8));
     char armor[24];
     snprintf(armor, sizeof(armor), "ARMOR %d", values[6]);
-    fontDrawText(pixels + 58 * pitch + 9, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
+    fontDrawText(pixels + 86 * pitch + 9, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
     char levelLabel[20];
     snprintf(levelLabel, sizeof(levelLabel), "LVL %d", level);
     const int levelWidth = std::min(53, fontGetStringWidth(levelLabel));
-    fontDrawText(pixels + 58 * pitch + panelWidth - 9 - levelWidth, levelLabel,
+    fontDrawText(pixels + 86 * pitch + panelWidth - 9 - levelWidth, levelLabel,
         levelWidth, pitch, rgb(24, 23, 17));
     fontSetCurrent(oldFont);
     windowRefresh(gMaineVitalsWindow);
@@ -832,8 +832,8 @@ int interfaceInit()
     }
 
     const int vitalsX = kHudMargin;
-    const int vitalsY = bottom - 74;
-    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, 150, 74, rgb(5, 4, 3),
+    const int vitalsY = bottom - 108;
+    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, 208, 108, rgb(5, 4, 3),
         WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
     if (gMaineVitalsWindow == -1) {
         return intface_fatal_error(-1);
