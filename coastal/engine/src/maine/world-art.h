@@ -1,0 +1,37 @@
+#pragma once
+#include <cstdint>
+#include <cstddef>
+#include <vector>
+#include <utility>
+#include <algorithm>
+namespace maine::world_art {
+struct Image {
+ int width=0,height=0;
+ std::vector<uint8_t> rgba;
+ bool valid() const { return width>0 && height>0 && width<=4096 && height<=4096 && rgba.size()==size_t(width)*height*4; }
+};
+inline bool loadRGBA(int w,int h,const std::vector<uint8_t>& bytes,Image& out) {
+ if(w<1||h<1||w>4096||h>4096||bytes.size()!=size_t(w)*h*4)return false;
+ Image next{w,h,bytes};out=std::move(next);return true;
+}
+inline uint8_t blend(uint8_t s,uint8_t d,uint8_t a) {
+ return uint8_t((unsigned(s)*a+unsigned(d)*(255-a)+127)/255);
+}
+// Destination is an opaque RGBA8 surface. Pitch and capacity are in bytes.
+inline bool composite(uint8_t* dst,size_t capacity,int w,int h,size_t pitch,const Image& src,int x,int y,unsigned light=256) {
+ if(!dst||!src.valid()||w<1||h<1||pitch/4<size_t(w)||size_t(h)>capacity/pitch)return false;
+ light=std::min(light,256u);
+ for(int sy=0;sy<src.height;++sy){
+  int64_t dy=int64_t(y)+sy;if(dy<0||dy>=h)continue;
+  for(int sx=0;sx<src.width;++sx){
+   int64_t dx=int64_t(x)+sx;if(dx<0||dx>=w)continue;
+   const auto* s=&src.rgba[(size_t(sy)*src.width+sx)*4];
+   if(!s[3])continue;
+   auto* d=dst+size_t(dy)*pitch+size_t(dx)*4;
+   for(int c=0;c<3;++c)d[c]=blend(uint8_t(unsigned(s[c])*light/256),d[c],s[3]);
+   d[3]=255;
+  }
+ }
+ return true;
+}
+}
