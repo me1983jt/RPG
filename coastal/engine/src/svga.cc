@@ -559,6 +559,10 @@ static void renderHdWindows() {
             any=true;
         }
         if(!any)continue;
+        SDL_RendererInfo limits{};
+        if (SDL_GetRendererInfo(gSdlRenderer,&limits)==0 &&
+            ((limits.max_texture_width>0 && w>limits.max_texture_width) ||
+             (limits.max_texture_height>0 && h>limits.max_texture_height))) continue;
         SDL_Texture* texture=SDL_CreateTexture(gSdlRenderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,w,h);
         if(!texture)continue;
         if(SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND)==0&&SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest)==0&&SDL_UpdateTexture(texture,nullptr,rgba.data(),w*4)==0){
