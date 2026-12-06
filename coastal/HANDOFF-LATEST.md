@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Companion travel persistence
+
+Follow stays active across district transitions and saves. Wait stays active when reloading in the same district and clears when you leave. The HUD shows Follow and Wait badges. TRV3 retains travel information from TRV1 and TRV2 and appends companion orders keyed by prototype. Phone checks should cover save and reload with both orders and crossing a district exit with Follow active.
+
 ## Companion travel orders
 
 The companion HUD command panel now shows the local travel order and offers Follow Here and Wait Here. Follow uses native path movement outside combat and Wait cancels an active follow move. These orders apply to the current district and session. Map transitions and reloading use the engine's normal party placement and begin with standard travel behavior. Phone tests should verify both orders, path blockers, combat entry, and loading or traveling to another district.

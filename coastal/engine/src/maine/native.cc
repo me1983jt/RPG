@@ -47,46 +47,59 @@ using Trail = std::array<char, 5000>;
 static std::map<int, Trail> trails;
 static std::map<int, bool> companionFollowOrders;
 static int companionOrderMap = -1;
+constexpr unsigned maxCompanionOrders = 32;
+static void syncCompanionOrderDistrict()
+{
+    const int map = mapGetCurrentMap();
+    if (map == companionOrderMap) return;
+    for (auto it = companionFollowOrders.begin(); it != companionFollowOrders.end();) {
+        if (!it->second) it = companionFollowOrders.erase(it);
+        else ++it;
+    }
+    companionOrderMap = map;
+}
 
 void maineSetCompanionFollow(Object* actor, bool follow)
 {
     if (actor == nullptr || !objectIsPartyMember(actor)) return;
-    if (companionOrderMap != mapGetCurrentMap()) {
-        companionFollowOrders.clear();
-        companionOrderMap = mapGetCurrentMap();
-    }
-    const auto prior = companionFollowOrders.find(actor->id);
+    syncCompanionOrderDistrict();
+    if (companionFollowOrders.size() >= maxCompanionOrders && !companionFollowOrders.count(actor->pid)) return;
+    const auto prior = companionFollowOrders.find(actor->pid);
     if (!follow && prior != companionFollowOrders.end() && prior->second) {
         reg_anim_clear(actor);
     }
-    companionFollowOrders[actor->id] = follow;
+    companionFollowOrders[actor->pid] = follow;
 }
 
 const char* maineCompanionTravelOrder(const Object* actor)
 {
     if (actor == nullptr || companionOrderMap != mapGetCurrentMap()) return "Travel: Standard";
-    const auto it = companionFollowOrders.find(actor->id);
+    const auto it = companionFollowOrders.find(actor->pid);
     if (it == companionFollowOrders.end()) return "Travel: Standard";
     return it->second ? "Travel: Following" : "Travel: Waiting here";
 }
 
+const char* maineCompanionTravelBadge(const Object* actor)
+{
+    if (actor == nullptr || companionOrderMap != mapGetCurrentMap()) return "";
+    const auto it = companionFollowOrders.find(actor->pid);
+    if (it == companionFollowOrders.end()) return "";
+    return it->second ? "FOLLOW" : "WAIT";
+}
+
 void maineUpdateCompanions()
 {
-    const int map = mapGetCurrentMap();
-    if (map != companionOrderMap) {
-        companionFollowOrders.clear();
-        companionOrderMap = map;
-    }
+    syncCompanionOrderDistrict();
     if (companionFollowOrders.empty() || gDude == nullptr || gDude->tile < 0
         || gameUiIsDisabled() || isInCombat() || GameMode::getCurrentGameMode() != 0) return;
     static Uint32 last;
     const Uint32 now = SDL_GetTicks();
-    if (now - last < 420) return;
+    if (now - last < 280) return;
     last = now;
     for (auto* actor : get_all_party_members_objects(false)) {
-        const auto order = companionFollowOrders.find(actor->id);
+        const auto order = companionFollowOrders.find(actor->pid);
         if (actor == gDude || order == companionFollowOrders.end() || !order->second
-            || actor->tile < 0 || actor->elevation != gDude->elevation || !critterIsActive(actor)
+            || actor->tile < 0 || actor->tile >= 40000 || actor->elevation != gDude->elevation || !critterIsActive(actor)
             || tileDistanceBetween(actor->tile, gDude->tile) < 4
             || animationIsBusy(actor) != 0) continue;
         if (reg_anim_begin(0) == 0
@@ -371,11 +384,17 @@ bool maineWriteSave(File* stream)
         std::string trailData;
         maine::integration::put32(trailData, travelFlags);
         for (const auto day : merchantStockDay) maine::integration::put32(trailData, day);
+        syncCompanionOrderDistrict();
+        maine::integration::put32(trailData, companionFollowOrders.size());
+        for (const auto& [pid, follows] : companionFollowOrders) {
+            maine::integration::put32(trailData, static_cast<unsigned>(pid));
+            maine::integration::put32(trailData, follows ? 1u : 0u);
+        }
         for (const auto& [key, trail] : trails) {
             maine::integration::put32(trailData, key);
             trailData.append(trail.data(), trail.size());
         }
-        data += "TRV2";
+        data += "TRV3";
         maine::integration::put32(data, maine::integration::checksum(trailData));
         data += trailData;
         return fileWrite(data.data(), 1, data.size(), stream) == data.size();
@@ -393,7 +412,7 @@ void maineReadSave(File* stream)
         if (pos < 0 || size < pos) throw std::runtime_error("save size");
         if (size == pos) return;
         constexpr size_t entrySize = 4 + Trail{}.size();
-        if (size - pos < 12 || size - pos > 16396 + 20 + trailLimit * entrySize) {
+        if (size - pos < 12 || size - pos > 16396 + 24 + maxCompanionOrders * 8 + trailLimit * entrySize) {
             throw std::runtime_error("extension size");
         }
         std::string data(size - pos, '\0');
@@ -403,11 +422,13 @@ void maineReadSave(File* stream)
         auto next = maine::integration::unframe(data.substr(0, end));
         if (next.absoluteHour != hour()) throw std::runtime_error("extension clock mismatch");
         if (end != data.size()) {
-            const bool hasStockDates = data.compare(end, 4, "TRV2") == 0;
-            const size_t headerSize = hasStockDates ? 20 : 12;
+            const bool hasOrders = data.compare(end, 4, "TRV3") == 0;
+            const bool hasStockDates = hasOrders || data.compare(end, 4, "TRV2") == 0;
+            const size_t headerSize = hasOrders ? 24 : hasStockDates ? 20 : 12;
             if (data.size() - end < headerSize
-                || (!hasStockDates && data.compare(end, 4, "TRV1") != 0)
-                || (data.size() - end - headerSize) % entrySize != 0) throw std::runtime_error("travel frame size");
+                || (!hasStockDates && data.compare(end, 4, "TRV1") != 0)) {
+                throw std::runtime_error("travel frame size");
+            }
             const auto payload = data.substr(end + 8);
             if (maine::integration::checksum(payload) != maine::integration::get32(data, end + 4)) {
                 throw std::runtime_error("travel checksum");
@@ -418,8 +439,25 @@ void maineReadSave(File* stream)
                     merchantStockDay[i] = maine::integration::get32(payload, 4 + 4 * i);
                 }
             }
+            size_t offset = headerSize - 8;
+            if (hasOrders) {
+                const auto count = maine::integration::get32(payload, 12);
+                if (count > maxCompanionOrders || count * 8 > payload.size() - offset) {
+                    throw std::runtime_error("companion order count");
+                }
+                for (unsigned i = 0; i < count; ++i, offset += 8) {
+                    const auto pid = maine::integration::get32(payload, offset);
+                    const auto follows = maine::integration::get32(payload, offset + 4);
+                    if ((pid >> 24) != OBJ_TYPE_CRITTER || follows > 1
+                        || !companionFollowOrders.emplace(static_cast<int>(pid), follows != 0).second) {
+                        throw std::runtime_error("companion order");
+                    }
+                }
+                companionOrderMap = mapGetCurrentMap();
+            }
+            if ((payload.size() - offset) % entrySize != 0) throw std::runtime_error("travel trail size");
             std::map<int, Trail> loaded;
-            for (size_t offset = headerSize - 8; offset < payload.size(); offset += entrySize) {
+            for (; offset < payload.size(); offset += entrySize) {
                 const auto key = maine::integration::get32(payload, offset);
                 if (key >= trailLimit || loaded.count(key)) throw std::runtime_error("travel map key");
                 std::copy_n(payload.data() + offset + 4, Trail{}.size(), loaded[key].data());

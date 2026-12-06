@@ -5,3 +5,5 @@ namespace fallout { bool maineChooseOrigin(); void maineNewGame(); void maineRes
 namespace fallout { struct Object; bool maineWalked(int tile, int elevation); int mainePreviousDistrict(); void maineRecordLead(int pid); void maineTravelJournal(); const char* mainePinnedDestination(); bool maineExitMatchesPin(int map); bool maineStockTrader(Object* trader); }
 
 namespace fallout { void maineSetCompanionFollow(Object* actor, bool follow); const char* maineCompanionTravelOrder(const Object* actor); void maineUpdateCompanions(); }
+
+namespace fallout { const char* maineCompanionTravelBadge(const Object* actor); }

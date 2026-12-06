@@ -226,6 +226,7 @@ struct MaineCompanionCard {
     int hp = -1;
     int maxHp = -1;
     int fid = -1;
+    const char* travelBadge = nullptr;
 };
 static std::array<MaineCompanionCard, kMaineCompanionCards> gMaineCompanionCards;
 
@@ -367,13 +368,15 @@ static void maineHudRenderCompanions()
         const int hp = critterGetHitPoints(actor);
         const int maxHp = critterGetStat(actor, STAT_MAXIMUM_HIT_POINTS);
         const int fid = buildFid(OBJ_TYPE_CRITTER, actor->fid & 0xFFF, ANIM_STAND, 0, 0);
-        if (card.objectId == actor->id && card.hp == hp && card.maxHp == maxHp && card.fid == fid) {
+        const char* travelBadge = maineCompanionTravelBadge(actor);
+        if (card.objectId == actor->id && card.hp == hp && card.maxHp == maxHp && card.fid == fid && card.travelBadge == travelBadge) {
             continue;
         }
         card.objectId = actor->id;
         card.hp = hp;
         card.maxHp = maxHp;
         card.fid = fid;
+        card.travelBadge = travelBadge;
 
         static const auto panel = [] {
             std::vector<uint8_t> art(128 * 132 * 4);
@@ -412,6 +415,10 @@ static void maineHudRenderCompanions()
         fontSetCurrent(101);
         if (const char* name = objectGetName(actor)) {
             fontDrawText(pixels + 44 * cardWidth + 5, name, cardWidth - 10, cardWidth, rgb(30, 27, 21));
+        }
+        if (card.travelBadge != nullptr && *card.travelBadge != '\0') {
+            fontDrawText(pixels + 32 * cardWidth + 5, card.travelBadge,
+                cardWidth - 10, cardWidth, rgb(31, 24, 13));
         }
         fontSetCurrent(font);
         constexpr int trackWidth = cardWidth - 10;
