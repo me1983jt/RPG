@@ -1479,6 +1479,19 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
             }
 
             artUnlock(eggFrmHandle);
+        } else {
+            // Missing cutaway art must not suppress the entire roof.
+            _dark_trans_buf_to_buf(tileFrmBuffer, tileRect.right - tileRect.left + 1,
+                tileRect.bottom - tileRect.top + 1, tileWidth, gTileWindowBuffer,
+                tileRect.left, tileRect.top, gTileWindowPitch, light);
+            if (::maine::hd_character::enabled()) {
+                auto& overlay = ::maine::hd_character::overlay;
+                overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
+                const auto* hd = ::maine::hd_environment::frame(fid, tileFrm, 0, 0);
+                auto* native = artGetFrameData(tileFrm, 0, 0);
+                if (hd && ::maine::hd_character::maskMatches(*hd, native))
+                    overlay.put(*hd, x, y, tileRect, native, gTileWindowBuffer, gTileWindowPitch, light);
+            }
         }
     }
 
