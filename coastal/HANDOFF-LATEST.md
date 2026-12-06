@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## HUD reference artwork pass
+
+The left collapsible rail and vitals now use the packaged icons from the approved HUD reference. Each icon sits with a live text label, and the shortcuts keep their existing touch and keyboard actions. The health, AP and XP icons use the same colors and positions as their live meters. Device checks should cover font fit at 640×480, readability and button press feedback.
+
 ## Higher-contrast HUD
 
 The vitals chassis now uses its original 32-bit artwork, overlaid by brighter meter rails, visible fill tips and a distinct armor and level footer. Primary combat buttons use larger lettering, warm highlight rules and a lower pressed text position. Button events, hitboxes and disabled states are preserved. Verify pressed text, low HP readability, and live updates on Android.

@@ -441,6 +441,16 @@ static void maineHudRenderCompanions()
     }
 }
 
+static std::vector<uint8_t> maineLoadHudIcon(const char* name)
+{
+    if (name == nullptr) return {};
+    char path[100];
+    snprintf(path, sizeof(path), "maine/art/ui/icons/%s.rgba", name);
+    std::vector<uint8_t> art(48 * 48 * 4);
+    if (!::maine::true_color_ui::readArtwork(path, art)) art.clear();
+    return art;
+}
+
 static void maineHudRenderVitals(bool redraw)
 {
     if (gMaineVitalsWindow == -1 || gDude == nullptr) {
@@ -491,6 +501,8 @@ static void maineHudRenderVitals(bool redraw)
     const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10), rgb(26, 18, 6)};
     const std::array highlights{rgb(31, 18, 13), rgb(27, 30, 15), rgb(31, 25, 12)};
     constexpr std::array labels{"HP", "AP", "XP"};
+    static const std::array icons{maineLoadHudIcon("health"), maineLoadHudIcon("action"),
+        maineLoadHudIcon("experience")};
     for (int row = 0; row < 3; ++row) {
         char value[32];
         const int current = values[row * 2];
@@ -501,7 +513,9 @@ static void maineHudRenderVitals(bool redraw)
             snprintf(value, sizeof(value), "%d/%d", current, maximum);
         }
         auto* line = pixels + (5 + row * 16) * pitch;
-        fontDrawText(line + 9, labels[row], 26, pitch, highlights[row]);
+        const auto& icon = icons[row];
+        mainePaintIndexedArtwork(line + 9, 10, 10, pitch, icon, 48, 48, 0, 0);
+        fontDrawText(line + (icon.empty() ? 9 : 23), labels[row], 26, pitch, highlights[row]);
         const int valueWidth = std::min(panelWidth - 47, fontGetStringWidth(value));
         fontDrawText(line + panelWidth - 9 - valueWidth, value, valueWidth, pitch, rgb(30, 27, 21));
         auto* track = line + 10 * pitch + 9;
@@ -711,7 +725,7 @@ static HudButtonArt<64, 32> gChangeHandsButtonArt;
 static HudButtonArt<64, 32> gItemModeArt;
 
 template <int Width, int Height>
-static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt<Width, Height>& art, int window, bool contextFace = false)
+static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt<Width, Height>& art, int window, bool contextFace = false, const char* iconName = nullptr)
 {
     auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors colors{
@@ -721,8 +735,10 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
     const int oldFont = fontGetCurrent();
     fontSetCurrent(contextFace ? 103 : 101);
     if (fontGetStringWidth(label) > Width - 16) fontSetCurrent(101);
+    const auto icon = maineLoadHudIcon(iconName);
+    const bool stacked = !icon.empty() && Height >= 38 && fontGetLineHeight() <= Height - 25;
     const int labelX = (Width - fontGetStringWidth(label)) / 2;
-    const int labelY = (Height - fontGetLineHeight()) / 2;
+    const int labelY = stacked ? Height - fontGetLineHeight() - 6 : (Height - fontGetLineHeight()) / 2;
     for (int pressed = 0; pressed < 3; ++pressed) {
         auto* pixels = art[pressed].data();
         ::maine::material_ui::texture(pixels, Width, Width, Height, {0, 0, Width, Height}, colors, false, pressed == 1, false, pressed != 2);
@@ -748,6 +764,10 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
             bufferFill(pixels + (Height - 7) * Width + 15, ruleWidth, 1, Width, rgb(30, 24, 12));
         }
         const int move = pressed == 1 ? 1 : 0;
+        if (stacked && pressed != 2) {
+            mainePaintIndexedArtwork(pixels + (5 + move) * Width + (Width - 18) / 2 + move,
+                18, 18, Width, icon, 48, 48, 0, 0);
+        }
         if (labelX >= 0 && labelY >= 0 && labelY + move + fontGetLineHeight() < Height) {
             const int x = labelX + move;
             const int y = labelY + move;
@@ -826,38 +846,38 @@ int interfaceInit()
     }
 
     const int navigation = maineHudButton<80, 44>(0, 0, "SHORTCUTS", -1,
-        gNavigationToggleArt, gMaineNavigationToggleWindow);
+        gNavigationToggleArt, gMaineNavigationToggleWindow, false, "menu");
     if (navigation == -1) {
         return intface_fatal_error(-1);
     }
     buttonSetMouseCallbacks(navigation, nullptr, nullptr, nullptr, maineToggleNavigation);
 
-    gInventoryButton = maineHudButton<80, 44>(0, 0, "BACKPACK", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow);
+    gInventoryButton = maineHudButton<80, 44>(0, 0, "BACKPACK", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow, false, "inventory");
     if (gInventoryButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gOptionsButton = maineHudButton<72, 42>(4, 220, "MENU", KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow);
+    gOptionsButton = maineHudButton<72, 42>(4, 220, "MENU", KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow, false, "settings");
     if (gOptionsButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gSkilldexButton = maineHudButton<69, 38>(5, 88, "SKILLS", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow);
+    gSkilldexButton = maineHudButton<69, 38>(5, 88, "SKILLS", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
     if (gSkilldexButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gMapButton = maineHudButton<80, 44>(0, 176, "MAP", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow);
+    gMapButton = maineHudButton<80, 44>(0, 176, "MAP", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow, false, "local-map");
     if (gMapButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gPipboyButton = maineHudButton<80, 44>(0, 132, "JOURNAL", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow);
+    gPipboyButton = maineHudButton<80, 44>(0, 132, "JOURNAL", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow, false, "journal");
     if (gPipboyButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gCharacterButton = maineHudButton<80, 44>(0, 44, "STATS", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow);
+    gCharacterButton = maineHudButton<80, 44>(0, 44, "STATS", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow, false, "record");
     if (gCharacterButton == -1) {
         return intface_fatal_error(-1);
     }
