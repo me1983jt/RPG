@@ -41,7 +41,13 @@ struct Overlay {
  void reset(){decltype(cells){}.swap(cells);bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
  void begin(const unsigned char* buf,int w,int h){if(buf!=buffer||w!=width||h!=height){reset();if(w>0&&h>0&&w<=2048&&h<=2048){buffer=buf;width=w;height=h;}}}
  bool overlap(const Rect& r)const{return !cells.empty()&&r.left<=bounds.right&&r.right>=bounds.left&&r.top<=bounds.bottom&&r.bottom>=bounds.top;}
- void erase(const Rect& r,const unsigned char* mask=nullptr,int pitch=0){if(!overlap(r))return;for(auto i=cells.begin();i!=cells.end();){int x=i->first%width,y=i->first/width;if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom&&(!mask||mask[(y-r.top)*pitch+x-r.left]))i=cells.erase(i);else ++i;}if(cells.empty())bounds={0,0,-1,-1};}
+ void erase(const Rect& r,const unsigned char* mask=nullptr,int pitch=0){
+  if(!overlap(r)||width<=0||height<=0||(mask&&pitch<=0))return;
+  int l=std::max(0,r.left),t=std::max(0,r.top),rr=std::min(width-1,r.right),b=std::min(height-1,r.bottom);
+  for(int y=t;y<=b;++y)for(int x=l;x<=rr;++x)
+   if(!mask||mask[size_t(y-r.top)*pitch+x-r.left])cells.erase(y*width+x);
+  if(cells.empty())bounds={0,0,-1,-1};
+ }
  void put(const Frame& f,int sx,int sy,const Rect& clip,const unsigned char* mask,const unsigned char* rendered,int pitch,int light,const int* lights=nullptr,int lightPitch=0){if(!buffer||!mask||!rendered||pitch<width||f.w<1||f.h<1||f.w>256||f.h>256||f.rgba.size()!=size_t(f.w)*f.h*64||(lights&&lightPitch<clip.right-clip.left+1))return;light=std::clamp(light,0,65536);int l=std::max({0,sx,clip.left}),t=std::max({0,sy,clip.top}),r=std::min({width-1,sx+f.w-1,clip.right}),b=std::min({height-1,sy+f.h-1,clip.bottom});if(l>r||t>b)return;
   for(int y=t;y<=b;y++)for(int x=l;x<=r;x++){int fx=x-sx,fy=y-sy;if(!mask[fy*f.w+fx])continue;int pixelLight=lights?std::clamp(lights[(y-clip.top)*lightPitch+x-clip.left],0,65536):light;Cell c;c.expected=rendered[y*pitch+x];bool any=false;for(int j=0;j<4;j++)for(int i=0;i<4;i++){const uint8_t* q=&f.rgba[(size_t(fy*4+j)*f.w*4+fx*4+i)*4];auto* d=&c.rgba[(j*4+i)*4];for(int k=0;k<3;k++)d[k]=uint8_t(unsigned(q[k])*unsigned(pixelLight)/65536);d[3]=q[3];any|=q[3]!=0;}if(any){if(cells.empty())bounds={x,y,x,y};else{bounds.left=std::min(bounds.left,x);bounds.right=std::max(bounds.right,x);bounds.top=std::min(bounds.top,y);bounds.bottom=std::max(bounds.bottom,y);}cells[y*width+x]=c;}}
  }
