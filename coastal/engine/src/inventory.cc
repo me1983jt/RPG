@@ -121,7 +121,8 @@ namespace fallout {
 #define INVENTORY_SCROLLER_Y 35
 #define INVENTORY_SCROLLER_MAX_X (INVENTORY_SCROLLER_X + INVENTORY_SLOT_WIDTH)
 #define INVENTORY_GRID_COLUMNS 2
-#define INVENTORY_GRID_X(i) (INVENTORY_SCROLLER_X + ((i) % INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_WIDTH)
+#define INVENTORY_GRID_ORIGIN_X 18
+#define INVENTORY_GRID_X(i) (INVENTORY_GRID_ORIGIN_X + ((i) % INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_WIDTH)
 #define INVENTORY_GRID_Y(i) (INVENTORY_SCROLLER_Y + ((i) / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)
 
 #define INVENTORY_BODY_VIEW_WIDTH 60
@@ -691,7 +692,7 @@ void inventoryOpen()
                     }
                 }
             } else if ((mouseGetEvent() & MOUSE_EVENT_WHEEL) != 0) {
-                if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_SCROLLER_X, INVENTORY_SCROLLER_Y, INVENTORY_SCROLLER_X + INVENTORY_GRID_COLUMNS * INVENTORY_SLOT_WIDTH, INVENTORY_SCROLLER_Y + (gInventorySlotsCount / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)) {
+                if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_GRID_ORIGIN_X, INVENTORY_SCROLLER_Y, INVENTORY_GRID_ORIGIN_X + INVENTORY_GRID_COLUMNS * INVENTORY_SLOT_WIDTH, INVENTORY_SCROLLER_Y + (gInventorySlotsCount / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)) {
                     int wheelX;
                     int wheelY;
                     mouseGetWheel(&wheelX, &wheelY);
@@ -1076,8 +1077,8 @@ static bool _setup_inventory(int inventoryWindowType)
             down = maineMenuButton(gInventoryWindow, {x, 75, 42, 33}, "Down", downEvent, scrollArt[index + 1], true);
         };
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
-            gInventoryScrollUpButton = maineMenuButton(gInventoryWindow, {46, 190, 60, 33}, "Up", KEY_ARROW_UP, scrollArt[0], true);
-            gInventoryScrollDownButton = maineMenuButton(gInventoryWindow, {110, 190, 40, 33}, "Down", KEY_ARROW_DOWN, scrollArt[1], true);
+            gInventoryScrollUpButton = maineMenuButton(gInventoryWindow, {18, 190, 60, 33}, "Up", KEY_ARROW_UP, scrollArt[0], true);
+            gInventoryScrollDownButton = maineMenuButton(gInventoryWindow, {82, 190, 64, 33}, "Down", KEY_ARROW_DOWN, scrollArt[1], true);
         } else {
             addInventoryScroll(122, KEY_ARROW_UP, KEY_ARROW_DOWN, 0,
                 gInventoryScrollUpButton, gInventoryScrollDownButton);
@@ -1941,12 +1942,12 @@ static void _inven_pickup(int buttonCode, int indexOffset)
         soundPlayFile("iputdown");
     }
 
-    if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_SCROLLER_X, INVENTORY_SCROLLER_Y, INVENTORY_SCROLLER_X + INVENTORY_GRID_COLUMNS * INVENTORY_SLOT_WIDTH, INVENTORY_SCROLLER_Y + (gInventorySlotsCount / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)) {
+    if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_GRID_ORIGIN_X, INVENTORY_SCROLLER_Y, INVENTORY_GRID_ORIGIN_X + INVENTORY_GRID_COLUMNS * INVENTORY_SLOT_WIDTH, INVENTORY_SCROLLER_Y + (gInventorySlotsCount / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)) {
         int x;
         int y;
         mouseGetPositionInWindow(gInventoryWindow, &x, &y);
 
-        const int targetSlot = ((y - INVENTORY_SCROLLER_Y) / INVENTORY_SLOT_HEIGHT) * INVENTORY_GRID_COLUMNS + (x - INVENTORY_SCROLLER_X) / INVENTORY_SLOT_WIDTH;
+        const int targetSlot = ((y - INVENTORY_SCROLLER_Y) / INVENTORY_SLOT_HEIGHT) * INVENTORY_GRID_COLUMNS + (x - INVENTORY_GRID_ORIGIN_X) / INVENTORY_SLOT_WIDTH;
         int targetIndex = _pud->length - 1 - indexOffset - targetSlot;
         if (targetIndex >= 0 && targetIndex < _pud->length) {
             Object* targetItem = _pud->items[targetIndex].item;
