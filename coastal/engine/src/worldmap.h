@@ -244,6 +244,7 @@ int wmWorldMap_save(File* stream);
 int wmWorldMap_load(File* stream);
 int wmMapMaxCount();
 int wmMapIdxToName(int mapIdx, char* dest, size_t size);
+char* wmMapGetLookupName(int mapIdx);
 int wmMapMatchNameToIdx(char* name);
 bool wmMapIdxIsSaveable(int mapIdx);
 bool wmMapIsSaveable();

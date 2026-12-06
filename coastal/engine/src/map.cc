@@ -566,7 +566,13 @@ char* mapGetName(int map, int elevation)
     }
 
     MessageListItem messageListItem;
-    return getmsg(&gMapMessageList, &messageListItem, map * 3 + elevation + 200);
+    messageListItem.num = map * 3 + elevation + 200;
+    if (messageListGetItem(&gMapMessageList, &messageListItem)) {
+        return messageListItem.text;
+    }
+
+    char* lookupName = wmMapGetLookupName(map);
+    return lookupName != nullptr ? lookupName : getmsg(&gMapMessageList, &messageListItem, messageListItem.num);
 }
 
 // TODO: Check, probably returns true if map1 and map2 represents the same city.

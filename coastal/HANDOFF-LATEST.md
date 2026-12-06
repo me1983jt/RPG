@@ -6,6 +6,8 @@ All 13 districts outside York now use a named landmark facade on existing ground
 
 The road renderer uses York-style snow and wear across the 18 Southern Coast districts, including the existing Kittery grit and Portland dock treatments. Beach districts can pick up snow over exposed boards. Fresh non-York coastal entries prefer two resident bands, near the arrival point and farther into the district, with existing path and spacing checks. Existing local saves keep their serialized residents.
 
+The Old Orchard Beach Boardwalk and Inland maps have registry names but no localized map message entries. The shared name lookup falls back to their registry names so the HUD, local map and save summaries can show their actual location.
+
 Visual validation still needs an in-game walk through each district to check sign readability, building silhouettes and seams, confirm both resident groups and greetings, traverse exits in both directions, and save/reload after travel. Distinct building silhouettes and authored street layouts still need their own map pass.
 
 ## Shared building kit

@@ -45,7 +45,7 @@ if __name__=='__main__':
   _, records = parse(f['maps\\' + name + '.map'])
   for offset in (-4, 0, 4):
    tile = landmarks[map_id] + offset
-   matches = [v for v in records if v[1] == tile and v[9] == 0
+   matches = [v for v in records if v[1] == tile and v[10] == 0
               and v[11] >> 24 == 3 and v[8] & 4095 == wall_art]
    assert len(matches) == 1, (name, tile, len(matches))
  print(f'{len(expected)} storefront landmarks and {len(expected) * 3} wall panels validated')

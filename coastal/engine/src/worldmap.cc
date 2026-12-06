@@ -2667,7 +2667,7 @@ static int wmMapInit()
             map = &(maps[wmMaxMapNum - 1]);
             wmMapSlotInit(map);
 
-            strncpy(map->lookupName, str, 40);
+            snprintf(map->lookupName, sizeof(map->lookupName), "%s", str);
 
             if (!configGetString(&config, section, "map_name", &str)) {
                 showMesageBox("\nwmConfigInit::Error loading maps!");
@@ -2825,6 +2825,14 @@ int wmMapIdxToName(int mapIdx, char* dest, size_t size)
 
     snprintf(dest, size, "%s.MAP", wmMapInfoList[mapIdx].mapFileName);
     return 0;
+}
+
+char* wmMapGetLookupName(int mapIdx)
+{
+    if (mapIdx < 0 || mapIdx >= wmMaxMapNum || wmMapInfoList[mapIdx].lookupName[0] == '\0') {
+        return nullptr;
+    }
+    return wmMapInfoList[mapIdx].lookupName;
 }
 
 // 0x4BF9BC
