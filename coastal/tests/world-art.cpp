@@ -31,4 +31,11 @@ int main(){
  assert(loadRGBA(1,1,{200,100,0,128},a));
  assert(surface.draw(a,0,0));
  assert(surface.pixels[0]==120&&surface.pixels[1]==90&&surface.pixels[2]==60);
+ Image decoded;
+ assert(Surface::decodeIndexed(2,1,indexed,sizeof(indexed),3,palette.data(),palette.size(),decoded));
+ assert(decoded.rgba[0]==40&&decoded.rgba[3]==255&&decoded.rgba[7]==0);
+ assert(!Surface::decodeIndexed(2,1,indexed,1,3,palette.data(),palette.size(),decoded));
+ assert(decoded.valid());
+ assert(Surface::decodeIndexed(2,1,indexed,sizeof(indexed),3,palette.data(),palette.size(),decoded,-1));
+ assert(decoded.rgba[7]==255);
 }
