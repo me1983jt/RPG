@@ -521,12 +521,23 @@ static void renderTrueColorWorld() {
     Rect mouse;mouseGetRect(&mouse);bool showMouse=!cursorIsHidden();
     const auto* pal=gSdlSurface->format->palette;if(!pal||pal->ncolors<256)return;
     const auto* screen=static_cast<const unsigned char*>(gSdlSurface->pixels);
+    int brightest=0, reference=0;
+    for(int k=0;k<256;++k){
+        const auto* base=_cmap+3*k;
+        int intensity=(base[0]+base[1]+base[2])*4;
+        if(intensity>brightest){
+            brightest=intensity;
+            auto current=pal->colors[k];
+            reference=current.r+current.g+current.b;
+        }
+    }
+    const int blackFade=brightest?std::clamp(reference*256/brightest,0,256):0;
     bool any=false;
     for(const auto& entry:o.cells){int x=entry.first%o.width,y=entry.first/o.width;const auto& c=entry.second;
       if(x<l||x>r||y<t||y>b||screen[y*gSdlSurface->pitch+x]!=c.expected||map->buffer[y*map->width+x]!=c.expected||windowGetVisibleAtPoint(x,y)!=gIsoWindow)continue;
       if(showMouse&&x>=mouse.left&&x<=mouse.right&&y>=mouse.top&&y<=mouse.bottom)continue;
       auto col=pal->colors[c.expected];const auto* orig=_cmap+3*c.expected;
-      int before=(orig[0]+orig[1]+orig[2])*4,after=col.r+col.g+col.b;int fade=before?std::clamp(after*256/before,0,256):0;
+      int before=(orig[0]+orig[1]+orig[2])*4,after=col.r+col.g+col.b;int fade=before?std::clamp(after*256/before,0,256):blackFade;
       if(!fade)continue;
       for(int j=0;j<4;j++)for(int i=0;i<4;i++){const auto* src=&c.rgba[(j*4+i)*4];auto* dst=&rgba[(size_t((y-t)*4+j)*w+(x-l)*4+i)*4];for(int k=0;k<3;k++)dst[k]=uint8_t(src[k]*fade/256);dst[3]=src[3];any|=dst[3]!=0;}
     }
