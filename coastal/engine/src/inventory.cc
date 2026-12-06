@@ -63,17 +63,17 @@ namespace fallout {
 #define INVENTORY_SLOT_WIDTH 64
 #define INVENTORY_SLOT_HEIGHT 48
 
-#define INVENTORY_LEFT_HAND_SLOT_X 154
+#define INVENTORY_LEFT_HAND_SLOT_X 220
 #define INVENTORY_LEFT_HAND_SLOT_Y 286
 #define INVENTORY_LEFT_HAND_SLOT_MAX_X (INVENTORY_LEFT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_LEFT_HAND_SLOT_MAX_Y (INVENTORY_LEFT_HAND_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_RIGHT_HAND_SLOT_X 245
+#define INVENTORY_RIGHT_HAND_SLOT_X 311
 #define INVENTORY_RIGHT_HAND_SLOT_Y 286
 #define INVENTORY_RIGHT_HAND_SLOT_MAX_X (INVENTORY_RIGHT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_RIGHT_HAND_SLOT_MAX_Y (INVENTORY_RIGHT_HAND_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_ARMOR_SLOT_X 154
+#define INVENTORY_ARMOR_SLOT_X 220
 #define INVENTORY_ARMOR_SLOT_Y 183
 #define INVENTORY_ARMOR_SLOT_MAX_X (INVENTORY_ARMOR_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_ARMOR_SLOT_MAX_Y (INVENTORY_ARMOR_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
@@ -120,7 +120,7 @@ namespace fallout {
 #define INVENTORY_SCROLLER_X 46
 #define INVENTORY_SCROLLER_Y 35
 #define INVENTORY_SCROLLER_MAX_X (INVENTORY_SCROLLER_X + INVENTORY_SLOT_WIDTH)
-#define INVENTORY_GRID_COLUMNS 2
+#define INVENTORY_GRID_COLUMNS 3
 #define INVENTORY_GRID_ORIGIN_X 18
 #define INVENTORY_GRID_X(i) (INVENTORY_GRID_ORIGIN_X + ((i) % INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_WIDTH)
 #define INVENTORY_GRID_Y(i) (INVENTORY_SCROLLER_Y + ((i) / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)
@@ -139,11 +139,11 @@ namespace fallout {
 #define INVENTORY_LOOT_LEFT_BODY_VIEW_X 44
 #define INVENTORY_LOOT_LEFT_BODY_VIEW_Y 35
 
-#define INVENTORY_SUMMARY_X 297
+#define INVENTORY_SUMMARY_X 425
 #define INVENTORY_SUMMARY_Y 44
-#define INVENTORY_SUMMARY_MAX_X 440
+#define INVENTORY_SUMMARY_MAX_X 620
 
-#define INVENTORY_WINDOW_WIDTH 499
+#define INVENTORY_WINDOW_WIDTH 640
 #define INVENTORY_USE_ON_WINDOW_WIDTH 292
 #define INVENTORY_LOOT_WINDOW_WIDTH 537
 #define INVENTORY_TRADE_WINDOW_WIDTH 480
@@ -332,7 +332,7 @@ static int _inven_display_msg_line = 1;
 
 // 0x519068
 static const InventoryWindowDescription gInventoryWindowDescriptions[INVENTORY_WINDOW_TYPE_COUNT] = {
-    { INVENTORY_WINDOW_WIDTH, 377, 80, 0 },
+    { INVENTORY_WINDOW_WIDTH, 480, 0, 0 },
     { INVENTORY_USE_ON_WINDOW_WIDTH, 376, 80, 0 },
     { INVENTORY_LOOT_WINDOW_WIDTH, 376, 80, 0 },
     { INVENTORY_TRADE_WINDOW_WIDTH, 180, 80, 290 },
@@ -748,7 +748,7 @@ static bool _setup_inventory(int inventoryWindowType)
     _dropped_explosive = 0;
     _curr_stack = 0;
     _stack_offset[0] = 0;
-    gInventorySlotsCount = inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL ? 12 : 6;
+    gInventorySlotsCount = inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL ? 18 : 6;
     _pud = &(_inven_dude->data.inventory);
     _stack[0] = _inven_dude;
 
@@ -793,7 +793,7 @@ static bool _setup_inventory(int inventoryWindowType)
             bodyWell(INVENTORY_LOOT_LEFT_BODY_VIEW_X, INVENTORY_LOOT_LEFT_BODY_VIEW_Y);
             bodyWell(INVENTORY_LOOT_RIGHT_BODY_VIEW_X, INVENTORY_LOOT_RIGHT_BODY_VIEW_Y);
         } else {
-            bodyWell(INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y);
+            if (inventoryWindowType != INVENTORY_WINDOW_TYPE_NORMAL) bodyWell(INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y);
         }
 
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
@@ -804,8 +804,8 @@ static bool _setup_inventory(int inventoryWindowType)
             };
             label(18, 23, "PACK");
             label(INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y - 14, "ARMOR");
-            label(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y - 14, "LEFT HAND");
-            label(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y - 14, "RIGHT HAND");
+            label(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y - 14, "WEAPON 2");
+            label(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y - 14, "WEAPON 1");
             fontSetCurrent(previousFont);
         }
 
@@ -1109,7 +1109,7 @@ static bool _setup_inventory(int inventoryWindowType)
             }
             maineMenuButton(gInventoryWindow, {437, 324, 88, 39}, "Done", KEY_ESCAPE, closeArt);
         } else {
-            addBodyTarget(gInventoryWindow, INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y, 2500);
+            if (inventoryWindowType != INVENTORY_WINDOW_TYPE_NORMAL) addBodyTarget(gInventoryWindow, INVENTORY_PC_BODY_VIEW_X, INVENTORY_PC_BODY_VIEW_Y, 2500);
             if (inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON) {
                 maineMenuButton(gInventoryWindow, {190, 323, 90, 39}, "Cancel", KEY_ESCAPE, closeArt);
             } else {
@@ -1595,6 +1595,7 @@ static void _display_inventory_info(Object* item, int quantity, unsigned char* d
 // 0x470650
 static void _display_body(int fid, int inventoryWindowType)
 {
+    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) return;
     if (getTicksSince(gInventoryWindowDudeRotationTimestamp) < INVENTORY_NORMAL_WINDOW_PC_ROTATION_DELAY) {
         return;
     }
@@ -1878,21 +1879,21 @@ static void _inven_pickup(int buttonCode, int indexOffset)
 
     switch (buttonCode) {
     case 1100:
-        rect.left = 245;
+        rect.left = INVENTORY_RIGHT_HAND_SLOT_X;
         rect.top = 286;
         if (_inven_dude == gDude && interfaceGetCurrentHand() != HAND_LEFT) {
             itemInHand = item;
         }
         break;
     case 1101:
-        rect.left = 154;
+        rect.left = INVENTORY_LEFT_HAND_SLOT_X;
         rect.top = 286;
         if (_inven_dude == gDude && interfaceGetCurrentHand() == HAND_LEFT) {
             itemInHand = item;
         }
         break;
     case 1102:
-        rect.left = 154;
+        rect.left = INVENTORY_LEFT_HAND_SLOT_X;
         rect.top = 183;
         break;
     default:
@@ -1926,7 +1927,7 @@ static void _inven_pickup(int buttonCode, int indexOffset)
                 INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
                 INVENTORY_RIGHT_HAND_SLOT_MAX_X - INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_HEIGHT);
 
-            rect.left = 154;
+            rect.left = INVENTORY_LEFT_HAND_SLOT_X;
             rect.top = 286;
             rect.right = INVENTORY_RIGHT_HAND_SLOT_MAX_X - 1;
             rect.bottom = rect.top + 61 - 1;
