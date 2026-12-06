@@ -17,9 +17,9 @@ int main()
         assert(maps.insert(landmark.map).second);
         const auto* entry = landmarkFor(landmark.map);
         const bool portland = landmark.map == 219 || landmark.map == 220;
-        assert(panelFor(entry, landmark.center, streetWallArt) == Panel::Sign);
-        assert(panelFor(entry, landmark.center + (portland ? -4 : -2), streetWallArt) == Panel::Window);
-        assert(panelFor(entry, landmark.center + (portland ? 12 : 2), streetWallArt) == Panel::Window);
+        assert(panelFor(entry, landmark.center, landmark.art) == Panel::Sign);
+        assert(panelFor(entry, landmark.center + (portland ? -4 : -2), landmark.art) == Panel::Window);
+        assert(panelFor(entry, landmark.center + (portland ? 12 : 2), landmark.art) == Panel::Window);
         assert(panelFor(entry, landmark.center, streetTrimArt) == Panel::None);
         if (portland) {
             const auto middle = landmark.map == 219 ? Panel::Shutter : Panel::Siding;
@@ -29,14 +29,14 @@ int main()
         }
 
         for (const auto line : landmark.sign) {
-            assert(!line.empty() && line.size() <= 8);
+            assert(line.size() <= (landmark.art == inlandWallArt ? 4 : 8));
             for (const char letter : line) {
                 const auto shape = glyph(letter);
                 assert(std::any_of(shape.begin(), shape.end(), [](int row) { return row != 0; }));
             }
         }
     }
-    assert(maps.size() == 14);
+    assert(maps.size() == 33);
     assert(landmarkFor(0) == nullptr);
 
     std::array<unsigned char, 32 * 120> wall;

@@ -12,13 +12,16 @@ enum class Panel { None, Sign, Window, Siding, Shutter };
 
 using Sign = std::array<std::string_view, 3>;
 
+inline constexpr int streetWallArt = 395;
+inline constexpr int inlandWallArt = 512;
+
 struct Landmark {
     int map;
     int center;
     Sign sign;
+    int art = streetWallArt;
 };
 
-inline constexpr int streetWallArt = 395;
 inline constexpr int streetTrimArt = 396;
 inline constexpr Landmark landmarks[] = {
     {181, 18118, {"YORK", "GENERAL", "STORE"}},
@@ -35,6 +38,25 @@ inline constexpr Landmark landmarks[] = {
     {336, 18120, {"WELLS", "ROAD", "MARKET"}},
     {346, 18122, {"ORCHARD", "BEACH", "GATE"}},
     {347, 26896, {"ORCHARD", "BEACH", "OUTPOST"}},
+    {244, 18118, {"TOWN", "HALL", ""}, inlandWallArt},
+    {249, 18118, {"MAIN", "ST", ""}, inlandWallArt},
+    {250, 18120, {"WORK", "YARD", ""}, inlandWallArt},
+    {251, 18130, {"COAL", "WOOD", ""}, inlandWallArt},
+    {264, 18118, {"MAIN", "ST", ""}, inlandWallArt},
+    {265, 33242, {"RIV.", "DOCK", ""}, inlandWallArt},
+    {273, 18118, {"TOWN", "HALL", ""}, inlandWallArt},
+    {274, 18130, {"MILL", "YARD", ""}, inlandWallArt},
+    {275, 18120, {"MAIN", "ST", ""}, inlandWallArt},
+    {276, 18130, {"WEST", "END", ""}, inlandWallArt},
+    {341, 18118, {"GOVT", "HALL", ""}, inlandWallArt},
+    {303, 18118, {"FORT", "POST", ""}, inlandWallArt},
+    {304, 33242, {"N.", "ROAD", ""}, inlandWallArt},
+    {305, 33256, {"PINE", "CAMP", ""}, inlandWallArt},
+    {306, 25666, {"FARM", "ROAD", ""}, inlandWallArt},
+    {319, 18118, {"COVE", "POST", ""}, inlandWallArt},
+    {320, 25666, {"LAKE", "DOCK", ""}, inlandWallArt},
+    {321, 33242, {"WEST", "ROAD", ""}, inlandWallArt},
+    {322, 33256, {"LILY", "BAY", ""}, inlandWallArt},
 };
 
 inline const Landmark* landmarkFor(int map)
@@ -64,7 +86,7 @@ inline Panel panelFor(const Landmark* landmark, int tile, int artNumber)
         }
         return Panel::None;
     }
-    if (artNumber != streetWallArt) return Panel::None;
+    if (artNumber != landmark->art) return Panel::None;
     if (offset == 0) return Panel::Sign;
     if (offset == -2 || offset == 2) return Panel::Window;
     return Panel::None;
@@ -180,7 +202,7 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
     const unsigned char* colorTable, const Sign& lines, int map = -1, std::uint8_t* rgba = nullptr)
 {
     const bool portland = map == 219 || map == 220;
-    const bool narrow = portland && type == Panel::Siding && width == 16 && height == 120;
+    const bool narrow = width == 16 && ((portland && type == Panel::Siding && height == 120) || height == 106);
     if (type == Panel::None || !pixels || !colorTable || (!narrow && (width != 32 || height != 120))) return false;
     struct Color { unsigned char index; int r, g, b; };
     const auto color = [&](int r, int g, int b) {
@@ -207,14 +229,14 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
         paintPortland(type, map, width, put, color);
     } else {
         for (int y = 34; y < 74; ++y) {
-            for (int x = 1; x < 31; ++x) {
-                const bool frame = x < 3 || x > 28 || y < 37 || y > 71;
+            for (int x = 1; x < width - 1; ++x) {
+                const bool frame = x < 3 || x > width - 4 || y < 37 || y > 71;
                 const unsigned grain = (static_cast<unsigned>(x) * 137u + static_cast<unsigned>(y) * 197u) % 4;
                 Color shade;
                 if (y == 34 || (y == 73 && grain < 3)) shade = color(24, 25, 25);
                 else if (frame) shade = color(13 + grain, 9 + grain, 5 + grain);
                 else if (type == Panel::Sign) shade = color(8 + grain, 5 + grain, 3);
-                else if (x == 15 || x == 16 || y == 52 || y == 53) shade = color(9, 6, 4);
+                else if (x == width / 2 - 1 || x == width / 2 || y == 52 || y == 53) shade = color(9, 6, 4);
                 else shade = color(30, 11 + (y - 37) / 3 + grain, 3 + grain);
                 put(x, y, shade);
             }
@@ -222,6 +244,7 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
     }
     if (type == Panel::Sign) {
         for (int row = 0; row < static_cast<int>(lines.size()); ++row) {
+            if (lines[row].size() > static_cast<std::size_t>(width / 4)) continue;
             int x = (width - static_cast<int>(lines[row].size()) * 4 + 1) / 2;
             for (char letter : lines[row]) {
                 const auto pixels = glyph(letter);

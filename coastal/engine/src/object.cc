@@ -4939,7 +4939,7 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     static ::maine::hd_character::Frame paintedFrame;
     bool hasTrueColorStorefront = false;
     if (type == OBJ_TYPE_WALL && object->elevation == 0 && src != nullptr
-        && ((frameWidth == 32 && frameHeight == 120) || (frameWidth == 16 && frameHeight == 120))) {
+        && ((frameWidth == 32 && frameHeight == 120) || (frameWidth == 16 && (frameHeight == 120 || frameHeight == 106)))) {
         const auto* landmark = ::maine::york_storefront::landmarkFor(mapGetCurrentMap());
         const auto panel = ::maine::york_storefront::panelFor(landmark, object->tile, object->fid & 0xFFF);
         if (panel != ::maine::york_storefront::Panel::None) {

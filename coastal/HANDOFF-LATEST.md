@@ -1,5 +1,11 @@
 # Maine Frozen Wasteland — resume here
 
+## Town surface and landmark pass
+
+All 37 audited outdoor districts now have authored ground-surface placement. The pass covers York, Kittery, Portland, Biddeford, Wells, Ogunquit, Old Orchard Beach, Harmony, Waterville, Skowhegan, Lewiston, Auburn, Augusta, Fort Kent and Greenville. Materials are placed near actual building frontages and road approaches, including dock planks, pedestrian paving, gravel yards, pine litter and beach sand. The ground artwork follows the existing terrain palette. Building footprints, connections and population rules use the existing map data.
+
+Nineteen inland districts gain signed 32-bit street-facing facades, bringing the total to 33 landmarks. The map audit verifies the wall positions and identities and checks that every authored surface area lands on eligible outdoor tiles. The remaining York district maps use their existing building artwork. Full York-standard parity still requires distinct building silhouettes, additional scenery and live Android testing.
+
 ## Portland facade artwork
 
 The Old Port dock office and Congress Street market expand their exterior treatments to 17 audited street-facing wall faces each. Old Port uses worn red vertical siding and metal cargo shutters. Congress Street uses chipped olive clapboards, amber divided windows, snow-covered rusty awnings and a frosted stone base. These are native-scale painted wall faces inspired by the approved York General Store sample. All 14 coastal landmarks submit their paint in 32-bit RGBA through the world compositor by default. The native palette copy supports cutaways and provides a fallback with [Maine] TrueColorWorld=0. Each landmark now uses street-facing wall pieces after native runtime validation showed the prior locations were covered by roofs. The other coast landmarks use the three-panel composition. The project still uses indexed art for legacy world assets and most terrain. Verify the facade composition, roof cutaways and readability during an actual Android walk through both districts. The sample's full building silhouettes still require original roof and wall assets and map placement work.
