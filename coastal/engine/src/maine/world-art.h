@@ -34,4 +34,27 @@ inline bool composite(uint8_t* dst,size_t capacity,int w,int h,size_t pitch,cons
  }
  return true;
 }
+// Owned RGBA framebuffer; indexed input is retained only as a migration bridge.
+struct Surface {
+ int width=0,height=0;
+ std::vector<uint8_t> pixels;
+ bool resize(int w,int h) {
+  if(w<1||h<1||w>4096||h>4096)return false;
+  std::vector<uint8_t> next(size_t(w)*h*4,0);
+  for(size_t i=3;i<next.size();i+=4)next[i]=255;
+  pixels.swap(next);width=w;height=h;return true;
+ }
+ bool importIndexed(const uint8_t* src,size_t capacity,size_t pitch,const uint8_t* rgb,size_t paletteSize) {
+  if(!src||!rgb||paletteSize<768||width<1||height<1||pitch<size_t(width)||size_t(height)>capacity/pitch||pixels.size()!=size_t(width)*height*4)return false;
+  for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+   auto index=src[size_t(y)*pitch+x];auto* d=&pixels[(size_t(y)*width+x)*4];
+   for(int c=0;c<3;++c)d[c]=rgb[size_t(index)*3+c];
+   d[3]=255;
+  }
+  return true;
+ }
+ bool draw(const Image& image,int x,int y,unsigned light=256){
+  return composite(pixels.data(),pixels.size(),width,height,size_t(width)*4,image,x,y,light);
+ }
+};
 }
