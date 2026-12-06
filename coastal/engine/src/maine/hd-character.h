@@ -38,7 +38,7 @@ struct Cell {uint8_t expected=0;std::array<uint8_t,64> rgba{};};
 struct Overlay {
  int width=0,height=0; const unsigned char* buffer=nullptr;std::unordered_map<int,Cell> cells;
  Rect bounds{0,0,-1,-1};
- void reset(){cells.clear();bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
+ void reset(){decltype(cells){}.swap(cells);bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
  void begin(const unsigned char* buf,int w,int h){if(buf!=buffer||w!=width||h!=height){reset();if(w>0&&h>0&&w<=2048&&h<=2048){buffer=buf;width=w;height=h;}}}
  bool overlap(const Rect& r)const{return !cells.empty()&&r.left<=bounds.right&&r.right>=bounds.left&&r.top<=bounds.bottom&&r.bottom>=bounds.top;}
  void erase(const Rect& r,const unsigned char* mask=nullptr,int pitch=0){if(!overlap(r))return;for(auto i=cells.begin();i!=cells.end();){int x=i->first%width,y=i->first/width;if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom&&(!mask||mask[(y-r.top)*pitch+x-r.left]))i=cells.erase(i);else ++i;}if(cells.empty())bounds={0,0,-1,-1};}
