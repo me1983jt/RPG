@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## Portland street surfaces
+
+Old Port and Congress Street originally shared all 10,000 floor squares, 347 walls and 43 scenery placements. Their first map-specific pass draws dock office and warehouse platforms over the Old Port yard, with gravel cargo and service areas. Congress Street uses connected paved frontage, an arrival plaza, and pedestrian approaches to the existing shop buildings. The authored areas target only ground-level grass and asphalt placeholder tiles and blend at the boundary. Existing roofs, wall footprints, exit grids, traversal and gameplay hooks use their existing data. On Android verify which surfaces are visible from each arrival point, the transitions around the shop facades, and both directions of the district connection.
+
 ## Southern Coast district pass
 
 All 13 districts outside York now use a named landmark facade on existing ground-level wall tiles. Each borrows York's painted sign treatment and two amber window panels. The map audit checks the 14 landmark locations including York, all 42 wall positions and their artwork IDs against the shipped DAT. These are exterior visual landmarks. Existing trade, quests and doors use their current gameplay hooks.
@@ -8,7 +12,7 @@ The road renderer uses York-style snow and wear across the 18 Southern Coast dis
 
 The Old Orchard Beach Boardwalk and Inland maps have registry names but no localized map message entries. The shared name lookup falls back to their registry names so the HUD, local map and save summaries can show their actual location.
 
-Visual validation still needs an in-game walk through each district to check sign readability, building silhouettes and seams, confirm both resident groups and greetings, traverse exits in both directions, and save/reload after travel. Distinct building silhouettes and authored street layouts still need their own map pass.
+Visual validation still needs an in-game walk through each district to check sign readability, building silhouettes and seams, confirm both resident groups and greetings, traverse exits in both directions, and save/reload after travel. Portland now has its first authored street surfaces. Other districts still need distinct street layouts and building silhouettes.
 
 ## Shared building kit
 
