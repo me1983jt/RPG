@@ -53,6 +53,18 @@ struct Surface {
   }
   return true;
  }
+ // Convert legacy transparent sprites once at the asset boundary.
+ static bool decodeIndexed(int w,int h,const uint8_t* src,size_t capacity,size_t pitch,const uint8_t* rgb,size_t paletteSize,Image& out,int transparent=0) {
+  if(!src||!rgb||paletteSize<768||w<1||h<1||w>4096||h>4096||pitch<size_t(w)||size_t(h)>capacity/pitch)return false;
+  Image next{w,h,std::vector<uint8_t>(size_t(w)*h*4)};
+  for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+   const auto index=src[size_t(y)*pitch+x];
+   auto* d=&next.rgba[(size_t(y)*w+x)*4];
+   for(int c=0;c<3;++c)d[c]=rgb[size_t(index)*3+c];
+   d[3]=index==transparent?0:255;
+  }
+  out=std::move(next);return true;
+ }
  bool draw(const Image& image,int x,int y,unsigned light=256){
   return composite(pixels.data(),pixels.size(),width,height,size_t(width)*4,image,x,y,light);
  }
