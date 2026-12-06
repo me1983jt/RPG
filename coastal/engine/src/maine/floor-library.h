@@ -81,7 +81,7 @@ inline Blend terrainBlend(int f,int id,bool indoor,bool roadEdge,unsigned x,unsi
  if(n<190)return {variant(0,square,id),variant(1,square,id),(n-150)*256/40};
  return {variant(1,square,id),-1,0};
 }
-inline Blend yorkPavement(Blend base, int id, unsigned x, unsigned y, unsigned seed)
+inline Blend winterPavement(Blend base, int id, unsigned x, unsigned y, unsigned seed)
 {
  const int slush = snowField(x, y, seed ^ 0x958ae731u);
  if (slush > 166) return {base.first, variant(1, y * 100 + x, id), std::min(100, (slush - 166) * 2)};
@@ -89,6 +89,16 @@ inline Blend yorkPavement(Blend base, int id, unsigned x, unsigned y, unsigned s
  const int wear = snowField(x + 3, y, seed ^ 0x251b362bu);
  if (wear < 95) base.second = ranges[4][0] + (base.second - ranges[4][0] + 1) % ranges[4][1];
  return base;
+}
+inline bool southernCoastDistrict(std::string_view map)
+{
+ if (const auto extension = map.find('.'); extension != map.npos) map = map.substr(0, extension);
+ constexpr std::array<std::string_view, 18> districts{
+  "y1vill", "y2beach", "y3rtext", "y4cape", "y5out",
+  "k1yard", "k2town", "k3rtext", "p1port", "p2cong", "p3west", "p4east",
+  "bid1", "bid2", "wells1", "og1", "oob1", "oob2",
+ };
+ return std::find(districts.begin(), districts.end(), map) != districts.end();
 }
 inline Blend coastalPavement(Blend base, std::string_view name, int material, int id,
     unsigned x, unsigned y, unsigned seed)
@@ -100,9 +110,10 @@ inline Blend coastalPavement(Blend base, std::string_view name, int material, in
  if (name.substr(0, 2) == "p1" && material == 5 && weather > 115) {
   return {base.first, variant(7, y * 100 + x, id), std::min(185, (weather - 115) * 2)};
  }
- if (name.substr(0, 3) == "oob" && material == 7 && weather > 120) {
+ if (coastalMap(name) && name[0] != 'y' && material == 7 && weather > 120) {
   return {base.first, variant(1, y * 100 + x, id), std::min(150, (weather - 120) * 2)};
  }
+ if (material == 4 && southernCoastDistrict(name)) return winterPavement(base, id, x, y, seed);
  return base;
 }
 inline int mixColor(int a,int b,int w){int c=0;for(int shift=0;shift<=10;shift+=5)c|=((((a>>shift)&31)*(256-w)+((b>>shift)&31)*w+128)/256)<<shift;return c;}

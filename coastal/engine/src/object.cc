@@ -4935,11 +4935,12 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     bool paintedStorefront = false;
     if (type == OBJ_TYPE_WALL && object->elevation == 0 && src != nullptr
         && frameWidth == 32 && frameHeight == 120) {
-        const auto panel = ::maine::york_storefront::panelFor(mapGetCurrentMap(), object->tile, object->fid & 0xFFF);
+        const auto* landmark = ::maine::york_storefront::landmarkFor(mapGetCurrentMap());
+        const auto panel = ::maine::york_storefront::panelFor(landmark, object->tile, object->fid & 0xFFF);
         if (panel != ::maine::york_storefront::Panel::None) {
             std::copy_n(src, storefront.size(), storefront.data());
             paintedStorefront = ::maine::york_storefront::paint(panel, storefront.data(),
-                frameWidth, frameHeight, _colorTable);
+                frameWidth, frameHeight, _colorTable, landmark->sign);
             if (paintedStorefront) src = storefront.data();
         }
     }

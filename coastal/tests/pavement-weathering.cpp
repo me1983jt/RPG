@@ -24,7 +24,7 @@ int main() {
     for (unsigned y = 0; y < 30; ++y) {
         for (unsigned x = 0; x < 30; ++x) {
             const auto base = terrainBlend(4, 18, false, false, x, y, 42, 0, y * 100 + x);
-            const auto finish = yorkPavement(base, 18, x, y, 42);
+            const auto finish = winterPavement(base, 18, x, y, 42);
             assert(finish.first == base.first);
             assert(finish.weight >= 0 && finish.weight <= 255);
             snow += finish.second >= ranges[1][0] && finish.second < ranges[1][0] + ranges[1][1];
@@ -32,6 +32,23 @@ int main() {
         }
     }
     assert(snow > 0 && asphalt > 0);
+    for (const auto name : {"k1yard.map", "k2town.map", "k3rtext.map", "p1port.map",
+             "p2cong.map", "p3west.map", "p4east.map", "bid1.map", "bid2.map",
+             "wells1.map", "og1.map", "oob1.map", "oob2.map"}) {
+        assert(southernCoastDistrict(name));
+        bool snowyRoad = false;
+        for (unsigned y = 0; y < 30; ++y) {
+            for (unsigned x = 0; x < 30; ++x) {
+                const auto base = terrainBlend(4, 18, false, false, x, y, 42, 0, y * 100 + x);
+                const auto finish = coastalPavement(base, name, 4, 18, x, y, 42);
+                snowyRoad |= finish.weight > 0 && finish.second >= ranges[1][0]
+                    && finish.second < ranges[1][0] + ranges[1][1];
+            }
+        }
+        assert(snowyRoad);
+    }
+    assert(!southernCoastDistrict("p1interior.map"));
+    assert(!southernCoastDistrict("mainefarm.map"));
     for (const auto name : {"k1yard.map", "p1port.map", "oob1.map"}) {
         const int material = name[0] == 'k' ? 4 : name[0] == 'p' ? 5 : 7;
         bool varied = false;

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "map.h"
 #include "maine/hd-character.h"
 #include "maine/atlas-travel.h"
@@ -1018,6 +1019,15 @@ static int mapLoad(File* stream)
                 candidates.push_back({tile, current.depth + 1});
             }
         }
+        // Spread fresh coastal residents between the arrival area and the
+        // surrounding streets. Each group can spill into the other when blocked.
+        const bool coastalDistrict = gMapHeader.index > 185;
+        auto nearArrival = candidates.end();
+        if (coastalDistrict) {
+            nearArrival = std::stable_partition(candidates.begin(), candidates.end(),
+                [](const Candidate& candidate) { return candidate.depth > 12; });
+        }
+        const int nearTarget = (::maine::population::deficit(gMapHeader.index, residents) + 1) / 2;
         std::vector<int> placed;
         int spawned = ::maine::population::plan(gMapHeader.index, residents, false, [&](int pid) {
             Proto* proto = nullptr;
@@ -1037,6 +1047,9 @@ static int mapLoad(File* stream)
                         return false;
                     }
                     placed.push_back(tile);
+                    if (coastalDistrict && static_cast<int>(placed.size()) == nearTarget) {
+                        std::rotate(candidates.begin(), nearArrival, candidates.end());
+                    }
                     return true;
                 }
             }

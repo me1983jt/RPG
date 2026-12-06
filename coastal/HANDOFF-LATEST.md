@@ -1,5 +1,13 @@
 # Maine Frozen Wasteland — resume here
 
+## Southern Coast district pass
+
+All 13 districts outside York now use a named landmark facade on existing ground-level wall tiles. Each borrows York's painted sign treatment and two amber window panels. The map audit checks the 14 landmark locations including York, all 42 wall positions and their artwork IDs against the shipped DAT. These are exterior visual landmarks. Existing trade, quests and doors use their current gameplay hooks.
+
+The road renderer uses York-style snow and wear across the 18 Southern Coast districts, including the existing Kittery grit and Portland dock treatments. Beach districts can pick up snow over exposed boards. Fresh non-York coastal entries prefer two resident bands, near the arrival point and farther into the district, with existing path and spacing checks. Existing local saves keep their serialized residents.
+
+Visual validation still needs an in-game walk through each district to check sign readability, building silhouettes and seams, confirm both resident groups and greetings, traverse exits in both directions, and save/reload after travel. Distinct building silhouettes and authored street layouts still need their own map pass.
+
 ## Shared building kit
 
 Seven wall tile types verified in York use a shared vertical plank finish with warmer wood and frost at the lower edge. The renderer preserves the original silhouettes and map geometry. York General Store still has its own targeted sign and amber window art. This pass does not redraw doorways, roof cutaways, or collision.

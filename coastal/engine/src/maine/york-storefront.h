@@ -9,11 +9,46 @@ namespace maine::york_storefront {
 
 enum class Panel { None, Sign, Window };
 
-inline Panel panelFor(int map, int tile, int artNumber)
+using Sign = std::array<std::string_view, 3>;
+
+struct Landmark {
+    int map;
+    int center;
+    Sign sign;
+};
+
+inline constexpr int wallArt = 376;
+inline constexpr Landmark landmarks[] = {
+    {181, 10458, {"YORK", "GENERAL", "STORE"}},
+    {204, 24098, {"KITTERY", "SALVAGE", "YARD"}},
+    {205, 24100, {"KITTERY", "TOWN", "MARKET"}},
+    {206, 24094, {"COAST", "ROAD", "POST"}},
+    {219, 24094, {"PORT", "DOCK", "OFFICE"}},
+    {220, 24098, {"CONGRESS", "STREET", "MARKET"}},
+    {221, 24100, {"WEST", "END", "SUPPLY"}},
+    {222, 22874, {"EAST", "END", "DEPOT"}},
+    {239, 24100, {"OGUNQUIT", "HARBOR", "SUPPLY"}},
+    {293, 24100, {"BIDDEF.", "MILL", "OFFICE"}},
+    {294, 24096, {"MILL", "WORKS", "SUPPLY"}},
+    {336, 24100, {"WELLS", "ROAD", "MARKET"}},
+    {346, 24100, {"ORCHARD", "BEACH", "GATE"}},
+    {347, 22874, {"ORCHARD", "BEACH", "OUTPOST"}},
+};
+
+inline const Landmark* landmarkFor(int map)
 {
-    if (map != 181 || artNumber != 376) return Panel::None;
-    if (tile == 10458) return Panel::Sign;
-    if (tile == 10454 || tile == 10462) return Panel::Window;
+    for (const auto& landmark : landmarks) {
+        if (landmark.map == map) return &landmark;
+    }
+    return nullptr;
+}
+
+inline Panel panelFor(const Landmark* landmark, int tile, int artNumber)
+{
+    if (!landmark || artNumber != wallArt) return Panel::None;
+    const int offset = tile - landmark->center;
+    if (offset == 0) return Panel::Sign;
+    if (offset == -4 || offset == 4) return Panel::Window;
     return Panel::None;
 }
 
@@ -31,12 +66,25 @@ inline std::array<int, 5> glyph(char c)
     case 'S': return {7, 4, 7, 1, 7};
     case 'T': return {7, 2, 2, 2, 2};
     case 'Y': return {5, 5, 2, 2, 2};
+    case 'B': return {6, 5, 6, 5, 6};
+    case 'C': return {7, 4, 4, 4, 7};
+    case 'D': return {6, 5, 5, 5, 6};
+    case 'F': return {7, 4, 6, 4, 4};
+    case 'H': return {5, 5, 7, 5, 5};
+    case 'I': return {7, 2, 2, 2, 7};
+    case 'M': return {5, 7, 7, 5, 5};
+    case 'P': return {6, 5, 6, 4, 4};
+    case 'Q': return {7, 5, 5, 7, 1};
+    case 'U': return {5, 5, 5, 5, 7};
+    case 'V': return {5, 5, 5, 5, 2};
+    case 'W': return {5, 5, 7, 7, 5};
+    case '.': return {0, 0, 0, 0, 2};
     default: return {};
     }
 }
 
 inline bool paint(Panel type, unsigned char* pixels, int width, int height,
-    const unsigned char* colorTable)
+    const unsigned char* colorTable, const Sign& lines)
 {
     if (type == Panel::None || !pixels || !colorTable || width != 32 || height != 120) return false;
     const auto color = [&](int r, int g, int b) { return colorTable[(r << 10) | (g << 5) | b]; };
@@ -58,7 +106,6 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
         }
     }
     if (type == Panel::Sign) {
-        constexpr std::array<std::string_view, 3> lines{"YORK", "GENERAL", "STORE"};
         for (int row = 0; row < static_cast<int>(lines.size()); ++row) {
             int x = (width - static_cast<int>(lines[row].size()) * 4 + 1) / 2;
             for (char letter : lines[row]) {

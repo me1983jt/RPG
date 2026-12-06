@@ -1,4 +1,5 @@
-import struct,collections,sys
+import struct,collections,re
+from pathlib import Path
 from improve_district_surfaces import read,path
 NAMES='y1vill y2beach y3rtext y4cape y5out k1yard k2town k3rtext p1port p2cong p3west p4east bid1 bid2 wells1 og1 oob1 oob2 harmst wa1dt wa2ind wa3res sk1dt sk2riv lew1 lew2 aub1 aub2 aug1 fk1 fk2 fk3 fk4 gvcross gvlake gvlily gvwest'.split()
 def parse(d):
@@ -28,3 +29,23 @@ if __name__=='__main__':
    h,r=parse(f['maps\\'+name+'.map']);c=collections.Counter(v[11]>>24 for v in r);ex=collections.Counter((v[22],v[24]) for v in r if 0x5000010<=v[11]<=0x5000017);print(name,'objects',len(r),'types',dict(c),'exit destinations',dict(ex));ok+=1
   except (ValueError,AssertionError) as e:print(name,'UNRESOLVED',e)
  print('Parsed',ok,'of',len(NAMES))
+
+ # Storefront overlays depend on exact ground-level native wall art and positions.
+ header = Path(__file__).resolve().parents[1] / 'engine/src/maine/york-storefront.h'
+ text = header.read_text()
+ wall_art = int(re.search(r'wallArt = (\d+)', text)[1])
+ landmarks = {int(map_id): int(center) for map_id, center in
+              re.findall(r'^    \{(\d+), (\d+), \{', text, re.M)}
+ registry = f['data\\maps.txt'].decode('latin1')
+ map_ids = {name.strip().lower(): int(map_id) for map_id, name in
+            re.findall(r'^\[Map (\d+)\].*?^map_name\s*=\s*([^\r\n;]+)', registry, re.M | re.S)}
+ expected = {map_ids[name]: name for name in [NAMES[0], *NAMES[5:18]]}
+ assert landmarks.keys() == expected.keys(), (landmarks, expected)
+ for map_id, name in expected.items():
+  _, records = parse(f['maps\\' + name + '.map'])
+  for offset in (-4, 0, 4):
+   tile = landmarks[map_id] + offset
+   matches = [v for v in records if v[1] == tile and v[9] == 0
+              and v[11] >> 24 == 3 and v[8] & 4095 == wall_art]
+   assert len(matches) == 1, (name, tile, len(matches))
+ print(f'{len(expected)} storefront landmarks and {len(expected) * 3} wall panels validated')
