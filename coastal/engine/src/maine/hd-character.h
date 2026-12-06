@@ -48,7 +48,7 @@ struct Overlay {
 };
 inline Overlay overlay;
 inline bool trueColorWorld = true;
-inline bool enabled(){static bool yes=[](){std::ifstream f("maine-hd.pack",std::ios::binary);std::ifstream env("maine-env.pack",std::ios::binary);return bool(f)||bool(env);}();return yes;}
+inline bool enabled(){return trueColorWorld;}
 inline const Frame* frame(int fid,Art* art,int rotation,int index){if(!enabled()||rotation<0||rotation>=6||index<0)return nullptr;const char* path=artBuildFilePath(fid);if(!path)return nullptr;const char* p=path;for(auto q=path;*q;++q)if(*q=='\\'||*q=='/')p=q+1;std::string name(p);for(char& c:name)if(c>='A'&&c<='Z')c+='a'-'A';if(!nameValid(name))return nullptr;
  static std::string key;static Clip clip;static bool valid=false;if(name!=key){key=name;clip=Clip{};try{valid=load("maine-hd.pack",name,clip)&&matches(clip,art);}catch(...){valid=false;}}if(!valid||index>=clip.count)return nullptr;return &clip.frames[rotation*clip.count+index];}
 }
