@@ -125,21 +125,27 @@ int mainMenuWindowInit()
         return art;
     }();
     const bool showStore = !yorkStore.empty() && width <= 1024 && height <= 768;
-    const int buttonWidth = showStore ? std::min(width / 3, 314) : std::min(width / 2, 460);
-    const int buttonHeight = std::clamp((height - 112) / MAIN_MENU_BUTTON_COUNT - 6, 44, 70);
-    const int x = showStore ? 34 : (width - buttonWidth) / 2;
-    const int storeWidth = std::min(396, width - x - buttonWidth - 68);
+    // Two-column navigation keeps touch targets large even on short displays.
+    const int gap = 12;
+    const int panelWidth = showStore ? width * 3 / 5 : std::min(width - 32, 680);
+    const int panelX = showStore ? 16 : (width - panelWidth) / 2;
+    const int buttonWidth = (panelWidth - gap) / 2;
+    const int buttonHeight = std::max(24, std::min(100, (height - 120 - 2 * gap) / 3));
+    const int panelY = std::max(70, (height - (3 * buttonHeight + 2 * gap)) / 2);
+    auto buttonX = [&](int index) { return panelX + (index % 2) * (buttonWidth + gap); };
+    auto buttonY = [&](int index) { return panelY + (index / 2) * (buttonHeight + gap); };
+    const int storeWidth = std::min(396, width - panelX - panelWidth - 24);
     const int storeHeight = storeWidth * 132 / 192;
-    const int storeX = (x + buttonWidth + width - storeWidth) / 2;
+    const int storeX = width - storeWidth - 12;
     const int storeY = (height - storeHeight) / 2;
     // Keep artwork in the gaps between buttons. Text drawn afterward remains
     // visible through the compositor's native-pixel comparison.
     if (width <= 1024 && height <= 768) {
         std::vector<uint8_t> mask(size_t(width) * height, 1);
         for (int index = 0; index < MAIN_MENU_BUTTON_COUNT; ++index) {
-            const int top = 78 + index * (buttonHeight + 6);
+            const int top = buttonY(index);
             for (int y = top; y < std::min(top + buttonHeight, height); ++y) {
-                std::fill_n(mask.data() + size_t(y) * width + x, buttonWidth, uint8_t(0));
+                std::fill_n(mask.data() + size_t(y) * width + buttonX(index), buttonWidth, uint8_t(0));
             }
         }
         if (!::maine::true_color_ui::loadArtwork(gMainMenuWindow, width, height,
@@ -185,7 +191,7 @@ int mainMenuWindowInit()
                     buttonWidth - tx - 8, buttonWidth, cream);
             }
         }
-        gMainMenuButtons[index] = buttonCreate(gMainMenuWindow, x, 78 + index * (buttonHeight + 6),
+        gMainMenuButtons[index] = buttonCreate(gMainMenuWindow, buttonX(index), buttonY(index),
             buttonWidth, buttonHeight, -1, -1, 1111, gMainMenuButtonKeyBindings[index],
             art[0].data(), art[1].data(), nullptr, 0);
         if (gMainMenuButtons[index] == -1) {
