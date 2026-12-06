@@ -1,5 +1,9 @@
 # Maine Frozen Wasteland — resume here
 
+## York General Store on the playable map
+
+Three audited wall tiles in York Village now carry the General Store sign and two amber window panels with snowy sills. The store is a scenery landmark only. The existing wall silhouettes, door, collision and render order are preserved. This is an indexed street-scale treatment based on the storefront example. Verify scale and placement on the phone.
+
 ## York landmark artwork in the main menu
 
 The Android main menu now uses a split composition with an original York General Store illustration, large painted buttons, and a 32-bit artwork layer with indexed fallback. This introduces the landmark art in the game's live menu. District placement, collision, roof cutaways and the interior still need their own integration.

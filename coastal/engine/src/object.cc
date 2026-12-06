@@ -1,3 +1,4 @@
+#include "maine/york-storefront.h"
 #include "object.h"
 #include "maine/hd-character.h"
 #include "maine/hd-environment.h"
@@ -4930,6 +4931,18 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     }
 
     unsigned char* src = artGetFrameData(art, object->frame, object->rotation);
+    std::array<unsigned char, 32 * 120> storefront;
+    bool paintedStorefront = false;
+    if (type == OBJ_TYPE_WALL && object->elevation == 0 && src != nullptr
+        && frameWidth == 32 && frameHeight == 120) {
+        const auto panel = ::maine::york_storefront::panelFor(mapGetCurrentMap(), object->tile, object->fid & 0xFFF);
+        if (panel != ::maine::york_storefront::Panel::None) {
+            std::copy_n(src, storefront.size(), storefront.data());
+            paintedStorefront = ::maine::york_storefront::paint(panel, storefront.data(),
+                frameWidth, frameHeight, _colorTable);
+            if (paintedStorefront) src = storefront.data();
+        }
+    }
     unsigned char* src2 = src;
     int v50 = objectRect.left - object->sx;
     int v49 = objectRect.top - object->sy;
@@ -5101,7 +5114,7 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     }
 
     // Opaque scenery only; translucent walls and egg cutaways stay native.
-    if ((type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL) &&
+    if (!paintedStorefront && (type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL) &&
         ((object->flags & OBJECT_FLAG_0xFC000) == 0 || (object->flags & OBJECT_FLAG_0xFC000) == OBJECT_TRANS_NONE) &&
         ::maine::hd_character::enabled()) {
         if (const auto* hd = ::maine::hd_environment::frame(object->fid, art, object->rotation, object->frame)) {
