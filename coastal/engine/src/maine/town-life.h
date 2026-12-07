@@ -1,6 +1,8 @@
 #pragma once
 #include <cstddef>
 namespace maine::town_life {
+inline constexpr int residentSpawnRadius = 18;
+inline constexpr int wanderRadius = 20;
 struct Resident { int pid; bool merchant; const char* town; };
 inline constexpr Resident residents[] = {
     {16777705, false, "York"},

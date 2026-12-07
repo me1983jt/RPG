@@ -1,3 +1,7 @@
+## York civilian movement
+
+York now places some fresh residents nearer the arrival point. The movement ticker covers the full spawn radius, including residents in existing saves, and tries another civilian when a stationary merchant or blocked walker is selected. Daytime and combat restrictions and native path checks continue to apply.
+
 ## 32-bit painted controls
 
 The shared painted buttons now present their normal, pressed and disabled faces in 2x RGBA. The native button manager still drives state, input, and sound, and native label pixels remain visible. This covers dialogue, barter, inventory, settings and other screens using the shared controls. The character preset selector now uses those same controls. Individual legacy icons and screens that use their own buttons still need a separate pass.

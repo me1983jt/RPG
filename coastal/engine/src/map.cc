@@ -341,7 +341,7 @@ static void coastalResidentWander()
             || obj->sid != -1 || objectIsPartyMember(obj) || (obj->flags & (OBJECT_HIDDEN | OBJECT_NO_SAVE))
             || obj->tile < 0 || obj->tile >= 40000 || !critterIsActive(obj)
             || FID_ANIM_TYPE(obj->fid) != ANIM_STAND || animationIsBusy(obj)
-            || tileDistanceBetween(obj->tile, gDude->tile) > 14) continue;
+            || tileDistanceBetween(obj->tile, gDude->tile) > ::maine::town_life::wanderRadius) continue;
         candidates.push_back(obj);
     }
     if (candidates.empty()) return;
@@ -358,28 +358,37 @@ static void coastalResidentWander()
                 tileWindowRefreshRect(&rect, obj->elevation);
         }
     }
-    if (!::maine::town_life::canWander(obj->pid, hour)) return;
-    const int destination = ::maine::town_life::destination(street, hour, obj->pid);
-    const int distance = destination != -1 ? tileDistanceBetween(obj->tile, destination) : 0;
-    int nextTile = -1;
-    int start = randomBetween(0, 5);
-    for (int i = 0; i < 6; ++i) {
-        int tile = tileGetTileInDirection(obj->tile, (start + i) % 6, 1);
-        if (tile < 0 || tile >= 40000 || tile == obj->tile || tileIsEdge(tile)
-            || tileDistanceBetween(tile, gDude->tile) < 3
-            || objectFindFirstAtLocation(gElevation, tile) != nullptr
-            || _obj_blocking_at(obj, tile, gElevation) != nullptr
-            || _make_path(obj, obj->tile, tile, nullptr, 1) != 1) continue;
-        if (nextTile == -1) nextTile = tile;
-        // Only guide residents already near an activity. Keep enough space
-        // around its center for the player and ordinary through traffic.
-        if (distance < 4 || distance > 12 || tileDistanceBetween(tile, destination) < distance) {
-            nextTile = tile;
-            break;
+    // A stationary merchant can speak without consuming the movement tick.
+    // Start at a random resident, then try the others if the first is blocked.
+    const int first = randomBetween(0, static_cast<int>(candidates.size()) - 1);
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        obj = candidates[(first + i) % candidates.size()];
+        if (!::maine::town_life::canWander(obj->pid, hour)) continue;
+        const int destination = ::maine::town_life::destination(street, hour, obj->pid);
+        const int distance = destination != -1 ? tileDistanceBetween(obj->tile, destination) : 0;
+        int nextTile = -1;
+        int start = randomBetween(0, 5);
+        for (int i = 0; i < 6; ++i) {
+            int tile = tileGetTileInDirection(obj->tile, (start + i) % 6, 1);
+            if (tile < 0 || tile >= 40000 || tile == obj->tile || tileIsEdge(tile)
+                || tileDistanceBetween(tile, gDude->tile) < 3
+                || objectFindFirstAtLocation(gElevation, tile) != nullptr
+                || _obj_blocking_at(obj, tile, gElevation) != nullptr
+                || _make_path(obj, obj->tile, tile, nullptr, 1) != 1) continue;
+            if (nextTile == -1) nextTile = tile;
+            // Only guide residents already near an activity. Keep enough space
+            // around its center for the player and ordinary through traffic.
+            if (distance < 4 || distance > 12 || tileDistanceBetween(tile, destination) < distance) {
+                nextTile = tile;
+                break;
+            }
         }
-    }
-    if (nextTile != -1 && reg_anim_begin(ANIMATION_REQUEST_UNRESERVED | ANIMATION_REQUEST_INSIGNIFICANT) == 0) {
-        if (animationRegisterMoveToTile(obj, nextTile, gElevation, -1, 0) == 0) reg_anim_end();
+        if (nextTile == -1) continue;
+        if (reg_anim_begin(ANIMATION_REQUEST_UNRESERVED | ANIMATION_REQUEST_INSIGNIFICANT) != 0) return;
+        if (animationRegisterMoveToTile(obj, nextTile, gElevation, -1, 0) == 0) {
+            reg_anim_end();
+            return;
+        }
     }
 }
 
@@ -1028,7 +1037,7 @@ static int mapLoad(File* stream)
         visited[gDude->tile] = true;
         for (size_t i = 0; i < candidates.size(); ++i) {
             const Candidate current = candidates[i];
-            if (current.depth >= 18) continue;
+            if (current.depth >= ::maine::town_life::residentSpawnRadius) continue;
             for (int rotation = 0; rotation < 6; ++rotation) {
                 int tile = tileGetTileInDirection(current.tile, rotation, 1);
                 if (tile < 0 || tile >= 40000 || visited[tile] || tileIsEdge(tile)) continue;
@@ -1038,12 +1047,8 @@ static int mapLoad(File* stream)
         }
         // Spread fresh coastal residents between the arrival area and the
         // surrounding streets. Each group can spill into the other when blocked.
-        const bool coastalDistrict = gMapHeader.index > 185;
-        auto nearArrival = candidates.end();
-        if (coastalDistrict) {
-            nearArrival = std::stable_partition(candidates.begin(), candidates.end(),
-                [](const Candidate& candidate) { return candidate.depth > 12; });
-        }
+        const auto nearArrival = std::stable_partition(candidates.begin(), candidates.end(),
+            [](const Candidate& candidate) { return candidate.depth > 12; });
         const int nearTarget = (::maine::population::deficit(gMapHeader.index, residents) + 1) / 2;
         std::vector<int> placed;
         int spawned = ::maine::population::plan(gMapHeader.index, residents, false, [&](int pid) {
@@ -1064,7 +1069,7 @@ static int mapLoad(File* stream)
                         return false;
                     }
                     placed.push_back(tile);
-                    if (coastalDistrict && static_cast<int>(placed.size()) == nearTarget) {
+                    if (static_cast<int>(placed.size()) == nearTarget) {
                         std::rotate(candidates.begin(), nearArrival, candidates.end());
                     }
                     return true;
