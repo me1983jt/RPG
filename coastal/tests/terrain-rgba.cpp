@@ -4,6 +4,7 @@
 
 int main()
 {
+    assert(maine::hd_character::enabled());
     maine::hd_character::Overlay overlay;
     const std::array<uint8_t, 6> indexed{10, 20, 30, 40, 50, 60};
     const std::array<uint8_t, 6> coverage{4, 0, 229, 4, 4, 4};

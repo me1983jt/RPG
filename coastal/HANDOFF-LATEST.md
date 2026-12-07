@@ -1,8 +1,8 @@
 ## 32-bit terrain and roof rendering
 
-The opt-in `[Maine] TrueColorWorld=1` path now draws generated ground textures and opaque roof sections through a dense RGBA8 layer at the game's native resolution. Ground blends interpolate in RGB before lighting instead of choosing another game-palette index. Roofs use existing artwork colors unless an optional high-resolution roof asset is loaded. Cutaways and animated palette effects retain native rendering. Opaque objects clear the ground behind them, and the renderer checks the native screen, window ownership, and cursor before presenting the layer.
+The default `[Maine] TrueColorWorld=1` path draws generated ground textures and opaque roof sections through a dense RGBA8 layer at the game's native resolution. Ground blends interpolate in RGB before lighting instead of choosing another game-palette index. Roofs use existing artwork colors unless an optional high-resolution roof asset is loaded. Cutaways and animated palette effects retain native rendering. Opaque objects clear the ground behind them, and the renderer checks the native screen, window ownership, and cursor before presenting the layer.
 
-The default stays off because the previous Android map-entry regression is unresolved. This is a rendering migration using existing artwork, with no map-data changes. Check Begin Journey and recent saves on Android with the option off and on, then compare roof cutaways, shadows, panning, and frame rate.
+The tester package enables true-color world rendering, including upgrades with an older configuration that omits the setting. An explicit `TrueColorWorld=0` still selects the indexed fallback. The earlier Android map-entry report has not been verified with this package. This is a rendering migration using existing artwork, with no map-data changes. Check Begin Journey and recent saves on Android with the option off and on, then compare roof cutaways, shadows, panning, and frame rate.
 
 ## Southern Coast street life
 
