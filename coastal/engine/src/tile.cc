@@ -1386,6 +1386,22 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
         // Conservative: roof pixels always keep the legacy occlusion result.
         ::maine::hd_character::overlay.erase(tileRect, tileFrmBuffer, tileWidth);
 
+        const auto putRoof = [&](const Rect& clip) {
+            if (!::maine::hd_character::enabled()) return;
+            auto& overlay = ::maine::hd_character::overlay;
+            overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
+            const auto* native = artGetFrameData(tileFrm, 0, 0);
+            const auto* hd = ::maine::hd_environment::frame(fid, tileFrm, 0, 0);
+            if (hd && ::maine::hd_character::maskMatches(*hd, native)) {
+                overlay.put(*hd, x, y, clip, native, gTileWindowBuffer, gTileWindowPitch, light);
+            } else {
+                overlay.putTerrain(clip, x, y, tileWidth, native, light, [](int, unsigned char index) {
+                    const auto* rgb = _cmap + index * 3;
+                    return std::array<int, 3>{rgb[0] * 255 / 63, rgb[1] * 255 / 63, rgb[2] * 255 / 63};
+                });
+            }
+        };
+
         CacheEntry* eggFrmHandle;
         Art* eggFrm = artLock(gEgg->fid, &eggFrmHandle);
         if (eggFrm != nullptr) {
@@ -1414,15 +1430,6 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
             gEgg->sx = eggRect.left;
             gEgg->sy = eggRect.top;
 
-            auto putRoof = [&](const Rect& clip) {
-                auto& overlay = ::maine::hd_character::overlay;
-                if (!::maine::hd_character::enabled()) return;
-                overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
-                const auto* hd = ::maine::hd_environment::frame(fid, tileFrm, 0, 0);
-                auto* native = artGetFrameData(tileFrm, 0, 0);
-                if (hd && ::maine::hd_character::maskMatches(*hd, native))
-                    overlay.put(*hd, x, y, clip, native, gTileWindowBuffer, gTileWindowPitch, light);
-            };
             Rect intersectedRect;
             if (rectIntersection(&eggRect, &tileRect, &intersectedRect) == 0) {
                 Rect rects[4];
@@ -1484,14 +1491,7 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
             _dark_trans_buf_to_buf(tileFrmBuffer, tileRect.right - tileRect.left + 1,
                 tileRect.bottom - tileRect.top + 1, tileWidth, gTileWindowBuffer,
                 tileRect.left, tileRect.top, gTileWindowPitch, light);
-            if (::maine::hd_character::enabled()) {
-                auto& overlay = ::maine::hd_character::overlay;
-                overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
-                const auto* hd = ::maine::hd_environment::frame(fid, tileFrm, 0, 0);
-                auto* native = artGetFrameData(tileFrm, 0, 0);
-                if (hd && ::maine::hd_character::maskMatches(*hd, native))
-                    overlay.put(*hd, x, y, tileRect, native, gTileWindowBuffer, gTileWindowPitch, light);
-            }
+            putRoof(tileRect);
         }
     }
 
@@ -1687,9 +1687,28 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
     unsigned char replacement[2880];
     unsigned char* floorPixels = nullptr;
     bool replaced = false;
-    ::maine::hd_character::Frame replacementHD;
+    ::maine::floor_library::Blend replacementBlend{-1, -1, 0};
+
     int savedX = x;
     int savedY = y;
+    const auto putFloor = [&](const Rect& clip, int light, const int* gradient = nullptr) {
+        auto& overlay = ::maine::hd_character::overlay;
+        overlay.putTerrain(clip, savedX, savedY, frameWidth, replacement, light,
+            [&](int offset, unsigned char) {
+                const auto& blend = replacementBlend;
+                const int first = ::maine::floor_library::rgb[blend.first][offset];
+                const bool blending = blend.second >= 0 && blend.second < 600
+                    && blend.weight > 0 && blend.weight <= 256;
+                const int second = blending ? ::maine::floor_library::rgb[blend.second][offset] : first;
+                const int weight = blending ? blend.weight : 0;
+                const auto channel = [&](int shift) {
+                    const int a = (first >> shift) & 31;
+                    const int b = (second >> shift) & 31;
+                    return ((a * (256 - weight) + b * weight) * 255 + 3968) / 7936;
+                };
+                return std::array<int, 3>{channel(10), channel(5), channel(0)};
+            }, gradient, 80);
+    };
 
     if (left < 0) {
         left = 0;
@@ -1748,26 +1767,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         blend = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
         replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement, frameWidth, frameHeight, _cmap, _mappedColor, _colorTable, blend.second, blend.weight);
         if (replaced) {
-            if (::maine::hd_character::enabled()) {
-                replacementHD.w = frameWidth;
-                replacementHD.h = frameHeight;
-                replacementHD.rgba.resize(size_t(frameWidth) * frameHeight * 64);
-                for (int py = 0; py < frameHeight; ++py) {
-                    for (int px = 0; px < frameWidth; ++px) {
-                        int i = py * frameWidth + px;
-                        int c = ::maine::floor_library::rgb[blend.first][i];
-                        if (blend.second >= 0 && blend.second < 600 && blend.weight > 0 && blend.weight <= 256)
-                            c = ::maine::floor_library::mixColor(c, ::maine::floor_library::rgb[blend.second][i], blend.weight);
-                        for (int j = 0; j < 4; ++j) for (int k = 0; k < 4; ++k) {
-                            auto* d = &replacementHD.rgba[(size_t(py*4+j)*frameWidth*4+px*4+k)*4];
-                            d[0] = ((c >> 10) & 31) * 255 / 31;
-                            d[1] = ((c >> 5) & 31) * 255 / 31;
-                            d[2] = (c & 31) * 255 / 31;
-                            d[3] = replacement[i] ? 255 : 0;
-                        }
-                    }
-                }
-            }
+            replacementBlend = blend;
             floorPixels = replacement;
         }
     }
@@ -1827,7 +1827,9 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
                 overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
                 Rect clip{x, y, x + v77 - 1, y + v76 - 1};
                 overlay.erase(clip, buf + frameWidth * v78 + v79, frameWidth);
-                if (const auto* hd = replaced ? (replacementHD.rgba.empty() ? nullptr : &replacementHD) : ::maine::hd_environment::frame(fid, art, 0, 0)) {
+                if (replaced) {
+                    putFloor(clip, _verticies[0].intensity);
+                } else if (const auto* hd = ::maine::hd_environment::frame(fid, art, 0, 0)) {
                     if (::maine::hd_character::maskMatches(*hd, buf))
                         overlay.put(*hd, savedX, savedY, clip, buf, gTileWindowBuffer, gTileWindowPitch, _verticies[0].intensity);
                 }
@@ -1975,7 +1977,9 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
             overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
             Rect clip{x, y, x + v77 - 1, y + gradientHeight - 1};
             auto* native = floorPixels;
-            if (const auto* hd = replaced ? (replacementHD.rgba.empty() ? nullptr : &replacementHD) : ::maine::hd_environment::frame(fid, art, 0, 0)) {
+            if (replaced) {
+                putFloor(clip, 65536, gradient);
+            } else if (const auto* hd = ::maine::hd_environment::frame(fid, art, 0, 0)) {
                 if (::maine::hd_character::maskMatches(*hd, native))
                     overlay.put(*hd, savedX, savedY, clip, native, gTileWindowBuffer, gTileWindowPitch, 65536, gradient, 80);
             }

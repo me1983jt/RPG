@@ -35,18 +35,60 @@ inline bool matches(const Clip& c,Art* art){if(!art||c.fps!=artGetFramesPerSecon
  for(int d=0;d<6;d++){if(c.x[d]!=art->xOffsets[d]||c.y[d]!=art->yOffsets[d])return false;for(int i=0;i<c.count;i++){auto& f=c.frames[d*c.count+i];int dx,dy;artGetFrameOffsets(art,i,d,&dx,&dy);if(f.w!=artGetWidth(art,i,d)||f.h!=artGetHeight(art,i,d)||f.dx!=dx||f.dy!=dy)return false;}}return true;}
 inline bool maskMatches(const Frame& f,const unsigned char* native){if(!native||f.w<1||f.h<1||f.w>256||f.h>256||f.rgba.size()!=size_t(f.w)*f.h*64)return false;for(int y=0;y<f.h;y++)for(int x=0;x<f.w;x++){unsigned alpha=0;for(int j=0;j<4;j++)for(int i=0;i<4;i++)alpha+=f.rgba[(size_t(y*4+j)*f.w*4+x*4+i)*4+3];bool opaque=(alpha+8)/16>=96;if(opaque!=(native[y*f.w+x]!=0))return false;}return true;}
 struct Cell {uint8_t expected=0;std::array<uint8_t,64> rgba{};};
+// Ground and roofs cover much of the viewport. Store one RGBA pixel per
+// native pixel and reserve the sparse 4x cells for detailed artwork.
+struct TerrainPixel {
+    std::array<uint8_t, 4> rgba{};
+    uint8_t expected = 0;
+};
 struct Overlay {
  int width=0,height=0; const unsigned char* buffer=nullptr;std::unordered_map<int,Cell> cells;
  Rect bounds{0,0,-1,-1};
- void reset(){decltype(cells){}.swap(cells);bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
+ std::vector<TerrainPixel> terrain;
+ void reset(){terrain.clear();decltype(cells){}.swap(cells);bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
  void begin(const unsigned char* buf,int w,int h){if(buf!=buffer||w!=width||h!=height){reset();if(w>0&&h>0&&w<=2048&&h<=2048){buffer=buf;width=w;height=h;}}}
  bool overlap(const Rect& r)const{return !cells.empty()&&r.left<=bounds.right&&r.right>=bounds.left&&r.top<=bounds.bottom&&r.bottom>=bounds.top;}
  void erase(const Rect& r,const unsigned char* mask=nullptr,int pitch=0){
-  if(!overlap(r)||width<=0||height<=0||(mask&&pitch<=0))return;
+  const bool detailedOverlap = overlap(r);
+  if((!detailedOverlap && terrain.empty())||width<=0||height<=0||(mask&&pitch<=0))return;
   int l=std::max(0,r.left),t=std::max(0,r.top),rr=std::min(width-1,r.right),b=std::min(height-1,r.bottom);
   for(int y=t;y<=b;++y)for(int x=l;x<=rr;++x)
-   if(!mask||mask[size_t(y-r.top)*pitch+x-r.left])cells.erase(y*width+x);
+   if(!mask||mask[size_t(y-r.top)*pitch+x-r.left]){
+       const int index = y * width + x;
+       if (detailedOverlap) cells.erase(index);
+       if (!terrain.empty()) terrain[index].rgba[3] = 0;
+   }
   if(cells.empty())bounds={0,0,-1,-1};
+ }
+ template<typename ColorAt>
+ void putTerrain(const Rect& clip, int sx, int sy, int sourcePitch,
+     const uint8_t* native, int light, ColorAt colorAt,
+     const int* gradient = nullptr, int gradientPitch = 0)
+ {
+     if (!buffer || !native || sourcePitch <= 0) return;
+     const int left = std::max({0, clip.left, sx});
+     const int top = std::max({0, clip.top, sy});
+     const int right = std::min({width - 1, clip.right, sx + sourcePitch - 1});
+     const int bottom = std::min(height - 1, clip.bottom);
+     if (left > right || top > bottom) return;
+     if (terrain.empty()) terrain.resize(static_cast<size_t>(width) * height);
+     for (int y = top; y <= bottom; ++y) {
+         for (int x = left; x <= right; ++x) {
+             const int source = (y - sy) * sourcePitch + x - sx;
+             if (native[source] == 0 || native[source] >= 229) continue;
+             const int index = y * width + x;
+             const int intensity = std::clamp(gradient
+                 ? gradient[(y - clip.top) * gradientPitch + x - clip.left]
+                 : light, 0, 65536);
+             const auto rgb = colorAt(source, native[source]);
+             auto& pixel = terrain[index];
+             for (int channel = 0; channel < 3; ++channel) {
+                 pixel.rgba[channel] = static_cast<uint8_t>(rgb[channel] * intensity / 65536);
+             }
+             pixel.rgba[3] = 255;
+             pixel.expected = buffer[index];
+         }
+     }
  }
  void put(const Frame& f,int sx,int sy,const Rect& clip,const unsigned char* mask,const unsigned char* rendered,int pitch,int light,const int* lights=nullptr,int lightPitch=0){if(!buffer||!mask||!rendered||pitch<width||f.w<1||f.h<1||f.w>256||f.h>256||f.rgba.size()!=size_t(f.w)*f.h*64||(lights&&lightPitch<clip.right-clip.left+1))return;light=std::clamp(light,0,65536);int l=std::max({0,sx,clip.left}),t=std::max({0,sy,clip.top}),r=std::min({width-1,sx+f.w-1,clip.right}),b=std::min({height-1,sy+f.h-1,clip.bottom});if(l>r||t>b)return;
   for(int y=t;y<=b;y++)for(int x=l;x<=r;x++){int fx=x-sx,fy=y-sy;if(!mask[fy*f.w+fx])continue;int pixelLight=lights?std::clamp(lights[(y-clip.top)*lightPitch+x-clip.left],0,65536):light;Cell c;c.expected=rendered[y*pitch+x];bool any=false;for(int j=0;j<4;j++)for(int i=0;i<4;i++){const uint8_t* q=&f.rgba[(size_t(fy*4+j)*f.w*4+fx*4+i)*4];auto* d=&c.rgba[(j*4+i)*4];for(int k=0;k<3;k++)d[k]=uint8_t(unsigned(q[k])*unsigned(pixelLight)/65536);d[3]=q[3];any|=q[3]!=0;}if(any){if(cells.empty())bounds={x,y,x,y};else{bounds.left=std::min(bounds.left,x);bounds.right=std::max(bounds.right,x);bounds.top=std::min(bounds.top,y);bounds.bottom=std::max(bounds.bottom,y);}cells[y*width+x]=c;}}

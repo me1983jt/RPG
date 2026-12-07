@@ -1,5 +1,7 @@
 #include "svga.h"
 
+#include <array>
+#include <cstring>
 #include <limits.h>
 #include <string.h>
 
@@ -30,6 +32,9 @@ static bool enhancedRequested = true;
 static bool trueColorUiRequested = true;
 static SDL_Texture* enhancedTexture = nullptr;
 static SDL_Texture* hdTexture = nullptr;
+static SDL_Texture* terrainTexture = nullptr;
+static int terrainWidth = 0;
+static int terrainHeight = 0;
 static int hdWidth=0,hdHeight=0;
 static SDL_Texture* uiTexture=nullptr;
 static int uiWidth=0,uiHeight=0;
@@ -461,6 +466,8 @@ bool toggleEnhancedDisplay()
 
 static void destroyRenderer()
 {
+    if (terrainTexture) SDL_DestroyTexture(terrainTexture);
+    terrainTexture = nullptr;
     if (hdTexture) SDL_DestroyTexture(hdTexture);
     hdTexture=nullptr; hdWidth=hdHeight=0;
     if(uiTexture) SDL_DestroyTexture(uiTexture);
@@ -499,9 +506,76 @@ static void renderTrueColorWorld() {
     auto& o=::maine::hd_character::overlay;
     const bool allowWorldArtwork = ::maine::hd_character::trueColorWorld
         || (::maine::hd_character::enabled() && enhancedRequested);
-    if (!allowWorldArtwork || !gSdlSurface || o.cells.empty() || SDL_MUSTLOCK(gSdlSurface)) return;
+    if (!allowWorldArtwork || !gSdlSurface || (o.cells.empty() && o.terrain.empty()) || SDL_MUSTLOCK(gSdlSurface)) return;
     Window* map=windowGetWindow(gIsoWindow);
     if (!map || map->buffer!=o.buffer || (map->flags & WINDOW_HIDDEN) || map->rect.left!=0 || map->rect.top!=0) return;
+    Rect mouse;mouseGetRect(&mouse);bool showMouse=!cursorIsHidden();
+    const auto* pal=gSdlSurface->format->palette;if(!pal||pal->ncolors<256)return;
+    const auto* screen=static_cast<const unsigned char*>(gSdlSurface->pixels);
+    int brightest=0, reference=0;
+    for(int k=0;k<256;++k){
+        const auto* base=_cmap+3*k;
+        int intensity=(base[0]+base[1]+base[2])*4;
+        if(intensity>brightest){
+            brightest=intensity;
+            auto current=pal->colors[k];
+            reference=current.r+current.g+current.b;
+        }
+    }
+    const int blackFade=brightest?std::clamp(reference*256/brightest,0,256):0;
+    const auto fadeFor = [&](int index) {
+        const auto col = pal->colors[index];
+        const auto* original = _cmap + 3 * index;
+        const int before = (original[0] + original[1] + original[2]) * 4;
+        return before ? std::clamp((col.r + col.g + col.b) * 256 / before, 0, 256) : blackFade;
+    };
+    const auto visible = [&](int x, int y, uint8_t index) {
+        return screen[y * gSdlSurface->pitch + x] == index
+            && map->buffer[y * map->width + x] == index
+            && (!showMouse || x < mouse.left || x > mouse.right || y < mouse.top || y > mouse.bottom)
+            && windowGetVisibleAtPoint(x, y) == gIsoWindow;
+    };
+    if (!o.terrain.empty()) {
+        const int width = std::min({o.width, map->width, gSdlSurface->w});
+        const int height = std::min({o.height, map->height, gSdlSurface->h});
+        if (terrainTexture && (terrainWidth != width || terrainHeight != height)) {
+            SDL_DestroyTexture(terrainTexture);
+            terrainTexture = nullptr;
+        }
+        if (!terrainTexture && width > 0 && height > 0) {
+            terrainTexture = SDL_CreateTexture(gSdlRenderer, SDL_PIXELFORMAT_RGBA32,
+                SDL_TEXTUREACCESS_STREAMING, width, height);
+            if (terrainTexture && (SDL_SetTextureBlendMode(terrainTexture, SDL_BLENDMODE_BLEND) != 0
+                    || SDL_SetTextureScaleMode(terrainTexture, SDL_ScaleModeNearest) != 0)) {
+                SDL_DestroyTexture(terrainTexture);
+                terrainTexture = nullptr;
+            }
+            terrainWidth = width;
+            terrainHeight = height;
+        }
+        void* pixels = nullptr;
+        int pitch = 0;
+        if (terrainTexture && SDL_LockTexture(terrainTexture, nullptr, &pixels, &pitch) == 0) {
+            std::array<int, 256> fade{};
+            for (int index = 0; index < 256; ++index) fade[index] = fadeFor(index);
+            for (int y = 0; y < height; ++y) {
+                auto* row = static_cast<uint8_t*>(pixels) + y * pitch;
+                std::memset(row, 0, static_cast<size_t>(width) * 4);
+                for (int x = 0; x < width; ++x) {
+                    const auto& pixel = o.terrain[y * o.width + x];
+                    if (!pixel.rgba[3] || !fade[pixel.expected] || !visible(x, y, pixel.expected)) continue;
+                    for (int channel = 0; channel < 3; ++channel) {
+                        row[x * 4 + channel] = static_cast<uint8_t>(pixel.rgba[channel] * fade[pixel.expected] / 256);
+                    }
+                    row[x * 4 + 3] = 255;
+                }
+            }
+            SDL_UnlockTexture(terrainTexture);
+            const SDL_Rect target{0, 0, width, height};
+            SDL_RenderCopy(gSdlRenderer, terrainTexture, nullptr, &target);
+        }
+    }
+    if (o.cells.empty()) return;
     int l=std::max(0,o.bounds.left),t=std::max(0,o.bounds.top),r=std::min(gSdlSurface->w-1,o.bounds.right),b=std::min(gSdlSurface->h-1,o.bounds.bottom);
     if(l>r||t>b||r-l>=1024||b-t>=768)return;
     int w=(r-l+1)*4,h=(b-t+1)*4;
@@ -523,26 +597,10 @@ static void renderTrueColorWorld() {
     }
     auto& rgba = worldSurface.pixels;
     std::fill(rgba.begin(),rgba.end(),uint8_t(0));
-    Rect mouse;mouseGetRect(&mouse);bool showMouse=!cursorIsHidden();
-    const auto* pal=gSdlSurface->format->palette;if(!pal||pal->ncolors<256)return;
-    const auto* screen=static_cast<const unsigned char*>(gSdlSurface->pixels);
-    int brightest=0, reference=0;
-    for(int k=0;k<256;++k){
-        const auto* base=_cmap+3*k;
-        int intensity=(base[0]+base[1]+base[2])*4;
-        if(intensity>brightest){
-            brightest=intensity;
-            auto current=pal->colors[k];
-            reference=current.r+current.g+current.b;
-        }
-    }
-    const int blackFade=brightest?std::clamp(reference*256/brightest,0,256):0;
     bool any=false;
     for(const auto& entry:o.cells){int x=entry.first%o.width,y=entry.first/o.width;const auto& c=entry.second;
-      if(x<l||x>r||y<t||y>b||screen[y*gSdlSurface->pitch+x]!=c.expected||map->buffer[y*map->width+x]!=c.expected||windowGetVisibleAtPoint(x,y)!=gIsoWindow)continue;
-      if(showMouse&&x>=mouse.left&&x<=mouse.right&&y>=mouse.top&&y<=mouse.bottom)continue;
-      auto col=pal->colors[c.expected];const auto* orig=_cmap+3*c.expected;
-      int before=(orig[0]+orig[1]+orig[2])*4,after=col.r+col.g+col.b;int fade=before?std::clamp(after*256/before,0,256):blackFade;
+      if(x<l||x>r||y<t||y>b||!visible(x,y,c.expected))continue;
+      const int fade=fadeFor(c.expected);
       if(!fade)continue;
       for(int j=0;j<4;j++)for(int i=0;i<4;i++){const auto* src=&c.rgba[(j*4+i)*4];auto* dst=&rgba[(size_t((y-t)*4+j)*w+(x-l)*4+i)*4];for(int k=0;k<3;k++)dst[k]=uint8_t(src[k]*fade/256);dst[3]=src[3];any|=dst[3]!=0;}
     }
