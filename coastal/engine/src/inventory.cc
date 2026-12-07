@@ -784,6 +784,7 @@ static bool _setup_inventory(int inventoryWindowType)
         const int height = windowDescription->height;
         ::maine::material_ui::texture(dest, width, width, height, {0, 0, width, height}, metal, false);
         mainePaintWindow(dest, width, height);
+        maineWindowTrueColor(gInventoryWindow, dest, width, height);
         const auto bodyWell = [&](int x, int y) {
             ::maine::material_ui::texture(dest, width, width, height,
                 {x - 4, y - 4, INVENTORY_BODY_VIEW_WIDTH + 8, INVENTORY_BODY_VIEW_HEIGHT + 8},
@@ -5305,6 +5306,7 @@ static int inventoryQuantityWindowInit(int inventoryWindowType, Object* item)
     }
     auto* pixels = windowGetBuffer(_mt_wid);
     mainePaintWindow(pixels, width, height, true);
+    maineWindowTrueColor(_mt_wid, pixels, width, height, true);
 
     const bool movingItems = inventoryWindowType == INVENTORY_WINDOW_TYPE_MOVE_ITEMS;
     const int oldFont = fontGetCurrent();

@@ -1,3 +1,7 @@
+## Expanded 32-bit interface panels
+
+Backpack, transfer and use-item windows, inventory quantity dialogs, save/load, save description, preferences, standard confirmations and companion commands now register their painted panel artwork with the default 2x RGBA compositor. Existing item lists, text, save previews and controls keep their native redraw paths. UI rendering remains controlled by the independent `TrueColorUI` setting.
+
 ## 32-bit world sprites
 
 Opaque scenery, walls, ground items and character frames now use the default RGBA world compositor at native resolution. Where a compatible higher-resolution art pack supplies the frame, it retains priority. Otherwise the engine expands the existing sprite palette and applies lighting in RGB. This changes render precision, with the original sprite detail and animation frames. Transparent pixels, animated palette entries, translucent effects and player cutaways retain native behavior. Test scenery overlap, character movement, fade transitions and Android performance with `TrueColorWorld=1`.

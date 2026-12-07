@@ -242,7 +242,9 @@ static void maineCompanionCommands(Object* actor)
     const int window = windowCreate((screenGetWidth() - width) / 2,
         (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (window == -1) return;
-    mainePaintWindow(windowGetBuffer(window), width, height, true);
+    auto* pixels = windowGetBuffer(window);
+    mainePaintWindow(pixels, width, height, true);
+    maineWindowTrueColor(window, pixels, width, height, true);
     windowDrawText(window, objectGetName(actor), 350, 20, 13, _colorTable[31381] | 0x2000000);
     const int distance = aiGetDistance(actor);
     const char* order = distance == DISTANCE_STAY_CLOSE ? "Combat distance: Stay close"

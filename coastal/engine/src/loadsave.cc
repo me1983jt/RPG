@@ -1404,6 +1404,12 @@ static int lsgWindowInit(int windowType)
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight()}, metal, false, true);
     memcpy(gLoadSaveWindowBuffer, gLoadSavePanelBackground, sizeof(gLoadSavePanelBackground));
+    if (maineWindowTrueColor(gLoadSaveWindow, gLoadSaveWindowBuffer, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT)) {
+        // Save previews and their cover must keep their own pixels.
+        ::maine::hd_ui::eraseRect(gLoadSaveWindow, 340, 39,
+            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
+            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight());
+    }
 
     int messageId;
     switch (windowType) {
@@ -2189,6 +2195,7 @@ static int _GetComment(int slot)
     ::maine::material_ui::texture(windowBuffer, dialogWidth, dialogWidth, dialogHeight,
         {0, 0, dialogWidth, dialogHeight}, metal, false);
     mainePaintWindow(windowBuffer, dialogWidth, dialogHeight, true);
+    maineWindowTrueColor(window, windowBuffer, dialogWidth, dialogHeight, true);
     const int backgroundColor = rgb(4, 4, 3);
     bufferFill(windowBuffer + 31 * dialogWidth + 19, dialogWidth - 38, 20,
         dialogWidth, backgroundColor);
