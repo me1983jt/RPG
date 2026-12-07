@@ -51,4 +51,29 @@ int main(){
  assert(true_color_ui::loadArtwork(5,8,8,0,0,8,8,native,8,mainMenu,nullptr,640,480));
  assert(hd_ui::layers.at(5).cells.size()==64);
  hd_ui::clear(5);
+ hd_ui::ButtonArtwork control;
+ control.owner=6;
+ control.x=2;
+ control.y=3;
+ control.width=control.height=2;
+ for(int state=0;state<3;++state){
+  auto& face=control.states[state];
+  face.resize(4);
+  face[0].expected=static_cast<uint8_t>(10+state);
+  face[0].rgba[0]=static_cast<uint8_t>(100+state);
+  face[0].rgba[3]=255;
+ }
+ hd_ui::buttons.emplace(7,std::move(control));
+ for(int state=0;state<3;++state){
+  hd_ui::drawButton(7,8,8,state);
+  const auto& face=hd_ui::layers.at(6).cells.at(26);
+  assert(hd_ui::composite(face,10+state,10+state,6,6,false,256,out));
+  assert(out[0]==100+state);
+ }
+ hd_ui::clear(6);
+ hd_ui::drawButton(7,8,8,2);
+ assert(hd_ui::layers.at(6).cells.count(26)==1);
+ hd_ui::forgetButton(7);
+ assert(hd_ui::buttons.empty() && hd_ui::layers.at(6).cells.empty());
+ hd_ui::clear(6);
 }

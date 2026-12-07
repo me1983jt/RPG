@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <cstddef>
 #include <vector>
@@ -60,4 +61,30 @@ inline bool put(int owner,int ww,int wh,int x,int y,int w,int h,const std::vecto
  for(int j=0;j<h;j++)for(int i=0;i<w;i++){size_t k=size_t(y+j)*ww+x+i;const auto& p=pixels[size_t(j)*w+i];if(p.rgba[3]||p.rgba[7]||p.rgba[11]||p.rgba[15])l.cells[k]=p;else l.cells.erase(k);}
  return true;
 }
+struct ButtonArtwork {
+ int owner=-1,x=0,y=0,width=0,height=0;
+ std::array<std::vector<Pixel>,3> states;
+ int displayed=-1;
+};
+inline std::unordered_map<int,ButtonArtwork> buttons;
+inline void forgetButton(int id) {
+ auto it=buttons.find(id);
+ if(it==buttons.end())return;
+ const auto& b=it->second;
+ eraseRect(b.owner,b.x,b.y,b.width,b.height);
+ buttons.erase(it);
+}
+inline void drawButton(int id,int ww,int wh,int state) {
+ auto it=buttons.find(id);
+ if(it==buttons.end())return;
+ auto& b=it->second;
+ if(b.displayed==state && layers.count(b.owner))return;
+ if(state<0 || static_cast<size_t>(state)>=b.states.size() || b.states[state].empty()){
+  eraseRect(b.owner,b.x,b.y,b.width,b.height);
+  b.displayed=state;
+ }else if(put(b.owner,ww,wh,b.x,b.y,b.width,b.height,b.states[state])){
+  b.displayed=state;
+ }
+}
+
 }

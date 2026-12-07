@@ -93,7 +93,7 @@ inline bool maineWindowTrueColor(int owner, const unsigned char* native,
 
 // Convert the painted faces to the active palette so the native button manager
 // can switch states and redraw them through its normal input path.
-inline void mainePaintButton(unsigned char* pixels, int width, int height, MaineButtonState state, int pitch = 0)
+inline const std::vector<uint8_t>& maineButtonArtwork(MaineButtonState state)
 {
     constexpr int sourceWidth = 320;
     constexpr int sourceHeight = 80;
@@ -114,12 +114,38 @@ inline void mainePaintButton(unsigned char* pixels, int width, int height, Maine
         }
         return images;
     }();
-    const auto& image = faces[static_cast<size_t>(state)];
+    return faces[static_cast<size_t>(state)];
+}
+
+inline void mainePaintButton(unsigned char* pixels, int width, int height, MaineButtonState state, int pitch = 0)
+{
+    const auto& image = maineButtonArtwork(state);
     if (image.empty() || width <= 0 || height <= 0) {
         return;
     }
 
-    mainePaintIndexedArtwork(pixels, width, height, pitch ? pitch : width, image, sourceWidth, sourceHeight, 36, 16);
+    mainePaintIndexedArtwork(pixels, width, height, pitch ? pitch : width, image, 320, 80, 36, 16);
+}
+
+inline std::vector<::maine::hd_ui::Pixel> maineButtonPixels(int width, int height,
+    MaineButtonState state, const uint8_t* native, const uint8_t* background)
+{
+    const auto& image = maineButtonArtwork(state);
+    if (image.empty()) return {};
+    const int pitch = width * 2;
+    std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 16);
+    for (int y = 0; y < height * 2; ++y) {
+        const int sy = maineArtworkSample(y, height * 2, 80, 16);
+        for (int x = 0; x < pitch; ++x) {
+            const int logical = y / 2 * width + x / 2;
+            if (native[logical] != background[logical]) continue;
+            const int sx = maineArtworkSample(x, pitch, 320, 36);
+            std::copy_n(image.data() + (sy * 320 + sx) * 4, 4, rgba.data() + (y * pitch + x) * 4);
+        }
+    }
+    std::vector<::maine::hd_ui::Pixel> pixels;
+    ::maine::hd_ui::capture(rgba, width, height, native, width, pixels);
+    return pixels;
 }
 
 } // namespace fallout

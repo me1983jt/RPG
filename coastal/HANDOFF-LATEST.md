@@ -1,3 +1,7 @@
+## 32-bit painted controls
+
+The shared painted buttons now present their normal, pressed and disabled faces in 2x RGBA. The native button manager still drives state, input, and sound, and native label pixels remain visible. This covers dialogue, barter, inventory, settings and other screens using the shared controls. The character preset selector now uses those same controls. Individual legacy icons and screens that use their own buttons still need a separate pass.
+
 ## Expanded 32-bit interface panels
 
 Backpack, transfer and use-item windows, inventory quantity dialogs, save/load, save description, preferences, standard confirmations and companion commands now register their painted panel artwork with the default 2x RGBA compositor. Existing item lists, text, save previews and controls keep their native redraw paths. UI rendering remains controlled by the independent `TrueColorUI` setting.

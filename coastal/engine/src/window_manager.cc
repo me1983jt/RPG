@@ -2150,6 +2150,7 @@ int buttonDestroy(int btn)
 // 0x4D9374
 void buttonFree(Button* button)
 {
+    ::maine::hd_ui::forgetButton(button->id);
     if ((button->flags & BUTTON_FLAG_GRAPHIC) == 0) {
         if (button->normalImage != nullptr) {
             internal_free(button->normalImage);
@@ -2490,6 +2491,11 @@ void _button_draw(Button* button, Window* window, unsigned char* data, bool draw
                 }
             }
 
+            if (!draw) {
+                const int state = (button->flags & BUTTON_FLAG_DISABLED) != 0 ? 2
+                    : data == button->pressedImage ? 1 : data == button->normalImage ? 0 : -1;
+                ::maine::hd_ui::drawButton(button->id, window->width, window->height, state);
+            }
             previousImage = button->currentImage;
             button->currentImage = data;
 

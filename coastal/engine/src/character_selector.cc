@@ -1,4 +1,5 @@
 #include "maine/material-ui.h"
+#include "maine/menu-button.h"
 #include <array>
 #include "character_selector.h"
 
@@ -284,32 +285,13 @@ static bool characterSelectorWindowInit()
         {398, 406, 202, KEY_ESCAPE, "Back", &gCharacterSelectorWindowBackButton},
     };
     constexpr int buttonHeight = 46;
-    static std::array<std::array<std::vector<unsigned char>, 2>, 6> buttonArt;
-    const int oldFont = fontGetCurrent();
-    fontSetCurrent(103);
+    static std::array<MaineMenuButtonArt, 6> buttonArt;
     for (std::size_t i = 0; i < buttonArt.size(); ++i) {
         const auto& action = actions[i];
-        for (int state = 0; state < 2; ++state) {
-            auto& pixels = buttonArt[i][state];
-            pixels.resize(action.width * buttonHeight);
-            texture(pixels.data(), action.width, action.width, buttonHeight,
-                {0, 0, action.width, buttonHeight}, metal, false, state != 0, i == 4);
-            const int x = std::max(6, (action.width - fontGetStringWidth(action.label)) / 2);
-            const int y = (buttonHeight - fontGetLineHeight()) / 2;
-            if (y >= 0) {
-                fontDrawText(pixels.data() + y * action.width + x, action.label,
-                    action.width - x - 6, action.width, rgb(30, 27, 21));
-            }
-        }
-        *action.button = buttonCreate(gCharacterSelectorWindow, action.x, action.y, action.width,
-            buttonHeight, -1, -1, -1, action.event, buttonArt[i][0].data(), buttonArt[i][1].data(), nullptr, 0);
-        if (*action.button == -1) {
-            fontSetCurrent(oldFont);
-            return characterSelectorWindowFatalError(false);
-        }
-        buttonSetCallbacks(*action.button, _gsound_med_butt_press, _gsound_med_butt_release);
+        *action.button = maineMenuButton(gCharacterSelectorWindow,
+            {action.x, action.y, action.width, buttonHeight}, action.label, action.event, buttonArt[i]);
+        if (*action.button == -1) return characterSelectorWindowFatalError(false);
     }
-    fontSetCurrent(oldFont);
 
     gCurrentPremadeCharacter = PREMADE_CHARACTER_NARG;
 
