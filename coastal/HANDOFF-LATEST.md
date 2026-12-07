@@ -1,3 +1,7 @@
+## Closed-house patch import
+
+Android setup accepts the standard Coastal DAT and the verified Dec. 6 closed-house DAT. The closed-house patch adds 95 non-enterable small houses across 22 maps and associated scenery. Extract the normal tester, put the approved closed-house file in the game data folder under the name `patch001.dat`, and use the existing importer for a fresh test setup. The signed tester still ships the standard DAT. Existing saves can contain previously visited map copies, so use a fresh character to see the house changes consistently. The accepted house patch SHA-256 is `d079eae0d5d6d6149e54539db88834831d8b1dd8a9c4895d47ae3b49140fd75b`.
+
 ## York civilian movement
 
 York now places some fresh residents nearer the arrival point. The movement ticker covers the full spawn radius, including residents in existing saves, and tries another civilian when a stationary merchant or blocked walker is selected. Daytime and combat restrictions and native path checks continue to apply.
