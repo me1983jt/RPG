@@ -126,7 +126,7 @@ inline std::array<int, 5> glyph(char c)
 // The larger Portland facade treatment borrows the weathered timber, frosted
 // corrugation and warm light from the York building reference.
 template <typename Put, typename Color>
-inline void paintStreetFront(Panel panel, int map, int width, Put put, Color color)
+inline void paintStreetFront(Panel panel, int map, int width, Put put, Color color, int phase)
 {
     const bool dock = map == 219;
     const bool york = map == 181;
@@ -190,8 +190,9 @@ inline void paintStreetFront(Panel panel, int map, int width, Put put, Color col
     const int canopy = york ? 66 : sign ? 76 : 48;
     for (int y = canopy; y <= canopy + 7; ++y) {
         for (int x = 0; x < width; ++x) {
-            const int rib = (x + (y - canopy) / 2) % 5;
-            const bool snow = y < canopy + 2 + ((x * 7 + x / 3) % 4);
+            const unsigned across = static_cast<unsigned>(x + phase + 1020);
+            const int rib = (across + (y - canopy) / 2) % 5;
+            const bool snow = y < canopy + 2 + static_cast<int>((across * 7 + across / 3) % 4);
             put(x, y, y == canopy + 7 ? color(10, 7, 5)
                 : snow ? color(22 + rib, 23 + rib, 24 + rib)
                 : color(15 + rib, 8 + rib, 5 + rib));
@@ -199,8 +200,22 @@ inline void paintStreetFront(Panel panel, int map, int width, Put put, Color col
     }
 }
 
+// The front wall rises one screen pixel per four pixels to the right.
+struct Alignment {
+    bool active = false;
+    int xFromRight = 0;
+    int yFromTop = 0;
+};
+inline int facadeRow(int x, int y, int width, Alignment alignment)
+{
+    if (!alignment.active) return y + (width - 1 - x) / 4;
+    const int offset = alignment.xFromRight - x;
+    const int slope = offset >= 0 ? offset / 4 : (offset - 3) / 4;
+    return y + alignment.yFromTop + slope;
+}
+
 inline bool paint(Panel type, unsigned char* pixels, int width, int height,
-    const unsigned char* colorTable, const Sign& lines, int map = -1, std::uint8_t* rgba = nullptr)
+    const unsigned char* colorTable, const Sign& lines, int map = -1, std::uint8_t* rgba = nullptr, Alignment alignment = {})
 {
     const bool extended = map == 181 || map == 219 || map == 220;
     const bool narrow = width == 16 && ((extended && type == Panel::Siding && height == 120) || height == 106);
@@ -210,7 +225,8 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
         return Color{colorTable[(r << 10) | (g << 5) | b], r, g, b};
     };
     const auto put = [&](int x, int y, Color shade) {
-        const int row = y + (width - 1 - x) / 4;
+        const int row = facadeRow(x, y, width, alignment);
+        if (row < 0 || row >= height) return;
         auto& pixel = pixels[row * width + x];
         if (pixel == 0 || pixel >= 229) return;
         if (shade.index > 0 && shade.index < 229) pixel = shade.index;
@@ -227,7 +243,7 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
         }
     };
     if (extended) {
-        paintStreetFront(type, map, width, put, color);
+        paintStreetFront(type, map, width, put, color, alignment.active ? -alignment.xFromRight : 0);
     } else {
         for (int y = 34; y < 74; ++y) {
             for (int x = 1; x < width - 1; ++x) {

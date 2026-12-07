@@ -12,6 +12,11 @@ int main()
         palette[i] = static_cast<unsigned char>(2 + i % 226);
     }
 
+    // Wide and narrow frames share the same screen-space height at a joint.
+    assert(100 + facadeRow(30, 66, 32, {true, 31, 0})
+        == 96 + facadeRow(14, 66, 16, {true, 15, 4}));
+    assert(facadeRow(2, 66, 16, {true, 0, 0}) == 65);
+
     std::set<int> maps;
     for (const auto& landmark : landmarks) {
         assert(maps.insert(landmark.map).second);

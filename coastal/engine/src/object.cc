@@ -4950,9 +4950,17 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
                 paintedFrame.rgba.assign(static_cast<size_t>(frameWidth) * frameHeight * 64, 0);
                 hasTrueColorStorefront = true;
             }
+            ::maine::york_storefront::Alignment alignment;
+            if (landmark->map == 181) {
+                int anchorX, anchorY;
+                if (tileToScreenXY(landmark->center, &anchorX, &anchorY, object->elevation) == 0) {
+                    // The sign's 32×120 wall frame sets the common facade origin.
+                    alignment = {true, anchorX + 31 - object->sx, anchorY + 8 + 12 - 119 - object->sy};
+                }
+            }
             paintedStorefront = ::maine::york_storefront::paint(panel, storefront.data(),
                 frameWidth, frameHeight, _colorTable, landmark->sign, landmark->map,
-                hasTrueColorStorefront ? paintedFrame.rgba.data() : nullptr);
+                hasTrueColorStorefront ? paintedFrame.rgba.data() : nullptr, alignment);
             if (paintedStorefront) src = storefront.data();
         }
     }
