@@ -24,7 +24,7 @@ struct Landmark {
 
 inline constexpr int streetTrimArt = 396;
 inline constexpr Landmark landmarks[] = {
-    {181, 18118, {"YORK", "GENERAL", "STORE"}},
+    {181, 18120, {"YORK", "GENERAL", "STORE"}},
     {204, 18118, {"KITTERY", "SALVAGE", "YARD"}},
     {205, 18120, {"KITTERY", "TOWN", "MARKET"}},
     {206, 18120, {"COAST", "ROAD", "POST"}},
@@ -71,8 +71,8 @@ inline Panel panelFor(const Landmark* landmark, int tile, int artNumber)
 {
     if (!landmark) return Panel::None;
     const int offset = tile - landmark->center;
-    const bool portland = landmark->map == 219 || landmark->map == 220;
-    if (portland) {
+    const bool extended = landmark->map == 181 || landmark->map == 219 || landmark->map == 220;
+    if (extended) {
         // Storefront wraps around the actual doorway. Leave the two jambs
         // and the intervening door opening in the native renderer.
         if (artNumber == streetTrimArt && offset % 2 != 0 && ((offset >= -3 && offset <= 3) || (offset >= 7 && offset <= 15))) {
@@ -126,9 +126,10 @@ inline std::array<int, 5> glyph(char c)
 // The larger Portland facade treatment borrows the weathered timber, frosted
 // corrugation and warm light from the York building reference.
 template <typename Put, typename Color>
-inline void paintPortland(Panel panel, int map, int width, Put put, Color color)
+inline void paintStreetFront(Panel panel, int map, int width, Put put, Color color)
 {
     const bool dock = map == 219;
+    const bool york = map == 181;
     for (int y = 19; y < 108; ++y) {
         for (int x = 0; x < width; ++x) {
             unsigned grain = static_cast<unsigned>(x + 13) * 0x9e3779b9u
@@ -152,7 +153,7 @@ inline void paintPortland(Panel panel, int map, int width, Put put, Color color)
         }
     }
 
-    if (panel == Panel::Siding) return;
+    if (panel == Panel::Siding && !york) return;
     if (panel == Panel::Shutter) {
         for (int y = 48; y <= 96; ++y) {
             for (int x = 1; x < 31; ++x) {
@@ -168,9 +169,9 @@ inline void paintPortland(Panel panel, int map, int width, Put put, Color color)
     }
 
     const bool sign = panel == Panel::Sign;
-    const int top = sign ? 34 : 59;
-    const int bottom = sign ? 73 : 94;
-    for (int y = top; y <= bottom; ++y) {
+    const int top = sign ? (york ? 27 : 34) : (york ? 76 : 59);
+    const int bottom = sign ? (york ? 65 : 73) : 94;
+    for (int y = top; panel != Panel::Siding && y <= bottom; ++y) {
         for (int x = 0; x < 32; ++x) {
             const int grain = (x * 19 + y * 17) % 5;
             auto shade = color(10 + grain, 6 + grain, 4 + grain);
@@ -186,9 +187,9 @@ inline void paintPortland(Panel panel, int map, int width, Put put, Color color)
     }
 
     if (dock) return;
-    const int canopy = sign ? 76 : 48;
+    const int canopy = york ? 66 : sign ? 76 : 48;
     for (int y = canopy; y <= canopy + 7; ++y) {
-        for (int x = 0; x < 32; ++x) {
+        for (int x = 0; x < width; ++x) {
             const int rib = (x + (y - canopy) / 2) % 5;
             const bool snow = y < canopy + 2 + ((x * 7 + x / 3) % 4);
             put(x, y, y == canopy + 7 ? color(10, 7, 5)
@@ -201,8 +202,8 @@ inline void paintPortland(Panel panel, int map, int width, Put put, Color color)
 inline bool paint(Panel type, unsigned char* pixels, int width, int height,
     const unsigned char* colorTable, const Sign& lines, int map = -1, std::uint8_t* rgba = nullptr)
 {
-    const bool portland = map == 219 || map == 220;
-    const bool narrow = width == 16 && ((portland && type == Panel::Siding && height == 120) || height == 106);
+    const bool extended = map == 181 || map == 219 || map == 220;
+    const bool narrow = width == 16 && ((extended && type == Panel::Siding && height == 120) || height == 106);
     if (type == Panel::None || !pixels || !colorTable || (!narrow && (width != 32 || height != 120))) return false;
     struct Color { unsigned char index; int r, g, b; };
     const auto color = [&](int r, int g, int b) {
@@ -225,8 +226,8 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
             }
         }
     };
-    if (portland) {
-        paintPortland(type, map, width, put, color);
+    if (extended) {
+        paintStreetFront(type, map, width, put, color);
     } else {
         for (int y = 34; y < 74; ++y) {
             for (int x = 1; x < width - 1; ++x) {
@@ -250,7 +251,7 @@ inline bool paint(Panel type, unsigned char* pixels, int width, int height,
                 const auto pixels = glyph(letter);
                 for (int y = 0; y < 5; ++y) {
                     for (int col = 0; col < 3; ++col) {
-                        if (pixels[y] & (4 >> col)) put(x + col, 40 + row * 10 + y, color(30, 27, 18));
+                        if (pixels[y] & (4 >> col)) put(x + col, (map == 181 ? 32 : 40) + row * 10 + y, color(30, 27, 18));
                     }
                 }
                 x += 4;

@@ -16,12 +16,12 @@ int main()
     for (const auto& landmark : landmarks) {
         assert(maps.insert(landmark.map).second);
         const auto* entry = landmarkFor(landmark.map);
-        const bool portland = landmark.map == 219 || landmark.map == 220;
+        const bool extended = landmark.map == 181 || landmark.map == 219 || landmark.map == 220;
         assert(panelFor(entry, landmark.center, landmark.art) == Panel::Sign);
-        assert(panelFor(entry, landmark.center + (portland ? -4 : -2), landmark.art) == Panel::Window);
-        assert(panelFor(entry, landmark.center + (portland ? 12 : 2), landmark.art) == Panel::Window);
+        assert(panelFor(entry, landmark.center + (extended ? -4 : -2), landmark.art) == Panel::Window);
+        assert(panelFor(entry, landmark.center + (extended ? 12 : 2), landmark.art) == Panel::Window);
         assert(panelFor(entry, landmark.center, streetTrimArt) == Panel::None);
-        if (portland) {
+        if (extended) {
             const auto middle = landmark.map == 219 ? Panel::Shutter : Panel::Siding;
             assert(panelFor(entry, landmark.center + 2, streetWallArt) == middle);
             assert(panelFor(entry, landmark.center - 3, streetTrimArt) == Panel::Siding);

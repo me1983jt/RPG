@@ -46,7 +46,7 @@ if __name__=='__main__':
  count = 0
  for map_id, name in expected.items():
   _, records = parse(f['maps\\' + name + '.map'])
-  offsets = [*range(-4, 4), *range(7, 16)] if map_id in (219, 220) else (-2, 0, 2)
+  offsets = [*range(-4, 4), *range(7, 16)] if map_id in (181, 219, 220) else (-2, 0, 2)
   for offset in offsets:
    tile = landmarks[map_id] + offset
    art = inland_art if name in NAMES[18:] else narrow_art if offset % 2 else wall_art

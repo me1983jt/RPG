@@ -37,7 +37,9 @@ inline constexpr SurfaceArea congressStreet[] = {
 };
 
 inline constexpr SurfaceArea y1vill[] = {
-    {55, 44, 68, 50, Paving},
+    {56, 45, 68, 48, Planks}, // General Store doorstep and loading apron.
+    {48, 46, 59, 53, Paving}, // Approach from the arrival crossroads.
+    {59, 48, 69, 51, Paving}, // Frontage path around the apron.
     {29, 62, 40, 67, Planks},
     {44, 65, 53, 72, Gravel},
 };

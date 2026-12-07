@@ -25,6 +25,9 @@ int main()
         assert(changed);
     }
 
+    const auto apron = samples("y1vill.map", 62, 46);
+    assert(inFamily(apron.second, 7) && apron.weight > 0);
+    assert(inFamily(samples("y1vill.map", 53, 50).first, 5));
     assert(inFamily(samples("p1port.map", 70, 50).first, 7));
     assert(inFamily(samples("p2cong.map", 70, 47).first, 5));
     assert(inFamily(samples("p1port.map", 51, 67).first, 2));

@@ -1,3 +1,7 @@
+## York Village General Store block
+
+The General Store now has a full street-facing painted facade across 17 audited wall pieces. Its sign sits above a continuous snow-dusted awning, with olive clapboards and amber shop windows around the existing entrance. A timber apron and paved approach visually connect the entrance to the arrival crossroads. Ground edits use the existing surface renderer and keep the existing collision and exits. The standard and optional closed-house DAT files share the audited wall placements. This is the first block pass. Physical street props and the full Android opening sequence still need live validation.
+
 ## Closed-house patch import
 
 Android setup accepts the standard Coastal DAT and the verified Dec. 6 closed-house DAT. The closed-house patch adds 95 non-enterable small houses across 22 maps and associated scenery. Extract the normal tester, put the approved closed-house file in the game data folder under the name `patch001.dat`, and use the existing importer for a fresh test setup. The signed tester still ships the standard DAT. Existing saves can contain previously visited map copies, so use a fresh character to see the house changes consistently. The accepted house patch SHA-256 is `d079eae0d5d6d6149e54539db88834831d8b1dd8a9c4895d47ae3b49140fd75b`.
