@@ -117,14 +117,55 @@ inline Blend coastalPavement(Blend base, std::string_view name, int material, in
  return base;
 }
 inline int mixColor(int a,int b,int w){int c=0;for(int shift=0;shift<=10;shift+=5)c|=((((a>>shift)&31)*(256-w)+((b>>shift)&31)*w+128)/256)<<shift;return c;}
-inline bool render(int index,const unsigned char* native,unsigned char* out,int w,int h,const unsigned char* pal,const unsigned char* mapped,const unsigned char* table,int second=-1,int weight=0){
+// York's snow field is sampled in projected world pixels, so it crosses tile
+// boundaries and stays put when the camera moves.
+inline int yorkDrift(int x, int y, int span, unsigned seed)
+{
+ const int u = x % span, v = y % span;
+ const int a = x / span, b = y / span;
+ const int top = terrainHash(a,b,seed)*(span-u) + terrainHash(a+1,b,seed)*u;
+ const int bottom = terrainHash(a,b+1,seed)*(span-u) + terrainHash(a+1,b+1,seed)*u;
+ return (top*(span-v)+bottom*v)/(span*span);
+}
+inline int yorkSurface(int material, int texture, int x, int y, unsigned seed)
+{
+ // Projected coordinates are shifted to stay positive over the whole map.
+ const int drift = (yorkDrift(x,y,73,seed)*5 + yorkDrift(x,y,21,seed^0x511u)*2
+     + yorkDrift(x,y,7,seed^0x543u))/8;
+ const int grit = static_cast<int>(terrainHash(x,y,seed^0x771u)%3)-1;
+ const bool hardSurface = material == 4 || material == 5 || material == 7;
+ const int snow = hardSurface ? std::clamp((drift-148)*3,0,145)
+                              : std::clamp((drift-85)*6,0,256);
+ const std::array<int,3> soil = material == 4 ? std::array<int,3>{10,10,10}
+     : material == 5 ? std::array<int,3>{14,14,13}
+     : material == 7 ? std::array<int,3>{15,12,9}
+     : std::array<int,3>{14,14,11};
+ const std::array<int,3> frost{24,25,26};
+ int result=0;
+ for(int channel=0;channel<3;++channel){
+  const int shift=10-5*channel;
+  const int detail=hardSurface ? (((texture>>shift)&31)-15)/(material==7?2:4) : 0;
+  const int bed=soil[channel]+detail+grit;
+  const int value=(bed*(256-snow)+(frost[channel]+grit/2)*snow+128)/256;
+  result|=std::clamp(value,0,31)<<shift;
+ }
+ return result;
+}
+inline int textureMaterial(int texture)
+{
+ for (int family=0; family<11; ++family) {
+  if(texture>=ranges[family][0] && texture<ranges[family][0]+ranges[family][1])return family;
+ }
+ return -1;
+}
+inline bool render(int index,const unsigned char* native,unsigned char* out,int w,int h,const unsigned char* pal,const unsigned char* mapped,const unsigned char* table,int second=-1,int weight=0,const uint16_t* colors=nullptr){
  if(index<0||index>=600||!native||!out||!pal||!mapped||!table||w!=80||h!=36)return false;
  // Retain specialized animated surfaces; never change the native coverage mask.
  for(int i=0;i<2880;++i)if(native[i]>=229)return false;
  bool valid=false;for(int j=1;j<229;++j)if(mapped[j]){valid=true;break;}if(!valid)return false;
  // Cache fallback palette matches within this render, avoiding repeated nearest-color scans.
  std::array<unsigned char,32768> fallback{};
- for(int i=0;i<2880;++i){if(!native[i]){out[i]=0;continue;}int c=rgb[index][i];if(second>=0&&second<600&&weight>0&&weight<=256)c=mixColor(c,rgb[second][i],weight);int j=table[c];if(j==0||j>=229||!mapped[j]){if(fallback[c]){j=fallback[c];}else{int best=100000; j=1;for(int k=1;k<229;++k)if(mapped[k]){int r=(c>>10)-(pal[3*k]>>1),g=((c>>5)&31)-(pal[3*k+1]>>1),b=(c&31)-(pal[3*k+2]>>1);int d=r*r+g*g+b*b;if(d<best){best=d;j=k;}}fallback[c]=static_cast<unsigned char>(j);}}out[i]=static_cast<unsigned char>(j);}
+ for(int i=0;i<2880;++i){if(!native[i]){out[i]=0;continue;}int c=colors?colors[i]:rgb[index][i];if(!colors&&second>=0&&second<600&&weight>0&&weight<=256)c=mixColor(c,rgb[second][i],weight);int j=table[c];if(j==0||j>=229||!mapped[j]){if(fallback[c]){j=fallback[c];}else{int best=100000; j=1;for(int k=1;k<229;++k)if(mapped[k]){int r=(c>>10)-(pal[3*k]>>1),g=((c>>5)&31)-(pal[3*k+1]>>1),b=(c&31)-(pal[3*k+2]>>1);int d=r*r+g*g+b*b;if(d<best){best=d;j=k;}}fallback[c]=static_cast<unsigned char>(j);}}out[i]=static_cast<unsigned char>(j);}
  return true;
 }
 }

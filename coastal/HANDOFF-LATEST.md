@@ -1,3 +1,7 @@
+## York Village ground transition pass
+
+York Village's ordinary grass and road tiles use a continuous projected snow field rather than repeating high-contrast snow motifs per tile. Asphalt is darker, the store apron keeps warm timber, and neighboring eligible materials blend across their shared edges. The same color samples feed RGBA and indexed fallback. Indoor and special surfaces keep their existing path. No map data, collision or exit changes are included. Desktop York storefront capture verified the replacement.
+
 ## York Village General Store block
 
 The General Store now has a full street-facing painted facade across 17 audited wall pieces. Its sign sits above a continuous snow-dusted awning, with olive clapboards and amber shop windows around the existing entrance. A timber apron and paved approach visually connect the entrance to the arrival crossroads. Ground edits use the existing surface renderer and keep the existing collision and exits. The standard and optional closed-house DAT files share the audited wall placements. This is the first block pass. Physical street props and the full Android opening sequence still need live validation.

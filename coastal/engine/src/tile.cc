@@ -1685,6 +1685,8 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
     unsigned char* floorPixels = nullptr;
     bool replaced = false;
     ::maine::floor_library::Blend replacementBlend{-1, -1, 0};
+    std::array<uint16_t, 2880> yorkColors;
+    bool yorkTerrain = false;
 
     int savedX = x;
     int savedY = y;
@@ -1693,6 +1695,11 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         overlay.putTerrain(clip, savedX, savedY, frameWidth, replacement, light,
             [&](int offset, unsigned char) {
                 const auto& blend = replacementBlend;
+                if (yorkTerrain) {
+                    const int color = yorkColors[offset];
+                    return std::array<int, 3>{((color >> 10) & 31) * 255 / 31,
+                        ((color >> 5) & 31) * 255 / 31, (color & 31) * 255 / 31};
+                }
                 const int first = ::maine::floor_library::rgb[blend.first][offset];
                 const bool blending = blend.second >= 0 && blend.second < 600
                     && blend.weight > 0 && blend.weight <= 256;
@@ -1761,8 +1768,59 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         if (!indoor && (family == 4 || family == 5 || family == 7)) {
             blend = ::maine::floor_library::coastalPavement(blend, mapName, family, fid & 0xFFF, gx, gy, seed);
         }
-        blend = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
-        replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement, frameWidth, frameHeight, _cmap, _mappedColor, _colorTable, blend.second, blend.weight);
+        const auto authored = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
+        const int tileArt = fid & 0xFFF;
+        yorkTerrain = !indoor && (mapName == "y1vill.map" || mapName == "y1vill")
+            && (tileArt == 2289 || tileArt == 18) && authored.first >= 0 && authored.first < 600;
+        if (yorkTerrain) {
+            using namespace ::maine::floor_library;
+            const auto surfaceAt = [&](int nx, int ny) {
+                if (nx < 0 || ny < 0 || nx >= gSquareGridWidth || ny >= gSquareGridHeight) return -1;
+                const int square = ny * gSquareGridWidth + nx;
+                const int entry = gTileSquares[elev]->field_0[square];
+                const int id = entry & 0xFFF;
+                if (((entry >> 16) & 0xFFF) > 1 || (id != 18 && id != 2289)) return -1;
+                const Blend material = ::maine::coastal_streets::apply({-1,-1,0},
+                    mapName, elev, false, id, nx, ny, seed, square);
+                if (material.first >= 0) return textureMaterial(material.first);
+                if (material.second >= 0 && material.weight >= 192) return textureMaterial(material.second);
+                return id == 18 ? 4 : 2;
+            };
+            const int material = surfaceAt(gx, gy);
+            const std::array<int,4> neighbors{
+                surfaceAt(gx-1,gy), surfaceAt(gx+1,gy),
+                surfaceAt(gx,gy-1), surfaceAt(gx,gy+1),
+            };
+            const int patternIndex = material == 7 ? variant(7, 0, 18) : authored.first;
+            for (int offset = 0; offset < 2880; ++offset) {
+                const int px = offset % 80;
+                const int py = offset / 80;
+                const int wx = 8192 - gx * 48 + gy * 32 + px;
+                const int wy = 8192 + gx * 12 + gy * 24 + py;
+                const int pattern = rgb[patternIndex][offset];
+                const int primary = yorkSurface(material, pattern, wx, wy, seed);
+                // Inverse of the square projection. Blend to the adjacent
+                // material on the nearest side within the outer fifth.
+                const int u = 32*py - 24*(px-48);
+                const int v = 48*py + 12*(px-48);
+                const std::array<int,4> edge{u,1536-u,v,1536-v};
+                int side = -1;
+                int distance = 320;
+                for (int i = 0; i < 4; ++i) {
+                    if (neighbors[i] >= 0 && neighbors[i] != material && edge[i] < distance) {
+                        side = i;
+                        distance = edge[i];
+                    }
+                }
+                yorkColors[offset] = side < 0 ? primary : mixColor(primary,
+                    yorkSurface(neighbors[side], pattern, wx, wy, seed),
+                    (320-std::clamp(distance,0,320))*128/320);
+            }
+        }
+        blend = authored;
+        replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement,
+            frameWidth, frameHeight, _cmap, _mappedColor, _colorTable,
+            blend.second, blend.weight, yorkTerrain ? yorkColors.data() : nullptr);
         if (replaced) {
             replacementBlend = blend;
             floorPixels = replacement;
