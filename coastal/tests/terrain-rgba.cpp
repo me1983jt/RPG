@@ -23,6 +23,13 @@ int main()
     assert(overlay.terrain[3].rgba[3] == 0 && overlay.terrain[4].rgba[3] == 255);
     overlay.erase({0, 0, 2, 1});
     assert(overlay.terrain[0].rgba[3] == 0 && overlay.terrain[5].rgba[3] == 0);
+    std::array<uint8_t, 768> palette{};
+    palette[4 * 3] = 63;
+    palette[4 * 3 + 1] = 32;
+    overlay.putIndexedArt({0, 0, 2, 1}, 0, 0, 3, coverage.data(), 32768, palette.data());
+    assert(overlay.terrain[0].rgba[0] == 127 && overlay.terrain[0].rgba[1] == 64);
+    assert(overlay.terrain[0].expected == indexed[0]);
+    assert(overlay.terrain[1].rgba[3] == 0 && overlay.terrain[2].rgba[3] == 0);
     overlay.reset();
     assert(overlay.terrain.empty());
 }

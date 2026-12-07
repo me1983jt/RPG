@@ -90,6 +90,16 @@ struct Overlay {
          }
      }
  }
+ void putIndexedArt(const Rect& clip, int sx, int sy, int sourcePitch,
+     const uint8_t* native, int light, const uint8_t* palette)
+ {
+     if (!palette) return;
+     putTerrain(clip, sx, sy, sourcePitch, native, light, [palette](int, uint8_t index) {
+         const auto* rgb = palette + index * 3;
+         return std::array<int, 3>{std::min<int>(rgb[0], 63) * 255 / 63,
+             std::min<int>(rgb[1], 63) * 255 / 63, std::min<int>(rgb[2], 63) * 255 / 63};
+     });
+ }
  void put(const Frame& f,int sx,int sy,const Rect& clip,const unsigned char* mask,const unsigned char* rendered,int pitch,int light,const int* lights=nullptr,int lightPitch=0){if(!buffer||!mask||!rendered||pitch<width||f.w<1||f.h<1||f.w>256||f.h>256||f.rgba.size()!=size_t(f.w)*f.h*64||(lights&&lightPitch<clip.right-clip.left+1))return;light=std::clamp(light,0,65536);int l=std::max({0,sx,clip.left}),t=std::max({0,sy,clip.top}),r=std::min({width-1,sx+f.w-1,clip.right}),b=std::min({height-1,sy+f.h-1,clip.bottom});if(l>r||t>b)return;
   for(int y=t;y<=b;y++)for(int x=l;x<=r;x++){int fx=x-sx,fy=y-sy;if(!mask[fy*f.w+fx])continue;int pixelLight=lights?std::clamp(lights[(y-clip.top)*lightPitch+x-clip.left],0,65536):light;Cell c;c.expected=rendered[y*pitch+x];bool any=false;for(int j=0;j<4;j++)for(int i=0;i<4;i++){const uint8_t* q=&f.rgba[(size_t(fy*4+j)*f.w*4+fx*4+i)*4];auto* d=&c.rgba[(j*4+i)*4];for(int k=0;k<3;k++)d[k]=uint8_t(unsigned(q[k])*unsigned(pixelLight)/65536);d[3]=q[3];any|=q[3]!=0;}if(any){if(cells.empty())bounds={x,y,x,y};else{bounds.left=std::min(bounds.left,x);bounds.right=std::max(bounds.right,x);bounds.top=std::min(bounds.top,y);bounds.bottom=std::max(bounds.bottom,y);}cells[y*width+x]=c;}}
  }

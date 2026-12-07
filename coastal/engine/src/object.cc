@@ -5123,19 +5123,20 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
             src2, gObjectsWindowBuffer, gObjectsWindowPitch, light);
     }
 
-    // The optional character artwork uses the same compositing path.
-    if (object == gDude && ((object->flags & OBJECT_FLAG_0xFC000) == 0 || (object->flags & OBJECT_FLAG_0xFC000) == OBJECT_TRANS_NONE) && ::maine::hd_character::enabled()) {
-        if (const auto* hd = ::maine::hd_character::frame(object->fid, art, object->rotation, object->frame)) {
-            if (::maine::hd_character::maskMatches(*hd, src2)) ::maine::hd_character::overlay.put(*hd, object->sx, object->sy, objectRect, src2, gObjectsWindowBuffer, gObjectsWindowPitch, light);
-        }
-    }
-
-    // Opaque environment, item and NPC frames; translucent effects stay native.
-    if (!paintedStorefront && (type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL || type == OBJ_TYPE_ITEM || (type == OBJ_TYPE_CRITTER && object != gDude)) &&
-        ((object->flags & OBJECT_FLAG_0xFC000) == 0 || (object->flags & OBJECT_FLAG_0xFC000) == OBJECT_TRANS_NONE) &&
-        ::maine::hd_character::enabled()) {
-        if (const auto* hd = ::maine::hd_environment::frame(object->fid, art, object->rotation, object->frame)) {
-            if (::maine::hd_character::maskMatches(*hd, src2)) ::maine::hd_character::overlay.put(*hd, object->sx, object->sy, objectRect, src2, gObjectsWindowBuffer, gObjectsWindowPitch, light);
+    // Translucent objects and player cutaways have already used the native
+    // blend path. An opaque frame can use full-color lighting after that pass.
+    const bool worldArt = type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL
+        || type == OBJ_TYPE_ITEM || type == OBJ_TYPE_CRITTER;
+    if (!paintedStorefront && opaque && worldArt && ::maine::hd_character::enabled()) {
+        auto& overlay = ::maine::hd_character::overlay;
+        const auto* hd = object == gDude
+            ? ::maine::hd_character::frame(object->fid, art, object->rotation, object->frame)
+            : ::maine::hd_environment::frame(object->fid, art, object->rotation, object->frame);
+        if (hd && ::maine::hd_character::maskMatches(*hd, src2)) {
+            overlay.put(*hd, object->sx, object->sy, objectRect,
+                src2, gObjectsWindowBuffer, gObjectsWindowPitch, light);
+        } else {
+            overlay.putIndexedArt(objectRect, object->sx, object->sy, frameWidth, src2, light, _cmap);
         }
     }
     artUnlock(cacheEntry);

@@ -1395,10 +1395,7 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
             if (hd && ::maine::hd_character::maskMatches(*hd, native)) {
                 overlay.put(*hd, x, y, clip, native, gTileWindowBuffer, gTileWindowPitch, light);
             } else {
-                overlay.putTerrain(clip, x, y, tileWidth, native, light, [](int, unsigned char index) {
-                    const auto* rgb = _cmap + index * 3;
-                    return std::array<int, 3>{rgb[0] * 255 / 63, rgb[1] * 255 / 63, rgb[2] * 255 / 63};
-                });
+                overlay.putIndexedArt(clip, x, y, tileWidth, native, light, _cmap);
             }
         };
 

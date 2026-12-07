@@ -1,3 +1,7 @@
+## 32-bit world sprites
+
+Opaque scenery, walls, ground items and character frames now use the default RGBA world compositor at native resolution. Where a compatible higher-resolution art pack supplies the frame, it retains priority. Otherwise the engine expands the existing sprite palette and applies lighting in RGB. This changes render precision, with the original sprite detail and animation frames. Transparent pixels, animated palette entries, translucent effects and player cutaways retain native behavior. Test scenery overlap, character movement, fade transitions and Android performance with `TrueColorWorld=1`.
+
 ## 32-bit terrain and roof rendering
 
 The default `[Maine] TrueColorWorld=1` path draws generated ground textures and opaque roof sections through a dense RGBA8 layer at the game's native resolution. Ground blends interpolate in RGB before lighting instead of choosing another game-palette index. Roofs use existing artwork colors unless an optional high-resolution roof asset is loaded. Cutaways and animated palette effects retain native rendering. Opaque objects clear the ground behind them, and the renderer checks the native screen, window ownership, and cursor before presenting the layer.
