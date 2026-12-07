@@ -76,3 +76,19 @@ if __name__=='__main__':
    changed.update(eligible)
   total += len(changed)
  print(f'{len(plans)} district surface plans cover {total} eligible outdoor squares')
+
+ life_source = (header.parent / 'town-life.h').read_text()
+ activities = {int(i): (int(work), int(evening)) for i, work, evening in
+               re.findall(r'^    \{(\d+), (\d+), (\d+), "', life_source, re.M)}
+ assert activities.keys() == {map_ids[name] for name in NAMES[:18]}
+ for name in NAMES[:18]:
+  data = f['maps\\' + name + '.map']
+  h, records = parse(data)
+  ground = struct.unpack_from('>10000I', data, 236 + 4 * (h[3] + h[7]))
+  occupied = {v[1] for v in records}
+  for tile in activities[map_ids[name]]:
+   y, x = divmod(tile, 200)
+   assert 0 < x < 199 and 0 < y < 199, (name, tile)
+   assert ((ground[(y // 2) * 100 + x // 2] >> 16) & 4095) <= 1, (name, tile)
+   assert tile not in occupied, (name, tile)
+ print(f'{len(activities) * 2} Southern Coast activity points validated')

@@ -346,9 +346,11 @@ static void coastalResidentWander()
     }
     if (candidates.empty()) return;
     Object* obj = candidates[randomBetween(0, static_cast<int>(candidates.size()) - 1)];
+    const auto* street = ::maine::town_life::district(gMapHeader.index);
+    const int hour = gameTimeGetHour();
     if (now - lastSpeech >= 15000U) {
         lastSpeech = now;
-        if (const char* remark = ::maine::town_life::ambient(obj->pid, gameTimeGetHour(), now / 15000U)) {
+        if (const char* remark = ::maine::town_life::ambient(obj->pid, hour, now / 15000U, street)) {
             char speech[128];
             snprintf(speech, sizeof(speech), "%s", remark);
             Rect rect;
@@ -356,7 +358,10 @@ static void coastalResidentWander()
                 tileWindowRefreshRect(&rect, obj->elevation);
         }
     }
-    if (!::maine::town_life::canWander(obj->pid, gameTimeGetHour())) return;
+    if (!::maine::town_life::canWander(obj->pid, hour)) return;
+    const int destination = ::maine::town_life::destination(street, hour, obj->pid);
+    const int distance = destination != -1 ? tileDistanceBetween(obj->tile, destination) : 0;
+    int nextTile = -1;
     int start = randomBetween(0, 5);
     for (int i = 0; i < 6; ++i) {
         int tile = tileGetTileInDirection(obj->tile, (start + i) % 6, 1);
@@ -365,10 +370,16 @@ static void coastalResidentWander()
             || objectFindFirstAtLocation(gElevation, tile) != nullptr
             || _obj_blocking_at(obj, tile, gElevation) != nullptr
             || _make_path(obj, obj->tile, tile, nullptr, 1) != 1) continue;
-        if (reg_anim_begin(ANIMATION_REQUEST_UNRESERVED | ANIMATION_REQUEST_INSIGNIFICANT) == 0) {
-            if (animationRegisterMoveToTile(obj, tile, gElevation, -1, 0) == 0) reg_anim_end();
+        if (nextTile == -1) nextTile = tile;
+        // Only guide residents already near an activity. Keep enough space
+        // around its center for the player and ordinary through traffic.
+        if (distance < 4 || distance > 12 || tileDistanceBetween(tile, destination) < distance) {
+            nextTile = tile;
+            break;
         }
-        break;
+    }
+    if (nextTile != -1 && reg_anim_begin(ANIMATION_REQUEST_UNRESERVED | ANIMATION_REQUEST_INSIGNIFICANT) == 0) {
+        if (animationRegisterMoveToTile(obj, nextTile, gElevation, -1, 0) == 0) reg_anim_end();
     }
 }
 

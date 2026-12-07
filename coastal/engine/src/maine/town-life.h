@@ -275,10 +275,58 @@ inline bool canWander(int pid, int hhmm) {
     return resident && !resident->merchant && hhmm >= 600 && hhmm < 2100;
 }
 inline bool open(int hhmm) { return hhmm >= 800 && hhmm < 1800; }
-inline const char* ambient(int pid, int hhmm, unsigned tick) {
+struct StreetLife {
+    int map;
+    int workTile;
+    int eveningTile;
+    const char* morning;
+    const char* afternoon;
+    const char* evening;
+};
+
+inline constexpr StreetLife streets[] = {
+    {181, 18918, 20905, "Sweep the steps before the store opens.", "Leave room for the handcart.", "Bring the empty baskets inside."},
+    {182, 18924, 20507, "Check the boards for ice.", "Hang the wet lines on the rail.", "Tie the skiff before you head in."},
+    {183, 18922, 20501, "Brush the snow off the road marker.", "Set the spare sled runners by the wall.", "Bring the road lantern in tonight."},
+    {184, 19336, 20709, "See if the wind took any more shingles.", "Stack the dry kindling by the steps.", "Latch the shutters before dark."},
+    {185, 20194, 21308, "Shake the snow off the saw bench.", "Keep the split wood off the ground.", "Put a cover over the woodpile."},
+    {204, 19022, 20708, "Sort the usable hinges into the top crate.", "Keep the loading lane clear.", "Put a cover over the sorted scrap."},
+    {205, 18924, 20906, "Clear the market steps before the carts arrive.", "Set the dry goods under the eave.", "Bring the shop boards in before dark."},
+    {206, 18920, 20705, "Mark the slick stretch before the sleds come.", "Tighten the runner bolts while it's light.", "Leave the road lantern where folks can see it."},
+    {219, 19124, 20514, "Knock the frost off the loading planks.", "Stack the empty crates by the warehouse.", "Tie the handcart down before the wind picks up."},
+    {220, 18920, 20506, "Leave a lane between the market tables.", "Set the weight stones back on the scale.", "Fold the stall covers before dark."},
+    {221, 18924, 20501, "Clear the snow off the front steps.", "Leave the kindling by the back wall.", "Put the kettle on when you get inside."},
+    {222, 18920, 20909, "Sort the salvage before the yard fills up.", "Put the long boards next to the wall.", "Slide the bins under the eave."},
+    {239, 19340, 20716, "Lay the wet rope where it can dry.", "Keep the landing clear for the next load.", "Coil the lines before heading inside."},
+    {293, 18920, 20511, "Clear the frost off the mill steps.", "Sort the sound boards from the split ones.", "Cover the timber before the snow comes."},
+    {294, 18918, 20906, "Count the boards in the first stack.", "Keep the wagon lane open.", "Carry the tools back to the shed."},
+    {336, 18924, 20704, "Brush off the benches before the road trade starts.", "Set the sacks on boards so they stay dry.", "Pull the handcart in off the road."},
+    {346, 19316, 20910, "Watch for ice where the boards meet the sand.", "Carry the empty baskets off the boardwalk.", "Check the boardwalk lanterns."},
+    {347, 20900, 21308, "Clear a space by the shelter steps.", "Most of the wind stays down by the beach.", "Stack the spare wood under cover."},
+};
+
+inline const StreetLife* district(int map)
+{
+    for (const auto& street : streets) {
+        if (street.map == map) return &street;
+    }
+    return nullptr;
+}
+
+inline int destination(const StreetLife* street, int hhmm, int pid)
+{
+    if (!street || !canWander(pid, hhmm)) return -1;
+    return hhmm < 1700 ? street->workTile : street->eveningTile;
+}
+
+inline const char* ambient(int pid, int hhmm, unsigned tick, const StreetLife* street = nullptr) {
     const auto* r = find(pid); if (!r) return nullptr;
     if (r->merchant) return open(hhmm) ? "A busy day at the market." : "The market is closed for the day.";
     if (hhmm < 600 || hhmm >= 2100) return "Time to get indoors and warm up.";
+    if (street && (static_cast<unsigned>(pid) + tick) % 4 != 0) {
+        if (hhmm < 1100) return street->morning;
+        return hhmm < 1700 ? street->afternoon : street->evening;
+    }
     constexpr const char* phrases[] = {"Cold morning again.", "Good to see the streets busy.", "We have work to finish before dark.", "Keep warm out there."};
     return phrases[(static_cast<unsigned>(pid) + tick) % 4];
 }

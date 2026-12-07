@@ -1,3 +1,9 @@
+## Southern Coast street life
+
+Existing unscripted civilians in 18 coastal districts now use neighborhood-specific remarks about morning, afternoon, and evening chores. Nearby civilian wandering favors one outdoor activity area by day and another toward evening, using the existing one-hex path check and keeping movement local. Merchants remain stationary. Combat, party members, scripted residents, existing saves and population targets keep their existing behavior.
+
+The map audit checks both activity points for each district against the checked-in DAT. The separate closed-house DAT still needs integration and a combined map audit before an Android test. The remarks and movement run through the existing ambient ticker, so verify them around shops and loading yards during play.
+
 ## York environment density standard — 2026-12-06
 User requests upgrading York town maps as the reference for all towns. Preserve existing maps, interiors, NPCs, scripts and transitions. Add varied closed small house exteriors, cabins, sheds, tents, fences, continuous walls, vegetation, snowbanks and region-appropriate waterways. Keep larger important buildings enterable. Use realistic original painted isometric artwork; collision must match scenery, with clear walkable routes and reachable entrances and exits. Avoid uniform grids and repeated props. Validate map connectivity and Android runtime before marking complete. This is a design requirement, not an implemented map update.
 
