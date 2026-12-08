@@ -27,6 +27,7 @@ struct SurfaceArea {
 inline constexpr SurfaceArea oldPort[] = {
     {59, 45, 66, 51, Planks}, // Dock office apron.
     {66, 47, 79, 53, Planks}, // Loading platform along the warehouses.
+    {53, 54, 59, 58, Planks}, // Fenced cargo sorting area.
     {55, 43, 80, 55, Gravel}, // Cargo hardstand behind the platform.
     {43, 64, 53, 70, Gravel}, // Service yard south of the road.
 };
@@ -101,6 +102,7 @@ inline constexpr SurfaceArea p4east[] = {
 };
 
 inline constexpr SurfaceArea bid1[] = {
+    {55, 50, 59, 53, Paving}, // Mill-office well apron.
     {55, 44, 70, 52, Gravel},
     {31, 63, 43, 71, Gravel},
     {43, 66, 55, 74, Planks},
@@ -303,6 +305,49 @@ inline constexpr District districts[] = {
     district("gvlily", gvlily),
     district("gvwest", gvwest),
 };
+
+struct CropBed {
+    std::string_view map;
+    int left, top, right, bottom;
+};
+
+// Beds follow the planted rows in the Southern Coast map archive.
+inline constexpr CropBed cropBeds[] = {
+    {"y1vill", 49, 56, 52, 57},
+    {"y3rtext", 53, 55, 56, 56},
+    {"y4cape", 52, 55, 55, 56},
+    {"y5out", 52, 56, 55, 57},
+    {"k2town", 51, 55, 54, 56},
+    {"k3rtext", 55, 55, 58, 56},
+    {"p3west", 53, 55, 56, 56},
+    {"p4east", 52, 55, 55, 56},
+    {"bid1", 52, 55, 55, 56},
+    {"bid2", 51, 55, 54, 56},
+    {"wells1", 54, 55, 57, 56},
+    {"og1", 55, 55, 58, 56},
+    {"oob2", 56, 53, 59, 54},
+};
+
+inline bool isCropBed(std::string_view map, int elevation, bool indoor, int tile, int x, int y)
+{
+    if (elevation != 0 || indoor || tile != 2289) return false;
+    if (map.size() >= 4 && map.substr(map.size() - 4) == ".map") map.remove_suffix(4);
+    for (const auto& bed : cropBeds) {
+        if (map == bed.map) return x >= bed.left && x <= bed.right && y >= bed.top && y <= bed.bottom;
+    }
+    return false;
+}
+
+inline int cropSoil(int along, int across, int base, unsigned seed)
+{
+    // Furrows run along each crop row and line up at the tile boundaries.
+    const int row = (across + 1536) % 1536;
+    const unsigned grain = floor_library::terrainHash(along / 37, across / 47, seed);
+    const int shade = row >= 380 && row <= 1030 ? 3 : 0;
+    const int dirt = ((11 + shade + (grain & 1)) << 10) | ((7 + shade) << 5) | (4 + shade);
+    const int weight = 92 + std::min({row, 1536 - row, 260}) * 130 / 260;
+    return floor_library::mixColor(base, dirt, weight);
+}
 
 // 1536 units per square in the same map projection as the floor renderer.
 inline int yorkFrontage(int color, int material, int along, int across, int x, int y, unsigned seed)

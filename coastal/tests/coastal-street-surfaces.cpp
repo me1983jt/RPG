@@ -31,6 +31,12 @@ int main()
         assert(changed);
     }
 
+    using maine::coastal_streets::isCropBed;
+    assert(isCropBed("y1vill.map", 0, false, 2289, 50, 56));
+    assert(isCropBed("bid1", 0, false, 2289, 53, 56));
+    assert(!isCropBed("p1port", 0, false, 2289, 53, 56));
+    assert(!isCropBed("bid1", 0, true, 2289, 53, 56));
+    assert(!isCropBed("bid1", 0, false, 18, 53, 56));
     const auto apron = samples("y1vill.map", 62, 46);
     assert(inFamily(apron.second, 7) && apron.weight > 0);
     assert(inFamily(samples("y1vill.map", 53, 50).first, 5));

@@ -1777,6 +1777,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         }
         const auto authored = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
         const int tileArt = fid & 0xFFF;
+        const bool cropBed = ::maine::coastal_streets::isCropBed(mapName, elev, indoor, tileArt, gx, gy);
         yorkTerrain = !indoor && (mapName == "y1vill.map" || mapName == "y1vill")
             && (tileArt == 2289 || tileArt == 18) && authored.first >= 0 && authored.first < 600;
         if (yorkTerrain) {
@@ -1826,6 +1827,17 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
                     blended, material, gx * 1536 + u, gy * 1536 + v, wx, wy, seed);
             }
         }
+        if (cropBed) {
+            using namespace ::maine::floor_library;
+            const int soil = variant(2, squareTile, tileArt);
+            for (int offset = 0; offset < 2880; ++offset) {
+                const int x = offset % 80 - 48;
+                const int y = offset / 80;
+                yorkColors[offset] = ::maine::coastal_streets::cropSoil(
+                    gx * 1536 + 32 * y - 24 * x, gy * 1536 + 48 * y + 12 * x, rgb[soil][offset], seed);
+            }
+        }
+        if (cropBed) yorkTerrain = true;
         blend = authored;
         replaced = ::maine::floor_library::render(blend.first, floorPixels, replacement,
             frameWidth, frameHeight, _cmap, _mappedColor, _colorTable,

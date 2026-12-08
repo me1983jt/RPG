@@ -310,3 +310,7 @@ The title screen uses a left-hand York illustration and a vertical action stack 
 The HUD opens its Field Kit shortcuts in a compact two-column drawer and gives equipment a separate row of full-size slot and mode controls above its card. Combat controls and companion cards sit above that row. Field Journal opens directly to tasks and uses a button grid and plain date and time typography in place of the legacy logo and number art. Rest, local maps, archives, and holiday information remain wired to their existing data. The title screen drops the inherited footer. Trading, save/load, and several smaller dialogs still need independent layout work and a mobile interaction pass.
 
 The save and resume screens now use a two-column grid of ten save cards with their preview and metadata in a separate pane. The local map has its own map sheet and right-side controls. It no longer requires the original Automap interface art. Validate save-slot selection, preview refresh, keyboard navigation, map exit markers and the scanner in a live Android session.
+
+Southern Coast ground detail
+- The thirteen planted plots now draw furrowed soil under their existing crop rows. The effect uses the planted footprint recorded in the current map archive and applies only to outdoor ground placeholders.
+- Old Port gains a plank surface in its fenced cargo sorting yard. Biddeford gains a paved apron around the mill-office well.
