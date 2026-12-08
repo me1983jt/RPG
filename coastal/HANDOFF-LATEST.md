@@ -1,3 +1,7 @@
+## York General Store roof and awning
+
+The default RGBA renderer paints the General Store roof as rusted metal with two differently lit slopes, a visible ridge, uneven snow and a darker eave. The awning art has a deeper lower lip and shadow. The effect is scoped to the General Store footprint. Roof collision, cutaway masks and the physical building silhouette use the existing assets. Verify street-level appearance on Android.
+
 ## York Village ground transition pass
 
 York Village's ordinary grass and road tiles use a continuous projected snow field rather than repeating high-contrast snow motifs per tile. Asphalt is darker, the store apron keeps warm timber, and neighboring eligible materials blend across their shared edges. The same color samples feed RGBA and indexed fallback. Indoor and special surfaces keep their existing path. No map data, collision or exit changes are included. Desktop York storefront capture verified the replacement.

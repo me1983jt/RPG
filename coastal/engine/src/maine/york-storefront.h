@@ -187,13 +187,14 @@ inline void paintStreetFront(Panel panel, int map, int width, Put put, Color col
     }
 
     if (dock) return;
-    const int canopy = york ? 66 : sign ? 76 : 48;
-    for (int y = canopy; y <= canopy + 7; ++y) {
+    const int canopy = york ? 65 : sign ? 76 : 48;
+    const int lip = canopy + (york ? 10 : 7);
+    for (int y = canopy; y <= lip; ++y) {
         for (int x = 0; x < width; ++x) {
             const unsigned across = static_cast<unsigned>(x + phase + 1020);
             const int rib = (across + (y - canopy) / 2) % 5;
             const bool snow = y < canopy + 2 + static_cast<int>((across * 7 + across / 3) % 4);
-            put(x, y, y == canopy + 7 ? color(10, 7, 5)
+            put(x, y, y >= lip - (york ? 1 : 0) ? color(10, 7, 5)
                 : snow ? color(22 + rib, 23 + rib, 24 + rib)
                 : color(15 + rib, 8 + rib, 5 + rib));
         }

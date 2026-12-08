@@ -3,6 +3,7 @@
 #include "maine/hd-character.h"
 #include "maine/hd-environment.h"
 #include "maine/floor-library.h"
+#include "maine/york-roof.h"
 #include "maine/coastal-street-surfaces.h"
 
 #include <assert.h>
@@ -65,7 +66,7 @@ static void tileRefreshMapper(Rect* rect, int elevation);
 static void tileRefreshGame(Rect* rect, int elevation);
 static void roof_fill_push_task_if_in_bounds(std::stack<roof_fill_task>& tasks_stack, int x, int y);
 static void roof_fill_off_process_task(std::stack<roof_fill_task>& tasks_stack, int elevation, bool on);
-static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light);
+static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light, bool yorkStore, int squareX, int squareY);
 static void _draw_grid(int tile, int elevation, Rect* rect);
 static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile);
 static int _tile_make_line(int currentCenterTile, int newCenterTile, int* tiles, int tilesCapacity);
@@ -1305,7 +1306,8 @@ void tileRenderRoofsInRect(Rect* rect, int elevation)
                     int screenX;
                     int screenY;
                     squareTileToRoofScreenXY(squareTile, &screenX, &screenY, elevation);
-                    tileRenderRoof(fid, screenX, screenY, rect, light);
+                    const bool yorkStore = ::maine::york_roof::storefront(gMapHeader.index, elevation, x, y);
+                    tileRenderRoof(fid, screenX, screenY, rect, light, yorkStore, x, y);
                 }
             }
         }
@@ -1363,7 +1365,7 @@ void tile_fill_roof(int x, int y, int elevation, bool on)
 }
 
 // 0x4B24E0
-static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
+static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light, bool yorkStore, int squareX, int squareY)
 {
     CacheEntry* tileFrmHandle;
     Art* tileFrm = artLock(fid, &tileFrmHandle);
@@ -1391,6 +1393,11 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light)
             auto& overlay = ::maine::hd_character::overlay;
             overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
             const auto* native = artGetFrameData(tileFrm, 0, 0);
+            if (yorkStore && tileWidth == 80 && tileHeight == 36) {
+                overlay.putTerrain(clip, x, y, tileWidth, native, light,
+                    [&](int pixel, uint8_t) { return ::maine::york_roof::color(squareX, squareY, pixel); });
+                return;
+            }
             const auto* hd = ::maine::hd_environment::frame(fid, tileFrm, 0, 0);
             if (hd && ::maine::hd_character::maskMatches(*hd, native)) {
                 overlay.put(*hd, x, y, clip, native, gTileWindowBuffer, gTileWindowPitch, light);

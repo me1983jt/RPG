@@ -1,4 +1,5 @@
 #include "maine/york-storefront.h"
+#include "maine/york-roof.h"
 
 #include <array>
 #include <cassert>
@@ -16,6 +17,15 @@ int main()
     assert(100 + facadeRow(30, 66, 32, {true, 31, 0})
         == 96 + facadeRow(14, 66, 16, {true, 15, 4}));
     assert(facadeRow(2, 66, 16, {true, 0, 0}) == 65);
+
+    using namespace maine::york_roof;
+    assert(storefront(181, 0, 57, 37));
+    assert(!storefront(181, 1, 57, 37));
+    assert(!storefront(219, 0, 57, 37));
+    assert(!storefront(181, 0, 56, 37));
+    // Matching pixels in overlapping projected tile bounds use the same paint.
+    assert(color(60, 40, 12 * 80 + 48) == color(59, 40, 24 * 80));
+    assert(color(60, 40, 0) != color(60, 43, 0));
 
     std::set<int> maps;
     for (const auto& landmark : landmarks) {
