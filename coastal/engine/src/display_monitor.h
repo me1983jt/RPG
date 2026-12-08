@@ -3,7 +3,7 @@
 
 namespace fallout {
 
-int displayMonitorInit();
+int displayMonitorInit(int x, int availableWidth, int bottom);
 int displayMonitorReset();
 void displayMonitorExit();
 void displayMonitorAddMessage(char* string);

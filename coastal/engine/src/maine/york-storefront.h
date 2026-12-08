@@ -169,7 +169,7 @@ inline void paintStreetFront(Panel panel, int map, int width, Put put, Color col
     }
 
     const bool sign = panel == Panel::Sign;
-    const int top = sign ? (york ? 27 : 34) : (york ? 76 : 59);
+    const int top = sign ? (york ? 27 : 34) : (york ? 80 : 59);
     const int bottom = sign ? (york ? 65 : 73) : 94;
     for (int y = top; panel != Panel::Siding && y <= bottom; ++y) {
         for (int x = 0; x < 32; ++x) {
@@ -189,6 +189,14 @@ inline void paintStreetFront(Panel panel, int map, int width, Put put, Color col
     if (dock) return;
     const int canopy = york ? 65 : sign ? 76 : 48;
     const int lip = canopy + (york ? 10 : 7);
+    if (york) {
+        for (int y = lip + 1; y <= lip + 4; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const int fade = y - lip;
+                put(x, y, color(4 + fade, 5 + fade, 3 + fade));
+            }
+        }
+    }
     for (int y = canopy; y <= lip; ++y) {
         for (int x = 0; x < width; ++x) {
             const unsigned across = static_cast<unsigned>(x + phase + 1020);

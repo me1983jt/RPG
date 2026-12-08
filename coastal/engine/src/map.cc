@@ -333,7 +333,8 @@ static void coastalResidentWander()
     if (gameUiIsDisabled() || isInCombat() || gDude == nullptr
         || (gDude->flags & OBJECT_HIDDEN) || ::maine::population::target(gMapHeader.index) <= 0) return;
     unsigned int now = getTicks();
-    if (now - lastTick < 3500U) return;
+    const unsigned int interval = gMapHeader.index == 181 ? 1800U : 3500U;
+    if (now - lastTick < interval) return;
     lastTick = now;
     std::vector<Object*> candidates;
     for (Object* obj = objectFindFirstAtElevation(gElevation); obj != nullptr; obj = objectFindNextAtElevation()) {
@@ -384,6 +385,19 @@ static void coastalResidentWander()
             }
         }
         if (nextTile == -1) continue;
+        if (gMapHeader.index == 181) {
+            // Continue in the same direction for a short stroll. Check each
+            // intervening hex so routes stay clear of doorways and actors.
+            const int direction = tileGetRotationTo(obj->tile, nextTile);
+            const int step = tileGetTileInDirection(nextTile, direction, 1);
+            if (step >= 0 && step < 40000 && step != nextTile && !tileIsEdge(step)
+                && tileDistanceBetween(step, gDude->tile) >= 3
+                && objectFindFirstAtLocation(gElevation, step) == nullptr
+                && _obj_blocking_at(obj, step, gElevation) == nullptr
+                && _make_path(obj, obj->tile, step, nullptr, 1) == 2) {
+                nextTile = step;
+            }
+        }
         if (reg_anim_begin(ANIMATION_REQUEST_UNRESERVED | ANIMATION_REQUEST_INSIGNIFICANT) != 0) return;
         if (animationRegisterMoveToTile(obj, nextTile, gElevation, -1, 0) == 0) {
             reg_anim_end();

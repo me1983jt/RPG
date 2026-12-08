@@ -1819,9 +1819,11 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
                         distance = edge[i];
                     }
                 }
-                yorkColors[offset] = side < 0 ? primary : mixColor(primary,
+                const int blended = side < 0 ? primary : mixColor(primary,
                     yorkSurface(neighbors[side], pattern, wx, wy, seed),
                     (320-std::clamp(distance,0,320))*128/320);
+                yorkColors[offset] = ::maine::coastal_streets::yorkFrontage(
+                    blended, material, gx * 1536 + u, gy * 1536 + v, wx, wy, seed);
             }
         }
         blend = authored;

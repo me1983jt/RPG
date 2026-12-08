@@ -6,6 +6,12 @@ int main()
 {
     using namespace maine::floor_library;
     using maine::coastal_streets::apply;
+    using maine::coastal_streets::yorkFrontage;
+    constexpr int ground = (16 << 10) | (15 << 5) | 14;
+    assert(yorkFrontage(ground, 4, 60 * 1536, 49 * 1536 + 800, 5000, 10000, 42) != ground);
+    assert(yorkFrontage(ground, 4, 54 * 1536, 49 * 1536 + 800, 5000, 10000, 42) == ground);
+    assert(yorkFrontage(ground, 7, 60 * 1536, 45 * 1536 + 100, 5000, 10000, 42) != ground);
+    assert(yorkFrontage(ground, 7, 60 * 1536, 46 * 1536, 5000, 10000, 42) == ground);
     const auto inFamily = [](int texture, int material) {
         return texture >= ranges[material][0] && texture < ranges[material][0] + ranges[material][1];
     };

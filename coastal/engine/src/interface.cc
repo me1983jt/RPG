@@ -219,6 +219,7 @@ constexpr int kHudShortcutWidth = 96;
 constexpr int kHudShortcutHeight = 6 * 54;
 constexpr int kHudGap = 6;
 constexpr int kHudMargin = 8;
+constexpr int kVitalsWidth = 208;
 
 struct MaineCompanionCard {
     int window = -1;
@@ -835,7 +836,7 @@ int interfaceInit()
 
     const int vitalsX = kHudMargin;
     const int vitalsY = bottom - 108;
-    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, 208, 108, rgb(5, 4, 3),
+    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, kVitalsWidth, 108, rgb(5, 4, 3),
         WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
     if (gMaineVitalsWindow == -1) {
         return intface_fatal_error(-1);
@@ -916,7 +917,8 @@ int interfaceInit()
     // NOTE: Uninline.
     intface_init_items();
 
-    displayMonitorInit();
+    const int logX = vitalsX + kVitalsWidth + kHudGap;
+    displayMonitorInit(logX, equipmentX - logX - kHudGap, bottom);
     tickersAdd(maineHudRefreshMap);
 
     gInterfaceBarEnabled = true;

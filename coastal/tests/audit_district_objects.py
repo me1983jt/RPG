@@ -92,3 +92,16 @@ if __name__=='__main__':
    assert ((ground[(y // 2) * 100 + x // 2] >> 16) & 4095) <= 1, (name, tile)
    assert tile not in occupied, (name, tile)
  print(f'{len(activities) * 2} Southern Coast activity points validated')
+
+ # Recheck the published street props directly in the packaged map records.
+ from build_coastal_public_spaces import BENCH, CROPS, FENCE, GROWING_DISTRICTS, LAMP, WELL
+ for name in NAMES[:18]:
+  _, records = parse(f['maps\\' + name + '.map'])
+  added = [r for r in records if r[0] >= 1_100_000]
+  expected = collections.Counter([LAMP] * 2 + [BENCH, WELL] + list(FENCE) * 2)
+  if name in GROWING_DISTRICTS:
+   expected.update(CROPS[i % len(CROPS)] for i in range(8))
+  assert collections.Counter((r[11], r[8], r[9], r[13], r[14]) for r in added) == expected, name
+  assert len({r[1] for r in added}) == len(added), name
+  assert all(r[10] == 0 and r[16:18] == (-1, -1) for r in added), name
+ print('Public-space scenery and light values validated across 18 Southern Coast districts')

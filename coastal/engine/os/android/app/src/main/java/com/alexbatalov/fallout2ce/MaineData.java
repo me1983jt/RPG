@@ -15,7 +15,8 @@ final class MaineData {
     static final long MAX_ART_PACK = 32L * 1024 * 1024;
     static final String DIRECTORY = "maine-game";
     static final String[] FILES = {"master.dat", "critter.dat", "patch000.dat", "patch001.dat", "ddraw.ini"};
-    static final String COASTAL_PATCH_SHA256 = "dbcdd42f673bdcf0bf2890fd9fcb69636fa01cc8709d47c827b8251b47343006";
+    static final String COASTAL_PATCH_SHA256 = "343687c464dc9e6ec146c71e647bb201894c7d438e63f398e861eda2e3f96aae";
+    static final String COASTAL_PREVIOUS_PATCH_SHA256 = "dbcdd42f673bdcf0bf2890fd9fcb69636fa01cc8709d47c827b8251b47343006";
     static final String COASTAL_HOUSES_PATCH_SHA256 = "d079eae0d5d6d6149e54539db88834831d8b1dd8a9c4895d47ae3b49140fd75b";
     static final String PATCH_SHA256 = "d496b62ca994a119c2a7e0f2068e362eac91a1842bef3a430a33d780d88398d9";
     static final String YORK_DISTRICTS_PATCH_SHA256 = "bf2a9d8d5244dea52bdd66d8b761c8e1648899300c112b5b25e55a4278f0c160";
@@ -137,7 +138,9 @@ final class MaineData {
         File optional = new File(dir, "f2_res.dat");
         if (optional.exists()) validateArchive(optional);
         String patchHash = sha256(new File(dir, "patch001.dat"));
-        if (!COASTAL_PATCH_SHA256.equals(patchHash) && !COASTAL_HOUSES_PATCH_SHA256.equals(patchHash)) {
+        if (!COASTAL_PATCH_SHA256.equals(patchHash)
+                && !COASTAL_PREVIOUS_PATCH_SHA256.equals(patchHash)
+                && !COASTAL_HOUSES_PATCH_SHA256.equals(patchHash)) {
             throw new IOException("patch001.dat must be from the Coastal tester or its approved closed-house update.");
         }
     }

@@ -288,3 +288,15 @@ Original master.dat, color.pal, tiles.lst and reference tile masks needed for re
 
 ## v30 preflight checkpoint
 Supersedes v29. Added per-render memoization of fallback palette matching (not benchmarked on Android), and tests/preflight.py to compile and run all 15 portable C++ tests, registry/prototype/district audits and Java importer tests. Run `python tests/preflight.py` from source root; results in tests/preflight-v30.log. No game-data changes. Android build/runtime, actual NPC spawning, visual flooring and UI still unverified. Obtain v30 archive before editing; GitHub older source is not authoritative.
+
+York Village polish follow-up
+- The 32-bit terrain renderer darkens the loading apron under the storefront and paints two continuous wheel tracks on the checked road rows in front.
+- The storefront paint now shades beneath the awning and keeps that shadow above the shop windows.
+- Eligible York Village residents receive shorter idle intervals and can walk a second hex when the route stays open.
+- The activity log fits between the vitals and equipment cards and wraps to its available width.
+
+Southern Coast public spaces
+- All 18 coastal districts get streetlights, benches, wells, and fence runs. Thirteen residential and working districts also get rows of crops.
+- The tester DAT builds on the approved closed-house map update. The placement script checks the reachable area from each arrival before and after adding the new scenery and leaves exit grids and scripts intact.
+- Street props use existing Fallout 2 scenery prototypes. The wells, benches and crops are scenery. Streetlights have a static light radius.
+- To reproduce the checked-in DAT, pass the approved closed-house DAT as the source to tests/build_coastal_public_spaces.py.

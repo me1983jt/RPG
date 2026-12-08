@@ -2,6 +2,8 @@
 
 #include "maine/floor-library.h"
 
+#include <cstdlib>
+
 namespace maine::coastal_streets {
 
 enum Material {
@@ -301,6 +303,28 @@ inline constexpr District districts[] = {
     district("gvlily", gvlily),
     district("gvwest", gvwest),
 };
+
+// 1536 units per square in the same map projection as the floor renderer.
+inline int yorkFrontage(int color, int material, int along, int across, int x, int y, unsigned seed)
+{
+    if (material == Planks && along >= 57 * 1536 && along < 68 * 1536) {
+        const int distance = across - 45 * 1536;
+        if (distance >= 0 && distance < 820) {
+            const int weight = (820 - distance) * 108 / 820;
+            return floor_library::mixColor(color, (7 << 10) | (6 << 5) | 5, weight);
+        }
+    }
+    if ((material != 4 && material != Paving) || along < 55 * 1536 || along >= 70 * 1536
+        || across < 49 * 1536 || across >= 51 * 1536) return color;
+
+    const int drift = floor_library::yorkDrift(x, y, 39, seed ^ 0x3adfu);
+    const int sway = (drift - 128) * 2;
+    const int track = std::min(std::abs(across - (49 * 1536 + 800) - sway),
+        std::abs(across - (50 * 1536 + 735) - sway));
+    const int ends = std::min({along - 55 * 1536, 70 * 1536 - along, 1536});
+    const int weight = std::max(0, 430 - track) * ends / (1536 * 4);
+    return floor_library::mixColor(color, (7 << 10) | (7 << 5) | 7, weight);
+}
 
 inline floor_library::Blend applyAreas(const District& district,
     floor_library::Blend base, int tile, int x, int y, unsigned seed, unsigned square)
