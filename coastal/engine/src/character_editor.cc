@@ -993,6 +993,7 @@ static int characterEditorShowFieldRecord(bool creation)
     const char* tabs[] = {"SPECIAL", "Skills", "Traits", "Perks"};
 
     bool redraw = true;
+    bool panelRegistered = false;
     windowShow(win);
     while (true) {
         sharedFpsLimiter.mark();
@@ -1020,6 +1021,9 @@ static int characterEditorShowFieldRecord(bool creation)
         if (redraw) {
             plate({0, 0, width, height});
             mainePaintWindow(pixels, width, height);
+            if (!panelRegistered) {
+                panelRegistered = maineWindowTrueColor(win, pixels, width, height);
+            }
             char text[128];
             snprintf(text, sizeof(text), "Field Record   |   Level %d", pcGetStat(PC_STAT_LEVEL));
             const Rect titleBand{header.x + header.w / 5, header.y,
@@ -3691,6 +3695,8 @@ static int characterEditorEditName()
 
     // Copy background
     memcpy(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getData(), windowWidth * windowHeight);
+    mainePaintWindow(windowBuf, windowWidth, windowHeight, true);
+    maineWindowTrueColor(win, windowBuf, windowWidth, windowHeight, true);
 
     blitBufferToBufferTrans(
         _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getData(),
@@ -3822,6 +3828,8 @@ static int characterEditorEditAge()
     windowBuf = windowGetBuffer(win);
 
     memcpy(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getData(), windowWidth * windowHeight);
+    mainePaintWindow(windowBuf, windowWidth, windowHeight, true);
+    maineWindowTrueColor(win, windowBuf, windowWidth, windowHeight, true);
 
     blitBufferToBufferTrans(
         _editorFrmImages[EDITOR_GRAPHIC_AGE_BOX].getData(),
@@ -4063,6 +4071,8 @@ static void characterEditorEditGender()
 
     // Copy background
     memcpy(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getData(), windowWidth * windowHeight);
+    mainePaintWindow(windowBuf, windowWidth, windowHeight, true);
+    maineWindowTrueColor(win, windowBuf, windowWidth, windowHeight, true);
 
     blitBufferToBufferTrans(_editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getData(),
         _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
@@ -4312,11 +4322,15 @@ static int characterEditorShowOptions()
         }
 
         const int oldFont = fontGetCurrent();
+        bool panelRegistered = false;
         const auto redraw = [&] {
             fontSetCurrent(103);
             ::maine::material_ui::texture(pixels, width, width, height,
                 {0, 0, width, height}, steel, false);
             mainePaintWindow(pixels, width, height, true);
+            if (!panelRegistered) {
+                panelRegistered = maineWindowTrueColor(win, pixels, width, height, true);
+            }
             const auto text = [&](int x, int y, const char* label) {
                 fontDrawText(pixels + y * width + x, label, width - x - 14,
                     width, rgb(29, 27, 21));
@@ -6280,6 +6294,8 @@ static int perkDialogShow()
 
     gPerkDialogWindowBuffer = windowGetBuffer(gPerkDialogWindow);
     memcpy(gPerkDialogWindowBuffer, _perkDialogBackgroundFrmImage.getData(), PERK_WINDOW_WIDTH * PERK_WINDOW_HEIGHT);
+    mainePaintWindow(gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, true);
+    maineWindowTrueColor(gPerkDialogWindow, gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, true);
 
     const ::maine::material_ui::Colors controls{
         _colorTable[3170], _colorTable[8580], _colorTable[12676], _colorTable[5283],

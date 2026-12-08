@@ -1309,6 +1309,7 @@ int gameDialogReviewWindowInit(int* win)
     const auto& transcript = kReviewTranscript;
     paintDialoguePanel(pixels + transcript.y * width + transcript.x,
         transcript.w, transcript.h, true, width);
+    maineWindowTrueColor(*win, pixels, width, height, true);
     gDialogReviewBackground.assign(pixels, pixels + width * height);
 
     fontSetCurrent(103);
@@ -2515,7 +2516,11 @@ void _demo_copy_title(int win)
         return;
     }
 
-    paintDialoguePanel(windowGetBuffer(win), windowGetWidth(win), windowGetHeight(win), true);
+    auto* pixels = windowGetBuffer(win);
+    const int width = windowGetWidth(win);
+    const int height = windowGetHeight(win);
+    paintDialoguePanel(pixels, width, height, true);
+    maineWindowTrueColor(win, pixels, width, height, true);
 }
 
 // demo_copy_options
@@ -2536,6 +2541,7 @@ void _demo_copy_options(int win)
         return;
     }
     paintDialoguePanel(pixels, width, height, true);
+    maineWindowTrueColor(win, pixels, width, height, true);
     if (win == gGameDialogOptionsWindow) {
         gDialogOptionsBackground.assign(pixels, pixels + width * height);
     }
@@ -2990,6 +2996,7 @@ int _gdialog_barter_create_win()
     bufferFill(pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight, GAME_DIALOG_WINDOW_WIDTH,
         _colorTable[(5 << 10) | (4 << 5) | 3]);
     mainePaintWindow(pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight);
+    maineWindowTrueColor(gGameDialogWindow, pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight);
 
     static MaineMenuButtonArt tradeArt;
     static MaineMenuButtonArt backArt;
@@ -3500,6 +3507,7 @@ int partyMemberCustomizationWindowInit()
     }
 
     paintDialoguePanel(windowGetBuffer(gGameDialogWindow), width, height);
+    maineWindowTrueColor(gGameDialogWindow, windowGetBuffer(gGameDialogWindow), width, height);
     static std::array<MaineMenuButtonArt, PARTY_MEMBER_CUSTOMIZATION_OPTION_COUNT + 1> art;
     _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {522, 8, 99, 34},
         "Back", KEY_RETURN, art[0]);
@@ -3642,6 +3650,7 @@ int _gdCustomSelect(int option)
     }
 
     paintDialoguePanel(windowGetBuffer(win), width, height);
+    maineWindowTrueColor(win, windowGetBuffer(win), width, height);
     windowDrawText(win, kTacticsLabels[option], 440, 23, 21,
         _colorTable[kDialogueTextColor] | 0x2000000);
     std::array<MaineMenuButtonArt, 7> art;
@@ -3787,6 +3796,7 @@ int _gdialog_window_create()
 
     gDialogTalkBackground.resize(width * kTalkPanelHeight);
     paintDialoguePanel(gDialogTalkBackground.data(), width, kTalkPanelHeight);
+    maineWindowTrueColor(gGameDialogWindow, gDialogTalkBackground.data(), width, kTalkPanelHeight);
     auto* pixels = windowGetBuffer(gGameDialogWindow);
     auto* parent = windowGetBuffer(gGameDialogBackgroundWindow);
     const int offset = width * (GAME_DIALOG_WINDOW_HEIGHT - kTalkPanelHeight);
@@ -3878,6 +3888,7 @@ int gameDialogWindowRenderBackground()
     paintDialoguePanel(pixels, GAME_DIALOG_WINDOW_WIDTH, GAME_DIALOG_WINDOW_HEIGHT);
     paintDialoguePanel(pixels + 14 * GAME_DIALOG_WINDOW_WIDTH + 126, 388, 200,
         true, GAME_DIALOG_WINDOW_WIDTH);
+    maineWindowTrueColor(gGameDialogBackgroundWindow, pixels, GAME_DIALOG_WINDOW_WIDTH, GAME_DIALOG_WINDOW_HEIGHT);
 
     if (!_dialogue_just_started) {
         windowRefresh(gGameDialogBackgroundWindow);

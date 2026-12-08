@@ -305,16 +305,25 @@ static int optionsWindowInit()
         strcpy(text, msg);
 
         const int textX = std::max(4, (buttonWidth - fontGetStringWidth(text)) / 2);
+        ::maine::hd_ui::ButtonArtwork faces;
+        faces.owner = gOptionsWindow;
+        faces.x = 13;
+        faces.y = buttonY;
+        faces.width = buttonWidth;
+        faces.height = buttonHeight;
         for (int state = 0; state < 2; ++state) {
             auto* pixels = _opbtns[index + state];
             ::maine::material_ui::texture(pixels, buttonWidth, buttonWidth, buttonHeight,
                 {0, 0, buttonWidth, buttonHeight}, metal, false, state != 0);
             mainePaintButton(pixels, buttonWidth, buttonHeight,
                 state ? MaineButtonState::Pressed : MaineButtonState::Normal);
+            const std::vector<uint8_t> background(pixels, pixels + buttonWidth * buttonHeight);
             if (textY >= 0) {
                 fontDrawText(pixels + buttonWidth * textY + textX, text,
                     buttonWidth - textX - 4, buttonWidth, rgb(30, 27, 21));
             }
+            faces.states[state] = maineButtonPixels(buttonWidth, buttonHeight,
+                static_cast<MaineButtonState>(state), pixels, background.data());
         }
 
         int btn = buttonCreate(gOptionsWindow,
@@ -331,6 +340,7 @@ static int optionsWindowInit()
             nullptr,
             BUTTON_FLAG_TRANSPARENT);
         if (btn != -1) {
+            ::maine::hd_ui::buttons.insert_or_assign(btn, std::move(faces));
             buttonSetCallbacks(btn, _gsound_lrg_butt_press, _gsound_lrg_butt_release);
         }
 
@@ -455,6 +465,8 @@ int showPause(bool a1)
 
     const int width = frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getWidth();
     const int height = frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getHeight();
+    mainePaintWindow(windowBuffer, width, height, true);
+    maineWindowTrueColor(window, windowBuffer, width, height, true);
     const char* title = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, 301);
     const int titleX = std::max(6, (width - fontGetStringWidth(title)) / 2);
     fontDrawText(windowBuffer + width * 10 + titleX, title, width - titleX - 6,

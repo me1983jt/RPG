@@ -300,3 +300,7 @@ Southern Coast public spaces
 - The tester DAT builds on the approved closed-house map update. The placement script checks the reachable area from each arrival before and after adding the new scenery and leaves exit grids and scripts intact.
 - Street props use existing Fallout 2 scenery prototypes. The wells, benches and crops are scenery. Streetlights have a static light radius.
 - To reproduce the checked-in DAT, pass the approved closed-house DAT as the source to tests/build_coastal_public_spaces.py.
+
+## Maine title screen and 32-bit UI pass
+
+The title screen uses a left-hand York illustration and a vertical action stack led by Begin Journey. The button events and keyboard bindings follow the original action indices. The title actions, pause and options, dialogue surfaces, barter frame, local map, journal insets, character record and setup windows, and HUD activity log, condition strip, companion, vitals, navigation and equipment frames now register their painted surfaces with the 2x RGBA compositor. Text, item art and live interface values still use the engine's existing native draw calls. Check mobile legibility, pressed states, nested popups and redraws during a phone playtest.

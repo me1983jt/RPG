@@ -1,4 +1,4 @@
-#include "maine/true-color-ui.h"
+#include "maine/painted-button.h"
 #include <cassert>
 int main(){
  using namespace maine;
@@ -76,4 +76,13 @@ int main(){
  hd_ui::forgetButton(7);
  assert(hd_ui::buttons.empty() && hd_ui::layers.at(6).cells.empty());
  hd_ui::clear(6);
+ // A floating HUD, plus companion slots and a modal, exceeds the old limit.
+ for (int owner = 10; owner < 23; ++owner)
+  assert(true_color_ui::panel(owner,8,8,0,0,8,8,native,8,true_color_ui::olive));
+ for (int owner = 10; owner < 23; ++owner) hd_ui::clear(owner);
+ std::vector<uint8_t> face(16,255);
+ const uint8_t caption[] = {1, 0, 0, 0, 0, 0};
+ const uint8_t background[] = {0, 0, 0, 0};
+ auto painted = fallout::maineArtworkPixels(2,2,caption,3,face,2,2,0,0,background);
+ assert(painted.size()==4 && painted[0].rgba[3]==0 && painted[1].rgba[3]==255);
 }

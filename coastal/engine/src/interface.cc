@@ -392,6 +392,8 @@ static void maineHudRenderCompanions()
         auto* pixels = windowGetBuffer(card.window);
         bufferFill(pixels, cardWidth, cardHeight, cardWidth, rgb(5, 4, 3));
         mainePaintIndexedArtwork(pixels, cardWidth, cardHeight, cardWidth, panel, 128, 132, 20, 20);
+        mainePanelArtwork(card.window, cardWidth, cardHeight, 0, 0, cardWidth, cardHeight,
+            pixels, cardWidth, panel, 128, 132, 20, 20);
 
         FrmImage sprite;
         if (sprite.lock(fid) && sprite.getWidth() > 0 && sprite.getHeight() > 0) {
@@ -492,8 +494,8 @@ static void maineHudRenderVitals(bool redraw)
     bufferFill(pixels, panelWidth, panelHeight, pitch, rgb(5, 4, 3));
     mainePaintIndexedArtwork(pixels, panelWidth, panelHeight, pitch, panel, 300, 148, 28, 20);
     if (!panel.empty()) {
-        ::maine::true_color_ui::artwork(gMaineVitalsWindow, panelWidth, panelHeight,
-            0, 0, panelWidth, panelHeight, pixels, pitch, panel);
+        mainePanelArtwork(gMaineVitalsWindow, panelWidth, panelHeight,
+            0, 0, panelWidth, panelHeight, pixels, pitch, panel, 300, 148, 28, 20);
     }
 
 
@@ -681,6 +683,8 @@ static void maineHudRefreshMap()
         return art;
     }();
     mainePaintIndexedArtwork(conditions, pitch, conditionsHeight, pitch, conditionsArt, 160, 104, 20, 16);
+    mainePanelArtwork(gMaineMinimapWindow, pitch, kHudMapHeight,
+        0, kHudMapSize, pitch, conditionsHeight, conditions, pitch, conditionsArt, 160, 104, 20, 16);
 
     int month, day, year;
     gameTimeGetDate(&month, &day, &year);
@@ -742,25 +746,30 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
     const bool stacked = !icon.empty() && Height >= 38 && fontGetLineHeight() <= Height - 32;
     const int labelX = (Width - fontGetStringWidth(label)) / 2;
     const int labelY = stacked ? Height - fontGetLineHeight() - 6 : (Height - fontGetLineHeight()) / 2;
+    static const auto context = [] {
+        std::vector<uint8_t> pixels(144 * 108 * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/context-action.rgba", pixels)) {
+            pixels.clear();
+        }
+        return pixels;
+    }();
+    ::maine::hd_ui::ButtonArtwork faces;
+    faces.owner = window;
+    faces.x = x;
+    faces.y = y;
+    faces.width = Width;
+    faces.height = Height;
+    std::array<uint8_t, Width * Height> background;
     for (int pressed = 0; pressed < 3; ++pressed) {
         auto* pixels = art[pressed].data();
         ::maine::material_ui::texture(pixels, Width, Width, Height, {0, 0, Width, Height}, colors, false, pressed == 1, false, pressed != 2);
-        if (contextFace && pressed == 0) {
-            static const auto context = [] {
-                std::vector<uint8_t> pixels(144 * 108 * 4);
-                if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/context-action.rgba", pixels)) {
-                    pixels.clear();
-                }
-                return pixels;
-            }();
-            if (!context.empty()) {
-                mainePaintIndexedArtwork(pixels, Width, Height, Width, context, 144, 108, 20, 16);
-            } else {
-                mainePaintButton(pixels, Width, Height, MaineButtonState::Normal);
-            }
+        const bool paintedContext = contextFace && pressed == 0 && !context.empty();
+        if (paintedContext) {
+            mainePaintIndexedArtwork(pixels, Width, Height, Width, context, 144, 108, 20, 16);
         } else {
             mainePaintButton(pixels, Width, Height, static_cast<MaineButtonState>(pressed));
         }
+        std::copy_n(pixels, Width * Height, background.data());
         if (contextFace && pressed == 0) {
             const int ruleWidth = Width - 30;
             bufferFill(pixels + (Height - 7) * Width + 15, ruleWidth, 2, Width, rgb(25, 17, 7));
@@ -778,12 +787,16 @@ static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt
             fontDrawText(pixels + y * Width + x, label, Width - x, Width,
                 pressed == 2 ? rgb(16, 17, 14) : rgb(31, 29, 22));
         }
+        faces.states[pressed] = paintedContext
+            ? maineArtworkPixels(Width, Height, pixels, Width, context, 144, 108, 20, 16, background.data())
+            : maineButtonPixels(Width, Height, static_cast<MaineButtonState>(pressed), pixels, background.data());
     }
     fontSetCurrent(oldFont);
 
     const int id = buttonCreate(window, x, y, Width, Height, -1, -1, -1, key, art[0].data(), art[1].data(), nullptr, 0);
     if (id != -1) {
         _win_register_button_disable(id, art[2].data(), art[2].data(), art[2].data());
+        ::maine::hd_ui::buttons.insert_or_assign(id, std::move(faces));
         buttonSetCallbacks(id, _gsound_med_butt_press, _gsound_med_butt_release);
     }
     return id;
@@ -1757,6 +1770,11 @@ static int interfaceBarRefreshMainAction()
 
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
+    ::maine::hd_ui::ButtonArtwork faces;
+    faces.owner = gInterfaceBarWindow;
+    faces.width = kEquipmentWidth;
+    faces.height = kEquipmentHeight;
+    std::array<uint8_t, kEquipmentWidth * kEquipmentHeight> background;
     for (int state = 0; state < 3; ++state) {
         auto* pixels = gEquipmentArt[state].data();
         const int shift = state == 1 ? 1 : 0;
@@ -1766,6 +1784,8 @@ static int interfaceBarRefreshMainAction()
         } else {
             mainePaintButton(pixels, kEquipmentWidth, kEquipmentHeight, static_cast<MaineButtonState>(state));
         }
+
+        std::copy_n(pixels, background.size(), background.data());
 
         const auto textColor = _colorTable[state == 2 ? ((17 << 10) | (17 << 5) | 14) : ((29 << 10) | (28 << 5) | 22)];
         const auto drawLabel = [&](int x, int y, const char* label) {
@@ -1785,8 +1805,14 @@ static int interfaceBarRefreshMainAction()
             snprintf(value, sizeof(value), "%d/%d", quantity, capacity);
             drawLabel(73, 46, value);
         }
+        faces.states[state] = state == 0 && !panel.empty()
+            ? maineArtworkPixels(kEquipmentWidth, kEquipmentHeight, pixels, kEquipmentWidth,
+                panel, 152, 108, 20, 16, background.data())
+            : maineButtonPixels(kEquipmentWidth, kEquipmentHeight,
+                static_cast<MaineButtonState>(state), pixels, background.data());
     }
     fontSetCurrent(oldFont);
+    ::maine::hd_ui::buttons.insert_or_assign(gSingleAttackButton, std::move(faces));
 
     if (equipped.isDisabled || !gInterfaceBarEnabled) {
         buttonDisable(gSingleAttackButton);

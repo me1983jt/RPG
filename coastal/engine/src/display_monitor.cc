@@ -156,6 +156,9 @@ int displayMonitorInit(int x, int availableWidth, int bottom)
         if (::maine::true_color_ui::readArtwork("maine/art/ui/panels/activity-log.rgba", panel)) {
             mainePaintIndexedArtwork(background, _intface_full_width, DISPLAY_MONITOR_HEIGHT,
                 _intface_full_width, panel, 400, 120, 38, 18);
+            mainePanelArtwork(gDisplayMonitorWindow, _intface_full_width, DISPLAY_MONITOR_HEIGHT,
+                0, 0, _intface_full_width, DISPLAY_MONITOR_HEIGHT, background, _intface_full_width,
+                panel, 400, 120, 38, 18);
         }
         blitBufferToBuffer(background, _intface_full_width, DISPLAY_MONITOR_HEIGHT,
             _intface_full_width, gDisplayMonitorBackgroundFrmData, _intface_full_width);

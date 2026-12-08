@@ -44,7 +44,7 @@ namespace fallout {
 #define AUTOMAP_PIPBOY_VIEW_X (238)
 #define AUTOMAP_PIPBOY_VIEW_Y (105)
 
-static void automapRenderInMapWindow(int window, int elevation, unsigned char* backgroundData, int flags);
+static void automapRenderInMapWindow(int window, int elevation, unsigned char* backgroundData, int flags, bool registerArtwork = false);
 static int automapSaveEntry(File* stream);
 static int automapLoadEntry(int map, int elevation);
 static int automapSaveHeader(File* stream);
@@ -904,7 +904,7 @@ void automapShow(bool isInGame, bool isUsingScanner)
         gAutomapFlags |= AUTOMAP_WITH_SCANNER;
     }
 
-    automapRenderInMapWindow(window, elevation, frmImages[AUTOMAP_FRM_BACKGROUND].getData(), gAutomapFlags);
+    automapRenderInMapWindow(window, elevation, frmImages[AUTOMAP_FRM_BACKGROUND].getData(), gAutomapFlags, true);
 
     bool isoWasEnabled = isoDisable();
     gameMouseSetCursor(MOUSE_CURSOR_ARROW);
@@ -1056,7 +1056,7 @@ void automapShow(bool isInGame, bool isUsingScanner)
 // Renders automap in Map window.
 //
 // 0x41BD1C
-static void automapRenderInMapWindow(int window, int elevation, unsigned char* backgroundData, int flags)
+static void automapRenderInMapWindow(int window, int elevation, unsigned char* backgroundData, int flags, bool registerArtwork)
 {
     const auto wallColor = _colorTable[(19 << 10) | (15 << 5) | 11];
     const auto sceneryColor = _colorTable[(12 << 10) | (13 << 5) | 8];
@@ -1075,6 +1075,9 @@ static void automapRenderInMapWindow(int window, int elevation, unsigned char* b
     unsigned char* windowBuffer = windowGetBuffer(window);
     blitBufferToBuffer(backgroundData, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT, AUTOMAP_WINDOW_WIDTH, windowBuffer, AUTOMAP_WINDOW_WIDTH);
     mainePaintWindow(windowBuffer, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT);
+    if (registerArtwork) {
+        maineWindowTrueColor(window, windowBuffer, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT);
+    }
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
     fontDrawText(windowBuffer + 414 * AUTOMAP_WINDOW_WIDTH + 350,

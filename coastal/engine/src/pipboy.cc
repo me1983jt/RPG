@@ -582,6 +582,15 @@ static int pipboyWindowInit(int intent)
         PIPBOY_WINDOW_CONTENT_VIEW_WIDTH, PIPBOY_WINDOW_CONTENT_VIEW_HEIGHT,
         PIPBOY_WINDOW_WIDTH, rgb(3, 4, 3));
     plate({242, 4, 386, 36});
+    // Register the inset materials after drawing their indexed counterparts.
+    const auto journalPanel = [&](int x, int y, int width, int height, ::maine::true_color_ui::RGB tint) {
+        ::maine::true_color_ui::panel(gPipboyWindow, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT,
+            x, y, width, height, gPipboyWindowBuffer + y * PIPBOY_WINDOW_WIDTH + x,
+            PIPBOY_WINDOW_WIDTH, tint);
+    };
+    journalPanel(12, 45, 224, 423, {48, 37, 29});
+    journalPanel(242, 4, 386, 36, {104, 75, 50});
+    journalPanel(242, 42, 386, 422, {39, 44, 31});
 
     pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
     pipboyDrawDate();

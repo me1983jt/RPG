@@ -125,19 +125,24 @@ int mainMenuWindowInit()
         return art;
     }();
     const bool showStore = !yorkStore.empty() && width <= 1024 && height <= 768;
-    // Two-column navigation keeps touch targets large even on short displays.
-    const int gap = 12;
-    const int panelWidth = showStore ? width * 3 / 5 : std::min(width - 32, 680);
-    const int panelX = showStore ? 16 : (width - panelWidth) / 2;
-    const int buttonWidth = (panelWidth - gap) / 2;
-    const int buttonHeight = std::max(24, std::min(100, (height - 120 - 2 * gap) / 3));
-    const int panelY = std::max(70, (height - (3 * buttonHeight + 2 * gap)) / 2);
-    auto buttonX = [&](int index) { return panelX + (index % 2) * (buttonWidth + gap); };
-    auto buttonY = [&](int index) { return panelY + (index / 2) * (buttonHeight + gap); };
-    const int storeWidth = std::min(396, width - panelX - panelWidth - 24);
+    // Leave the left side to the York artwork and stack the actions at right.
+    constexpr int gap = 7;
+    constexpr int header = 76;
+    constexpr int footer = 40;
+    const int panelWidth = showStore ? std::min(340, width * 2 / 5) : std::min(width - 32, 420);
+    const int panelX = showStore ? width - panelWidth - 24 : (width - panelWidth) / 2;
+    const int buttonWidth = panelWidth;
+    const int buttonHeight = std::clamp(
+        (height - header - footer - (MAIN_MENU_BUTTON_COUNT - 1) * gap) / MAIN_MENU_BUTTON_COUNT,
+        24, 64);
+    const int stackHeight = MAIN_MENU_BUTTON_COUNT * buttonHeight + (MAIN_MENU_BUTTON_COUNT - 1) * gap;
+    const int panelY = header + std::max(0, (height - header - footer - stackHeight) / 2);
+    constexpr std::array menuRows{4, 0, 1, 2, 3, 5};
+    const auto buttonY = [&](int index) { return panelY + menuRows[index] * (buttonHeight + gap); };
+    const int storeWidth = std::min(512, panelX - 40);
     const int storeHeight = storeWidth * 132 / 192;
-    const int storeX = width - storeWidth - 12;
-    const int storeY = (height - storeHeight) / 2;
+    const int storeX = (panelX - storeWidth) / 2;
+    const int storeY = panelY + (stackHeight - storeHeight) / 2;
     // Keep artwork in the gaps between buttons. Text drawn afterward remains
     // visible through the compositor's native-pixel comparison.
     if (width <= 1024 && height <= 768) {
@@ -145,7 +150,7 @@ int mainMenuWindowInit()
         for (int index = 0; index < MAIN_MENU_BUTTON_COUNT; ++index) {
             const int top = buttonY(index);
             for (int y = top; y < std::min(top + buttonHeight, height); ++y) {
-                std::fill_n(mask.data() + size_t(y) * width + buttonX(index), buttonWidth, uint8_t(0));
+                std::fill_n(mask.data() + size_t(y) * width + panelX, buttonWidth, uint8_t(0));
             }
         }
         if (!::maine::true_color_ui::loadArtwork(gMainMenuWindow, width, height,
@@ -167,37 +172,45 @@ int mainMenuWindowInit()
     fontSetCurrent(104);
     drawCentered("Maine Frozen Wasteland", 32, cream);
     fontSetCurrent(103);
-    const char* fallbackLabels[] = {"Intro", "New game", "Load game", "Options", "Credits", "Exit"};
+    constexpr const char* labels[] = {"Opening film", "Begin Journey", "Resume Journey", "Settings", "Credits", "Exit"};
     for (int index = 0; index < MAIN_MENU_BUTTON_COUNT; ++index) {
-        MessageListItem msg{};
-        msg.num = 9 + index;
-        const char* text = messageListGetItem(&gMiscMessageList, &msg) ? msg.text : fallbackLabels[index];
+        const char* text = labels[index];
         auto colors = metal;
         if (index == MAIN_MENU_BUTTON_NEW_GAME) {
             colors.olive = rgb(8, 9, 5);
             colors.oliveLight = rgb(12, 13, 8);
         }
         auto& art = gMainMenuButtonPixels[index];
+        ::maine::hd_ui::ButtonArtwork faces;
+        faces.owner = gMainMenuWindow;
+        faces.x = panelX;
+        faces.y = buttonY(index);
+        faces.width = buttonWidth;
+        faces.height = buttonHeight;
         for (int state = 0; state < 2; ++state) {
             art[state].resize(buttonWidth * buttonHeight);
             texture(art[state].data(), buttonWidth, buttonWidth, buttonHeight,
                 {0, 0, buttonWidth, buttonHeight}, colors, false, state != 0);
             mainePaintButton(art[state].data(), buttonWidth, buttonHeight,
                 state ? MaineButtonState::Pressed : MaineButtonState::Normal);
+            const auto background = art[state];
             const int tx = std::max(8, (buttonWidth - fontGetStringWidth(text)) / 2);
             const int ty = (buttonHeight - fontGetLineHeight()) / 2;
             if (ty >= 0) {
                 fontDrawText(art[state].data() + ty * buttonWidth + tx, text,
                     buttonWidth - tx - 8, buttonWidth, cream);
             }
+            faces.states[state] = maineButtonPixels(buttonWidth, buttonHeight,
+                static_cast<MaineButtonState>(state), art[state].data(), background.data());
         }
-        gMainMenuButtons[index] = buttonCreate(gMainMenuWindow, buttonX(index), buttonY(index),
+        gMainMenuButtons[index] = buttonCreate(gMainMenuWindow, panelX, buttonY(index),
             buttonWidth, buttonHeight, -1, -1, 1111, gMainMenuButtonKeyBindings[index],
             art[0].data(), art[1].data(), nullptr, 0);
         if (gMainMenuButtons[index] == -1) {
             fontSetCurrent(oldFont);
             return main_menu_fatal_error();
         }
+        ::maine::hd_ui::buttons.insert_or_assign(gMainMenuButtons[index], std::move(faces));
     }
 
     fontSetCurrent(100);

@@ -127,25 +127,47 @@ inline void mainePaintButton(unsigned char* pixels, int width, int height, Maine
     mainePaintIndexedArtwork(pixels, width, height, pitch ? pitch : width, image, 320, 80, 36, 16);
 }
 
-inline std::vector<::maine::hd_ui::Pixel> maineButtonPixels(int width, int height,
-    MaineButtonState state, const uint8_t* native, const uint8_t* background)
+inline std::vector<::maine::hd_ui::Pixel> maineArtworkPixels(
+    int width, int height, const uint8_t* native, int nativePitch,
+    const std::vector<uint8_t>& image, int sourceWidth, int sourceHeight,
+    int insetX, int insetY, const uint8_t* background = nullptr)
 {
-    const auto& image = maineButtonArtwork(state);
-    if (image.empty()) return {};
+    if (!native || width < 1 || height < 1 || width > 1024 || height > 768
+        || nativePitch < width || sourceWidth < 1 || sourceHeight < 1
+        || insetX < 0 || insetX > sourceWidth / 2 || insetY < 0 || insetY > sourceHeight / 2
+        || image.size() != static_cast<size_t>(sourceWidth) * sourceHeight * 4) return {};
     const int pitch = width * 2;
     std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 16);
     for (int y = 0; y < height * 2; ++y) {
-        const int sy = maineArtworkSample(y, height * 2, 80, 16);
+        const int sy = maineArtworkSample(y, height * 2, sourceHeight, insetY);
         for (int x = 0; x < pitch; ++x) {
             const int logical = y / 2 * width + x / 2;
-            if (native[logical] != background[logical]) continue;
-            const int sx = maineArtworkSample(x, pitch, 320, 36);
-            std::copy_n(image.data() + (sy * 320 + sx) * 4, 4, rgba.data() + (y * pitch + x) * 4);
+            if (background && native[y / 2 * nativePitch + x / 2] != background[logical]) continue;
+            const int sx = maineArtworkSample(x, pitch, sourceWidth, insetX);
+            std::copy_n(image.data() + (sy * sourceWidth + sx) * 4,
+                4, rgba.data() + (y * pitch + x) * 4);
         }
     }
     std::vector<::maine::hd_ui::Pixel> pixels;
-    ::maine::hd_ui::capture(rgba, width, height, native, width, pixels);
+    ::maine::hd_ui::capture(rgba, width, height, native, nativePitch, pixels);
     return pixels;
+}
+
+inline bool mainePanelArtwork(int owner, int windowWidth, int windowHeight,
+    int x, int y, int width, int height, const uint8_t* native, int pitch,
+    const std::vector<uint8_t>& image, int sourceWidth, int sourceHeight,
+    int insetX, int insetY)
+{
+    auto pixels = maineArtworkPixels(width, height, native, pitch,
+        image, sourceWidth, sourceHeight, insetX, insetY);
+    return ::maine::hd_ui::put(owner, windowWidth, windowHeight, x, y, width, height, pixels);
+}
+
+inline std::vector<::maine::hd_ui::Pixel> maineButtonPixels(int width, int height,
+    MaineButtonState state, const uint8_t* native, const uint8_t* background)
+{
+    return maineArtworkPixels(width, height, native, width, maineButtonArtwork(state),
+        320, 80, 36, 16, background);
 }
 
 } // namespace fallout

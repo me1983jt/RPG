@@ -56,7 +56,9 @@ inline void eraseRect(int owner,int x,int y,int w,int h){
 }
 inline bool put(int owner,int ww,int wh,int x,int y,int w,int h,const std::vector<Pixel>& pixels) {
  if(owner<0||ww<1||wh<1||ww>1024||wh>768||x<0||y<0||w<1||h<1||w>ww-x||h>wh-y||pixels.size()!=size_t(w)*h)return false;
- if(layers.size()>=8 && !layers.count(owner))return false;
+ // The split HUD can own ten windows before companions, menus and modals.
+ constexpr size_t maxOwners = 24;
+ if(layers.size()>=maxOwners && !layers.count(owner))return false;
  auto& l=layers[owner];if(l.width!=ww||l.height!=wh){l.cells.clear();l.width=ww;l.height=wh;}
  for(int j=0;j<h;j++)for(int i=0;i<w;i++){size_t k=size_t(y+j)*ww+x+i;const auto& p=pixels[size_t(j)*w+i];if(p.rgba[3]||p.rgba[7]||p.rgba[11]||p.rgba[15])l.cells[k]=p;else l.cells.erase(k);}
  return true;
