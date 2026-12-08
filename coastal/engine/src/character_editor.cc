@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 67038)
+Total output lines: 7385
+
 #include "maine/hd-ui-art.h"
 #include "character_editor.h"
 
@@ -249,7 +252,6 @@ static void characterEditorDrawDerivedStats();
 static void characterEditorDrawSkills(int a1);
 static void characterEditorDrawCard();
 static int characterEditorEditName();
-static void _PrintName(unsigned char* buf, int pitch);
 static int characterEditorEditAge();
 static void characterEditorEditGender();
 static void characterEditorAdjustPrimaryStat(int eventCode);
@@ -3568,630 +3570,95 @@ static void characterEditorDrawCard()
                 break;
             case 8:
                 description = pcStatGetDescription(PC_STAT_EXPERIENCE);
-                title = pcStatGetName(PC_STAT_EXPERIENCE);
-                characterEditorDrawCardWithOptions(8, title, nullptr, description);
-                break;
-            case 9:
-                // Next Level
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 123);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 122);
-                characterEditorDrawCardWithOptions(9, title, nullptr, description);
-                break;
-            }
-        }
-    } else if ((characterEditorSelectedItem >= 10 && characterEditorSelectedItem < 43) || (characterEditorSelectedItem >= 82 && characterEditorSelectedItem < 98)) {
-        characterEditorDrawCardWithOptions(gCharacterEditorFolderCardFrmId, gCharacterEditorFolderCardTitle, gCharacterEditorFolderCardSubtitle, gCharacterEditorFolderCardDescription);
-    } else if (characterEditorSelectedItem >= 43 && characterEditorSelectedItem < 51) {
-        switch (characterEditorSelectedItem) {
-        case EDITOR_HIT_POINTS:
-            description = statGetDescription(STAT_MAXIMUM_HIT_POINTS);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 300);
-            graphicId = statGetFrmId(STAT_MAXIMUM_HIT_POINTS);
-            characterEditorDrawCardWithOptions(graphicId, title, nullptr, description);
-            break;
-        case EDITOR_POISONED:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 400);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 312);
-            characterEditorDrawCardWithOptions(11, title, nullptr, description);
-            break;
-        case EDITOR_RADIATED:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 401);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 313);
-            characterEditorDrawCardWithOptions(12, title, nullptr, description);
-            break;
-        case EDITOR_EYE_DAMAGE:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 402);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 314);
-            characterEditorDrawCardWithOptions(13, title, nullptr, description);
-            break;
-        case EDITOR_CRIPPLED_RIGHT_ARM:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 403);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 315);
-            characterEditorDrawCardWithOptions(14, title, nullptr, description);
-            break;
-        case EDITOR_CRIPPLED_LEFT_ARM:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 404);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 316);
-            characterEditorDrawCardWithOptions(15, title, nullptr, description);
-            break;
-        case EDITOR_CRIPPLED_RIGHT_LEG:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 405);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 317);
-            characterEditorDrawCardWithOptions(16, title, nullptr, description);
-            break;
-        case EDITOR_CRIPPLED_LEFT_LEG:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 406);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 318);
-            characterEditorDrawCardWithOptions(17, title, nullptr, description);
-            break;
-        }
-    } else if (characterEditorSelectedItem >= EDITOR_FIRST_DERIVED_STAT && characterEditorSelectedItem < 61) {
-        int derivedStatIndex = characterEditorSelectedItem - 51;
-        int stat = gCharacterEditorDerivedStatsMap[derivedStatIndex];
-        description = statGetDescription(stat);
-        title = statGetName(stat);
-        graphicId = gCharacterEditorDerivedStatFrmIds[derivedStatIndex];
-        characterEditorDrawCardWithOptions(graphicId, title, nullptr, description);
-    } else if (characterEditorSelectedItem >= EDITOR_FIRST_SKILL && characterEditorSelectedItem < 79) {
-        int skill = characterEditorSelectedItem - 61;
-        const char* attributesDescription = skillGetAttributes(skill);
-
-        char formatted[150]; // TODO: Size is probably wrong.
-        const char* base = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 137);
-        int defaultValue = skillGetDefaultValue(skill);
-        snprintf(formatted, sizeof(formatted), "%s %d%% %s", base, defaultValue, attributesDescription);
-
-        graphicId = skillGetFrmId(skill);
-        title = skillGetName(skill);
-        description = skillGetDescription(skill);
-        characterEditorDrawCardWithOptions(graphicId, title, formatted, description);
-    } else if (characterEditorSelectedItem >= 79 && characterEditorSelectedItem < 82) {
-        switch (characterEditorSelectedItem) {
-        case EDITOR_TAG_SKILL:
-            if (gCharacterEditorIsCreationMode) {
-                // Tag Skill
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 145);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 144);
-                characterEditorDrawCardWithOptions(27, title, nullptr, description);
-            } else {
-                // Skill Points
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 131);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 130);
-                characterEditorDrawCardWithOptions(27, title, nullptr, description);
-            }
-            break;
-        case EDITOR_SKILLS:
-            // Skills
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 151);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 150);
-            characterEditorDrawCardWithOptions(27, title, nullptr, description);
-            break;
-        case EDITOR_OPTIONAL_TRAITS:
-            // Optional Traits
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 147);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 146);
-            characterEditorDrawCardWithOptions(27, title, nullptr, description);
-            break;
-        }
+                title = pcStatGetName(PC_STAT_…2038 tokens truncated…name, 11, 29, 64, _colorTable[32308], fieldColor, 0) != -1 && name[0]) {
+        dudeSetName(name);
+        characterEditorDrawName();
     }
-}
-
-// 0x436C4C
-static int characterEditorEditName()
-{
-    char* text;
-
-    int windowWidth = _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth();
-    int windowHeight = _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getHeight();
-
-    int nameWindowX = (screenGetWidth() - EDITOR_WINDOW_WIDTH) / 2 + 17;
-    int nameWindowY = (screenGetHeight() - EDITOR_WINDOW_HEIGHT) / 2;
-    int win = windowCreate(nameWindowX, nameWindowY, windowWidth, windowHeight, 256, WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
-    if (win == -1) {
-        return -1;
-    }
-
-    unsigned char* windowBuf = windowGetBuffer(win);
-
-    // Copy background
-    memcpy(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getData(), windowWidth * windowHeight);
-    mainePaintWindow(windowBuf, windowWidth, windowHeight, true);
-    maineWindowTrueColor(win, windowBuf, windowWidth, windowHeight, true);
-
-    blitBufferToBufferTrans(
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getWidth(),
-        windowBuf + windowWidth * 13 + 13,
-        windowWidth);
-    blitBufferToBufferTrans(_editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
-        windowBuf + windowWidth * 40 + 13,
-        windowWidth);
-
-    fontSetCurrent(103);
-
-    text = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 100);
-    fontDrawText(windowBuf + windowWidth * 44 + 50, text, windowWidth, windowWidth, _colorTable[18979]);
-
-    int doneBtn = buttonCreate(win,
-        26,
-        44,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        500,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (doneBtn != -1) {
-        buttonSetCallbacks(doneBtn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    windowRefresh(win);
-
-    fontSetCurrent(101);
-
-    char name[64];
-    strcpy(name, critterGetName(gDude));
-
-    if (strcmp(name, "None") == 0) {
-        name[0] = '\0';
-    }
-
-    // NOTE: I don't understand the nameCopy, not sure what it is used for. It's
-    // definitely there, but I just don' get it.
-    char nameCopy[64];
-    strcpy(nameCopy, name);
-
-    if (_get_input_str(win, 500, nameCopy, 11, 23, 19, _colorTable[992], 100, 0) != -1) {
-        if (nameCopy[0] != '\0') {
-            dudeSetName(nameCopy);
-            characterEditorDrawName();
-            windowDestroy(win);
-            return 0;
-        }
-    }
-
-    // NOTE: original code is a bit different, the following chunk of code written two times.
-
-    fontSetCurrent(101);
-    blitBufferToBuffer(_editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_NAME_BOX].getWidth(),
-        windowBuf + _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth() * 13 + 13,
-        _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth());
-
-    _PrintName(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth());
-
-    strcpy(nameCopy, name);
-
+    fontSetCurrent(oldFont);
     windowDestroy(win);
-
     return 0;
 }
 
-// 0x436F70
-static void _PrintName(unsigned char* buf, int pitch)
+static bool characterEditorChooseIdentityValue(const char* title, int value, int first, int last,
+    const char* const* labels, int* chosen)
 {
-    char str[64];
-    char* v4;
+    const int win = characterEditorIdentityPrompt(title);
+    if (win == -1) return false;
 
-    memcpy(str, byte_431D93, 64);
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    MaineMenuButtonArt leftArt;
+    MaineMenuButtonArt rightArt;
+    MaineMenuButtonArt applyArt;
+    MaineMenuButtonArt cancelArt;
+    maineMenuButton(win, {20, 53, 84, 42}, labels ? labels[0] : "Younger", 501, leftArt);
+    maineMenuButton(win, {256, 53, 84, 42}, labels ? labels[1] : "Older", 502, rightArt);
+    maineMenuButton(win, {20, 106, 155, 42}, "Apply", 500, applyArt);
+    maineMenuButton(win, {185, 106, 155, 42}, "Cancel", KEY_ESCAPE, cancelArt);
 
-    fontSetCurrent(101);
+    bool accepted = false;
+    bool redraw = true;
+    while (!_game_user_wants_to_quit) {
+        sharedFpsLimiter.mark();
+        if (redraw) {
+            auto* pixels = windowGetBuffer(win);
+            bufferFill(pixels + 53 * kIdentityWidth + 112, 136, 42, kIdentityWidth, _colorTable[4227]);
+            char number[16];
+            snprintf(number, sizeof(number), "%d", value);
+            const char* text = labels ? labels[value - first] : number;
+            const int x = 180 - fontGetStringWidth(text) / 2;
+            fontDrawText(pixels + 65 * kIdentityWidth + x, text, 248 - x, kIdentityWidth, _colorTable[32308]);
+            windowRefresh(win);
+            redraw = false;
+        }
+        const int key = inputGetInput();
+        if (key == KEY_ESCAPE) break;
+        if (key == KEY_RETURN || key == 500) {
+            accepted = true;
+            break;
+        }
+        const int previous = value;
+        if (key == 501) value = labels ? first : std::max(first, value - 1);
+        if (key == 502) value = labels ? last : std::min(last, value + 1);
+        if (key == KEY_ARROW_LEFT || key == KEY_ARROW_RIGHT) {
+            value = labels ? (value == first ? last : first)
+                           : std::clamp(value + (key == KEY_ARROW_LEFT ? -1 : 1), first, last);
+        }
+        if (!labels && (key == KEY_PLUS || key == KEY_UPPERCASE_N || key == KEY_ARROW_UP)) value = std::min(last, value + 1);
+        if (!labels && (key == KEY_MINUS || key == KEY_UPPERCASE_J || key == KEY_ARROW_DOWN)) value = std::max(first, value - 1);
+        redraw = previous != value;
+        renderPresent();
+        sharedFpsLimiter.throttle();
+    }
 
-    v4 = critterGetName(gDude);
-
-    // TODO: Check.
-    strcpy(str, v4);
-
-    fontDrawText(buf + 19 * pitch + 21, str, pitch, pitch, _colorTable[992]);
+    fontSetCurrent(oldFont);
+    windowDestroy(win);
+    if (accepted) *chosen = value;
+    return accepted;
 }
 
-// 0x436FEC
 static int characterEditorEditAge()
 {
-    int win;
-    unsigned char* windowBuf;
-    int windowWidth;
-    int windowHeight;
-    const char* messageListItemText;
-    int previousAge;
-    int age;
-    int doneBtn;
-    int prevBtn;
-    int nextBtn;
-    int keyCode;
-    int change;
-    int flags;
-
-    int savedAge = critterGetStat(gDude, STAT_AGE);
-
-    windowWidth = _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth();
-    windowHeight = _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getHeight();
-
-    int ageWindowX = (screenGetWidth() - EDITOR_WINDOW_WIDTH) / 2 + _editorFrmImages[EDITOR_GRAPHIC_NAME_ON].getWidth() + 9;
-    int ageWindowY = (screenGetHeight() - EDITOR_WINDOW_HEIGHT) / 2;
-    win = windowCreate(ageWindowX, ageWindowY, windowWidth, windowHeight, 256, WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
-    if (win == -1) {
-        return -1;
+    int age = critterGetStat(gDude, STAT_AGE);
+    if (characterEditorChooseIdentityValue("Age", age, 16, 35, nullptr, &age)) {
+        critterSetBaseStat(gDude, STAT_AGE, age);
+        characterEditorDrawAge();
+        characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
+        characterEditorDrawDerivedStats();
     }
-
-    windowBuf = windowGetBuffer(win);
-
-    memcpy(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getData(), windowWidth * windowHeight);
-    mainePaintWindow(windowBuf, windowWidth, windowHeight, true);
-    maineWindowTrueColor(win, windowBuf, windowWidth, windowHeight, true);
-
-    blitBufferToBufferTrans(
-        _editorFrmImages[EDITOR_GRAPHIC_AGE_BOX].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_AGE_BOX].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_AGE_BOX].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_AGE_BOX].getWidth(),
-        windowBuf + windowWidth * 7 + 8,
-        windowWidth);
-    blitBufferToBufferTrans(
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
-        windowBuf + windowWidth * 40 + 13,
-        _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth());
-
-    fontSetCurrent(103);
-
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 100);
-    fontDrawText(windowBuf + windowWidth * 44 + 50, messageListItemText, windowWidth, windowWidth, _colorTable[18979]);
-
-    age = critterGetStat(gDude, STAT_AGE);
-    characterEditorDrawBigNumber(55, 10, 0, age, 0, win);
-
-    doneBtn = buttonCreate(win,
-        26,
-        44,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        500,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (doneBtn != -1) {
-        buttonSetCallbacks(doneBtn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    nextBtn = buttonCreate(win,
-        105,
-        13,
-        _editorFrmImages[EDITOR_GRAPHIC_LEFT_ARROW_DOWN].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LEFT_ARROW_DOWN].getHeight(),
-        -1,
-        503,
-        501,
-        503,
-        _editorFrmImages[EDITOR_GRAPHIC_RIGHT_ARROW_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_RIGHT_ARROW_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (nextBtn != -1) {
-        buttonSetCallbacks(nextBtn, _gsound_med_butt_press, nullptr);
-    }
-
-    prevBtn = buttonCreate(win,
-        19,
-        13,
-        _editorFrmImages[EDITOR_GRAPHIC_RIGHT_ARROW_DOWN].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_RIGHT_ARROW_DOWN].getHeight(),
-        -1,
-        504,
-        502,
-        504,
-        _editorFrmImages[EDITOR_GRAPHIC_LEFT_ARROW_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LEFT_ARROW_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (prevBtn != -1) {
-        buttonSetCallbacks(prevBtn, _gsound_med_butt_press, nullptr);
-    }
-
-    while (true) {
-        sharedFpsLimiter.mark();
-
-        _frame_time = getTicks();
-        change = 0;
-        flags = 0;
-        int v32 = 0;
-
-        keyCode = inputGetInput();
-
-        if (keyCode == KEY_RETURN || keyCode == 500) {
-            if (keyCode != 500) {
-                soundPlayFile("ib1p1xx1");
-            }
-
-            windowDestroy(win);
-            return 0;
-        } else if (keyCode == KEY_ESCAPE || _game_user_wants_to_quit != 0) {
-            break;
-        } else if (keyCode == 501) {
-            age = critterGetStat(gDude, STAT_AGE);
-            if (age < 35) {
-                change = 1;
-            }
-        } else if (keyCode == 502) {
-            age = critterGetStat(gDude, STAT_AGE);
-            if (age > 16) {
-                change = -1;
-            }
-        } else if (keyCode == KEY_PLUS || keyCode == KEY_UPPERCASE_N || keyCode == KEY_ARROW_UP) {
-            previousAge = critterGetStat(gDude, STAT_AGE);
-            if (previousAge < 35) {
-                flags = ANIMATE;
-                if (critterIncBaseStat(gDude, STAT_AGE) != 0) {
-                    flags = 0;
-                }
-                age = critterGetStat(gDude, STAT_AGE);
-                characterEditorDrawBigNumber(55, 10, flags, age, previousAge, win);
-            }
-        } else if (keyCode == KEY_MINUS || keyCode == KEY_UPPERCASE_J || keyCode == KEY_ARROW_DOWN) {
-            previousAge = critterGetStat(gDude, STAT_AGE);
-            if (previousAge > 16) {
-                flags = ANIMATE;
-                if (critterDecBaseStat(gDude, STAT_AGE) != 0) {
-                    flags = 0;
-                }
-                age = critterGetStat(gDude, STAT_AGE);
-
-                characterEditorDrawBigNumber(55, 10, flags, age, previousAge, win);
-            }
-        }
-
-        if (flags == ANIMATE) {
-            characterEditorDrawAge();
-            characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
-            characterEditorDrawDerivedStats();
-            windowRefresh(gCharacterEditorWindow);
-            windowRefresh(win);
-        }
-
-        if (change != 0) {
-            int v33 = 0;
-
-            _repFtime = 4;
-
-            while (true) {
-                sharedFpsLimiter.mark();
-
-                _frame_time = getTicks();
-
-                v33++;
-
-                if ((!v32 && v33 == 1) || (v32 && v33 > dbl_50170B)) {
-                    v32 = true;
-
-                    if (v33 > dbl_50170B) {
-                        _repFtime++;
-                        if (_repFtime > 24) {
-                            _repFtime = 24;
-                        }
-                    }
-
-                    flags = ANIMATE;
-                    previousAge = critterGetStat(gDude, STAT_AGE);
-
-                    if (change == 1) {
-                        if (previousAge < 35) {
-                            if (critterIncBaseStat(gDude, STAT_AGE) != 0) {
-                                flags = 0;
-                            }
-                        }
-                    } else {
-                        if (previousAge >= 16) {
-                            if (critterDecBaseStat(gDude, STAT_AGE) != 0) {
-                                flags = 0;
-                            }
-                        }
-                    }
-
-                    age = critterGetStat(gDude, STAT_AGE);
-                    characterEditorDrawBigNumber(55, 10, flags, age, previousAge, win);
-                    if (flags == ANIMATE) {
-                        characterEditorDrawAge();
-                        characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
-                        characterEditorDrawDerivedStats();
-                        windowRefresh(gCharacterEditorWindow);
-                        windowRefresh(win);
-                    }
-                }
-
-                if (v33 > dbl_50170B) {
-                    delay_ms(1000 / _repFtime - (getTicks() - _frame_time));
-                } else {
-                    delay_ms(1000 / 24 - (getTicks() - _frame_time));
-                }
-
-                keyCode = inputGetInput();
-                if (keyCode == 503 || keyCode == 504 || _game_user_wants_to_quit != 0) {
-                    break;
-                }
-
-                renderPresent();
-                sharedFpsLimiter.throttle();
-            }
-        } else {
-            windowRefresh(win);
-
-            delay_ms(1000 / 24 - (getTicks() - _frame_time));
-        }
-
-        renderPresent();
-        sharedFpsLimiter.throttle();
-    }
-
-    critterSetBaseStat(gDude, STAT_AGE, savedAge);
-    characterEditorDrawAge();
-    characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
-    characterEditorDrawDerivedStats();
-    windowRefresh(gCharacterEditorWindow);
-    windowRefresh(win);
-    windowDestroy(win);
     return 0;
 }
 
-// 0x437664
 static void characterEditorEditGender()
 {
-    char* text;
-
-    int windowWidth = _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getWidth();
-    int windowHeight = _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getHeight();
-
-    int genderWindowX = (screenGetWidth() - EDITOR_WINDOW_WIDTH) / 2 + 9
-        + _editorFrmImages[EDITOR_GRAPHIC_NAME_ON].getWidth()
-        + _editorFrmImages[EDITOR_GRAPHIC_AGE_ON].getWidth();
-    int genderWindowY = (screenGetHeight() - EDITOR_WINDOW_HEIGHT) / 2;
-    int win = windowCreate(genderWindowX, genderWindowY, windowWidth, windowHeight, 256, WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
-
-    if (win == -1) {
-        return;
+    const char* labels[] = {"Male", "Female"};
+    int gender = std::clamp(critterGetStat(gDude, STAT_GENDER), 0, 1);
+    if (characterEditorChooseIdentityValue("Gender", gender, 0, 1, labels, &gender)) {
+        critterSetBaseStat(gDude, STAT_GENDER, gender);
+        characterEditorDrawGender();
+        characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
+        characterEditorDrawDerivedStats();
     }
-
-    unsigned char* windowBuf = windowGetBuffer(win);
-
-    // Copy background
-    memcpy(windowBuf, _editorFrmImages[EDITOR_GRAPHIC_CHARWIN].getData(), windowWidth * windowHeight);
-    mainePaintWindow(windowBuf, windowWidth, windowHeight, true);
-    maineWindowTrueColor(win, windowBuf, windowWidth, windowHeight, true);
-
-    blitBufferToBufferTrans(_editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_DONE_BOX].getWidth(),
-        windowBuf + windowWidth * 44 + 15,
-        windowWidth);
-
-    fontSetCurrent(103);
-
-    text = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 100);
-    fontDrawText(windowBuf + windowWidth * 48 + 52, text, windowWidth, windowWidth, _colorTable[18979]);
-
-    int doneBtn = buttonCreate(win,
-        28,
-        48,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        500,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (doneBtn != -1) {
-        buttonSetCallbacks(doneBtn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    int btns[2];
-    btns[0] = buttonCreate(win,
-        22,
-        2,
-        _editorFrmImages[EDITOR_GRAPHIC_MALE_ON].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_MALE_ON].getHeight(),
-        -1,
-        -1,
-        501,
-        -1,
-        _editorFrmImages[EDITOR_GRAPHIC_MALE_OFF].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_MALE_ON].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT | BUTTON_FLAG_0x04 | BUTTON_FLAG_0x02 | BUTTON_FLAG_0x01);
-    if (btns[0] != -1) {
-        buttonSetCallbacks(doneBtn, _gsound_red_butt_press, nullptr);
-    }
-
-    btns[1] = buttonCreate(win,
-        71,
-        3,
-        _editorFrmImages[EDITOR_GRAPHIC_FEMALE_ON].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_FEMALE_ON].getHeight(),
-        -1,
-        -1,
-        502,
-        -1,
-        _editorFrmImages[EDITOR_GRAPHIC_FEMALE_OFF].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_FEMALE_ON].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT | BUTTON_FLAG_0x04 | BUTTON_FLAG_0x02 | BUTTON_FLAG_0x01);
-    if (btns[1] != -1) {
-        _win_group_radio_buttons(2, btns);
-        buttonSetCallbacks(doneBtn, _gsound_red_butt_press, nullptr);
-    }
-
-    int savedGender = critterGetStat(gDude, STAT_GENDER);
-    _win_set_button_rest_state(btns[savedGender], 1, 0);
-
-    while (true) {
-        sharedFpsLimiter.mark();
-
-        _frame_time = getTicks();
-
-        int eventCode = inputGetInput();
-
-        if (eventCode == KEY_RETURN || eventCode == 500) {
-            if (eventCode == KEY_RETURN) {
-                soundPlayFile("ib1p1xx1");
-            }
-            break;
-        }
-
-        if (eventCode == KEY_ESCAPE || _game_user_wants_to_quit != 0) {
-            critterSetBaseStat(gDude, STAT_GENDER, savedGender);
-            characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
-            characterEditorDrawDerivedStats();
-            windowRefresh(gCharacterEditorWindow);
-            break;
-        }
-
-        switch (eventCode) {
-        case KEY_ARROW_LEFT:
-        case KEY_ARROW_RIGHT:
-            if (1) {
-                bool wasMale = _win_button_down(btns[0]);
-                _win_set_button_rest_state(btns[0], !wasMale, 1);
-                _win_set_button_rest_state(btns[1], wasMale, 1);
-            }
-            break;
-        case 501:
-        case 502:
-            // TODO: Original code is slightly different.
-            critterSetBaseStat(gDude, STAT_GENDER, eventCode - 501);
-            characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
-            characterEditorDrawDerivedStats();
-            break;
-        }
-
-        windowRefresh(win);
-
-        delay_ms(41 - (getTicks() - _frame_time));
-
-        renderPresent();
-        sharedFpsLimiter.throttle();
-    }
-
-    characterEditorDrawGender();
-    windowDestroy(win);
 }
 
 // 0x4379BC
