@@ -226,7 +226,7 @@ void maineRecordLead(int pid)
     };
     if (pid == 16777710 && mapGetCurrentMap() == 181) {
         if (deliveryState() == DeliveryNew) {
-            const char* body[] = {"Jordan Ames: My supplies are overdue. Could you check with Quinn at the road exit?"};
+            const char* body[] = {"Jordan Ames: That damn cart was due before noon. Find Quinn at the road exit and ask what's holding it up."};
             if (showDialogBox("Overdue Delivery", body, 1, 0, 0, _colorTable[32308], nullptr,
                     _colorTable[32308], DIALOG_BOX_YES_NO) == 1 && !_game_user_wants_to_quit) {
                 setDelivery(CheckRoad);
@@ -240,8 +240,8 @@ void maineRecordLead(int pid)
                 if (itemAdd(gDude, money, reward) == 0) {
                     setDelivery(DeliveryPaid);
                     if (pinnedLead() == deliveryPin) togglePin(deliveryPin);
-                    notify(reward == 30 ? "Jordan Ames: Thanks for the report. Here are 30 caps. The shop is open."
-                                        : "Jordan Ames: You got the supplies moving. Here are 50 caps. The shop is open.");
+                    notify(reward == 30 ? "Jordan Ames: Crates are dry? Good. Here's 30 caps. I'll send a cart. Shop's open if you need anything."
+                                        : "Jordan Ames: You got the supplies moving. That's worth 50 caps. Shop's open if you need anything.");
                 } else {
                     objectDestroy(money, nullptr);
                 }
@@ -252,8 +252,8 @@ void maineRecordLead(int pid)
         const char* offer = job == 0 ? "Repair the cart axle?"
             : job == 4 ? "Arrange a replacement load with the roadside broker?"
             : job == 3 ? "Show Quinn a sheltered route around the ice?" : nullptr;
-        const char* body[] = {"Quinn Ames: The cart broke down where the road iced over.",
-            offer ? offer : "Tell Jordan what happened so a crew can collect it."};
+        const char* body[] = {"Quinn Ames: Axle snapped on the ice. Damn near lost the whole load in the ditch.",
+            offer ? offer : "Tell Jordan the crates are dry. We'll need another cart before dark."};
         const int choice = showDialogBox("York road exit", body, 2, 0, 0, _colorTable[32308],
             nullptr, _colorTable[32308], offer ? DIALOG_BOX_YES_NO : 0);
         if (choice >= 0 && !_game_user_wants_to_quit) {
