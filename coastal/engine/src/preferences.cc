@@ -1043,13 +1043,17 @@ static int preferencesWindowInit()
     plate({10, 43, 185, 375});
     plate({197, 43, 176, 375});
     plate({375, 43, 255, 375});
-    plate({10, 420, 620, 55});
+    plate({10, 430, 620, 45});
     memcpy(gPreferencesWindowBuffer, gPreferencesPanelBackground, sizeof(gPreferencesPanelBackground));
 
-    fontSetCurrent(104);
-
-    messageItemText = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, 100);
-    fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * 10 + 74, messageItemText, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+    fontSetCurrent(103);
+    const auto sectionTitle = [&](int x, int width, const char* title) {
+        fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * 20 + x,
+            title, width, PREFERENCES_WINDOW_WIDTH, rgb(30, 27, 21));
+    };
+    sectionTitle(22, 171, "Gameplay");
+    sectionTitle(206, 160, "Interface");
+    sectionTitle(502, 118, "Audio / Controls");
 
     fontSetCurrent(103);
 
@@ -1087,9 +1091,9 @@ static int preferencesWindowInit()
 
         if (i >= FIRST_RANGE_PREF) {
             x = 384;
-            y = gPreferenceDescriptions[i].knobY - 12;
+            y = gPreferenceDescriptions[i].knobY - 9;
             width = 240;
-            height = 23;
+            height = 29;
             mouseEnterEventCode = 526;
             mouseExitEventCode = 526;
             mouseDownEventCode = 505 + i;
@@ -1141,7 +1145,7 @@ static int preferencesWindowInit()
     constexpr int messageIds[] = {120, 4, 121};
     constexpr int events[] = {527, 504, 528};
     for (int index = 0; index < 3; ++index) {
-        maineMenuButton(gPreferencesWindow, {16 + index * 120, 435, 112, 38},
+        maineMenuButton(gPreferencesWindow, {16 + index * 206, 431, 196, 44},
             getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, messageIds[index]),
             events[index], footerArt[index]);
     }

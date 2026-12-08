@@ -33,14 +33,6 @@ namespace fallout {
 
 #define OPTIONS_WINDOW_BUTTONS_COUNT (10)
 
-typedef enum PauseWindowFrm {
-    PAUSE_WINDOW_FRM_BACKGROUND,
-    PAUSE_WINDOW_FRM_DONE_BOX,
-    PAUSE_WINDOW_FRM_LITTLE_RED_BUTTON_UP,
-    PAUSE_WINDOW_FRM_LITTLE_RED_BUTTON_DOWN,
-    PAUSE_WINDOW_FRM_COUNT,
-} PauseWindowFrm;
-
 typedef enum OptionsWindowFrm {
     OPTIONS_WINDOW_FRM_BACKGROUND,
     OPTIONS_WINDOW_FRM_BUTTON_ON,
@@ -51,14 +43,6 @@ typedef enum OptionsWindowFrm {
 static int optionsWindowInit();
 static int optionsWindowFree();
 static void _ShadeScreen(bool a1);
-
-// 0x48FC0C
-static const int gPauseWindowFrmIds[PAUSE_WINDOW_FRM_COUNT] = {
-    208, // charwin.frm - character editor
-    209, // donebox.frm - character editor
-    8, // lilredup.frm - little red button up
-    9, // lilreddn.frm - little red button down
-};
 
 // 0x5197C0
 static const int gOptionsWindowFrmIds[OPTIONS_WINDOW_FRM_COUNT] = {
@@ -411,75 +395,26 @@ int showPause(bool a1)
     gameMouseSetCursor(MOUSE_CURSOR_ARROW);
     _ShadeScreen(a1);
 
-    FrmImage frmImages[PAUSE_WINDOW_FRM_COUNT];
-    for (int index = 0; index < PAUSE_WINDOW_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gPauseWindowFrmIds[index], 0, 0, 0);
-        if (!frmImages[index].lock(fid)) {
-            debugPrint("\n** Error loading pause window graphics! **\n");
-            return -1;
-        }
-    }
-
-    if (!messageListInit(&gPreferencesMessageList)) {
-        // FIXME: Leaking graphics.
-        return -1;
-    }
-
-    char path[COMPAT_MAX_PATH];
-    snprintf(path, sizeof(path), "%s%s", asc_5186C8, "options.msg");
-    if (!messageListLoad(&gPreferencesMessageList, path)) {
-        // FIXME: Leaking graphics.
-        return -1;
-    }
-
-    int pauseWindowX = (screenGetWidth() - frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getWidth()) / 2;
-    int pauseWindowY = (screenGetHeight() - frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getHeight()) / 2;
-
-    if (a1) {
-        pauseWindowX -= 65;
-        pauseWindowY -= 24;
-    } else {
-        pauseWindowY -= 54;
-    }
-
-    int window = windowCreate(pauseWindowX,
-        pauseWindowY,
-        frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getWidth(),
-        frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getHeight(),
-        256,
-        WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
-    if (window == -1) {
-        messageListFree(&gPreferencesMessageList);
-
-        debugPrint("\n** Error opening pause window! **\n");
-        return -1;
-    }
-
-    unsigned char* windowBuffer = windowGetBuffer(window);
-    memcpy(windowBuffer,
-        frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getData(),
-        frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getWidth() * frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getHeight());
-
-    gOptionsWindowOldFont = fontGetCurrent();
-    fontSetCurrent(104);
-
-    const int width = frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getWidth();
-    const int height = frmImages[PAUSE_WINDOW_FRM_BACKGROUND].getHeight();
-    mainePaintWindow(windowBuffer, width, height, true);
-    maineWindowTrueColor(window, windowBuffer, width, height, true);
-    const char* title = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, 301);
-    const int titleX = std::max(6, (width - fontGetStringWidth(title)) / 2);
-    fontDrawText(windowBuffer + width * 10 + titleX, title, width - titleX - 6,
-        width, _colorTable[(30 << 10) | (27 << 5) | 21]);
-
+    constexpr int width = 360;
+    constexpr int height = 152;
+    const int window = windowCreate((screenGetWidth() - width) / 2,
+        (screenGetHeight() - height) / 2, width, height, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    const int oldFont = fontGetCurrent();
     MaineMenuButtonArt resumeArt;
-    maineMenuButton(window, {13, 40, width - 26, std::min(35, height - 44)},
-        getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, 300),
-        504, resumeArt);
+    if (window != -1) {
+        auto* pixels = windowGetBuffer(window);
+        bufferFill(pixels, width, height, width, _colorTable[5283]);
+        mainePaintWindow(pixels, width, height, true);
+        maineWindowTrueColor(window, pixels, width, height, true);
+        fontSetCurrent(104);
+        windowDrawText(window, "Journey paused", width - 48, 24, 22,
+            _colorTable[(30 << 10) | (27 << 5) | 21] | 0x2000000);
+        maineMenuButton(window, {24, 81, width - 48, 48}, "Resume journey", 504, resumeArt);
+    }
 
-    windowRefresh(window);
+    if (window != -1) windowRefresh(window);
 
-    bool done = false;
+    bool done = window == -1;
     while (!done) {
         sharedFpsLimiter.mark();
 
@@ -511,8 +446,7 @@ int showPause(bool a1)
         tileWindowRefresh();
     }
 
-    windowDestroy(window);
-    messageListFree(&gPreferencesMessageList);
+    if (window != -1) windowDestroy(window);
 
     if (!a1) {
         if (gameMouseWasVisible) {
@@ -528,9 +462,9 @@ int showPause(bool a1)
         gameMouseSetCursor(MOUSE_CURSOR_ARROW);
     }
 
-    fontSetCurrent(gOptionsWindowOldFont);
+    fontSetCurrent(oldFont);
 
-    return 0;
+    return window == -1 ? -1 : 0;
 }
 
 // 0x490748
