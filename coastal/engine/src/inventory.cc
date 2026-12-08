@@ -55,7 +55,7 @@ namespace fallout {
 
 #define INVENTORY_TRADE_WINDOW_X 80
 #define INVENTORY_TRADE_WINDOW_WIDTH 480
-#define INVENTORY_TRADE_WINDOW_HEIGHT 180
+#define INVENTORY_TRADE_WINDOW_HEIGHT kTradeInventoryHeight
 
 #define INVENTORY_LARGE_SLOT_WIDTH 90
 #define INVENTORY_LARGE_SLOT_HEIGHT 61
@@ -78,8 +78,8 @@ namespace fallout {
 #define INVENTORY_ARMOR_SLOT_MAX_X (INVENTORY_ARMOR_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_ARMOR_SLOT_MAX_Y (INVENTORY_ARMOR_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_TRADE_SCROLLER_Y 30
-#define INVENTORY_TRADE_INNER_SCROLLER_Y 20
+#define INVENTORY_TRADE_SCROLLER_Y 24
+#define INVENTORY_TRADE_INNER_SCROLLER_Y INVENTORY_TRADE_SCROLLER_Y
 
 #define INVENTORY_TRADE_LEFT_SCROLLER_X 29
 #define INVENTORY_TRADE_LEFT_SCROLLER_Y INVENTORY_TRADE_SCROLLER_Y
@@ -148,8 +148,6 @@ namespace fallout {
 #define INVENTORY_LOOT_WINDOW_WIDTH 537
 #define INVENTORY_TRADE_WINDOW_WIDTH 480
 #define INVENTORY_TIMER_WINDOW_WIDTH 259
-
-#define INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH 640
 
 #define INVENTORY_SLOT_PADDING 4
 
@@ -335,7 +333,7 @@ static const InventoryWindowDescription gInventoryWindowDescriptions[INVENTORY_W
     { INVENTORY_WINDOW_WIDTH, 480, 0, 0 },
     { INVENTORY_USE_ON_WINDOW_WIDTH, 376, 80, 0 },
     { INVENTORY_LOOT_WINDOW_WIDTH, 376, 80, 0 },
-    { INVENTORY_TRADE_WINDOW_WIDTH, 180, 80, 290 },
+    { INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT, INVENTORY_TRADE_WINDOW_X, 0 },
     { INVENTORY_TIMER_WINDOW_WIDTH, 162, 140, 80 },
     { INVENTORY_TIMER_WINDOW_WIDTH, 162, 140, 80 },
 };
@@ -829,14 +827,16 @@ static bool _setup_inventory(int inventoryWindowType)
         Rect tradeFrame;
         windowGetRect(_barter_back_win, &tradeFrame);
         const int tradeWindowX = tradeFrame.left + INVENTORY_TRADE_WINDOW_X;
-        const int tradeWindowY = tradeFrame.top;
+        const int tradeWindowY = tradeFrame.top + kTradeInventoryTop;
         gInventoryWindow = windowCreate(tradeWindowX, tradeWindowY, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT, 257, 0);
         gInventoryWindowMaxX = tradeWindowX + INVENTORY_TRADE_WINDOW_WIDTH;
         gInventoryWindowMaxY = tradeWindowY + INVENTORY_TRADE_WINDOW_HEIGHT;
 
         unsigned char* dest = windowGetBuffer(gInventoryWindow);
-        unsigned char* src = windowGetBuffer(_barter_back_win);
-        blitBufferToBuffer(src + INVENTORY_TRADE_WINDOW_X, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT, INVENTORY_TRADE_BACKGROUND_WINDOW_WIDTH, dest, INVENTORY_TRADE_WINDOW_WIDTH);
+        bufferFill(dest, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT,
+            INVENTORY_TRADE_WINDOW_WIDTH, _colorTable[(5 << 10) | (4 << 5) | 3]);
+        mainePaintWindow(dest, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT);
+        maineWindowTrueColor(gInventoryWindow, dest, INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT);
 
         const int oldFont = fontGetCurrent();
         fontSetCurrent(101);
@@ -1072,22 +1072,22 @@ static bool _setup_inventory(int inventoryWindowType)
     static MaineMenuButtonArt closeArt;
     static MaineMenuButtonArt takeAllArt;
     static MaineMenuButtonArt scrollArt[8];
-    const auto addScrollPair = [&](int x, int y, int upEvent, int downEvent, int index) {
-        maineMenuButton(gInventoryWindow, {x, y, 42, 29}, "Up", upEvent, scrollArt[index], true);
-        maineMenuButton(gInventoryWindow, {x, y + 31, 42, 29}, "Down", downEvent, scrollArt[index + 1], true);
-    };
     const auto addBodyTarget = [](int window, int x, int y, int event) {
         buttonCreate(window, x, y, INVENTORY_BODY_VIEW_WIDTH, INVENTORY_BODY_VIEW_HEIGHT,
             -1, -1, event, -1, nullptr, nullptr, nullptr, 0);
     };
 
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_TRADE) {
-        addScrollPair(104, 34, KEY_ARROW_UP, KEY_ARROW_DOWN, 0);
-        addScrollPair(342, 34, KEY_CTRL_ARROW_UP, KEY_CTRL_ARROW_DOWN, 2);
-        addScrollPair(122, 106, KEY_PAGE_UP, KEY_PAGE_DOWN, 4);
-        addScrollPair(318, 106, KEY_CTRL_PAGE_UP, KEY_CTRL_PAGE_DOWN, 6);
-        addBodyTarget(_barter_back_win, 15, 25, 2500);
-        addBodyTarget(_barter_back_win, 560, 25, 2501);
+        const auto scroll = [&](int x, int up, int down, int index) {
+            maineMenuButton(gInventoryWindow, {x, 189, 31, 29}, "Up", up, scrollArt[index], true);
+            maineMenuButton(gInventoryWindow, {x + 33, 189, 31, 29}, "Dn", down, scrollArt[index + 1], true);
+        };
+        scroll(INVENTORY_TRADE_LEFT_SCROLLER_X, KEY_ARROW_UP, KEY_ARROW_DOWN, 0);
+        scroll(INVENTORY_TRADE_RIGHT_SCROLLER_X, KEY_CTRL_ARROW_UP, KEY_CTRL_ARROW_DOWN, 2);
+        scroll(INVENTORY_TRADE_INNER_LEFT_SCROLLER_X, KEY_PAGE_UP, KEY_PAGE_DOWN, 4);
+        scroll(INVENTORY_TRADE_INNER_RIGHT_SCROLLER_X, KEY_CTRL_PAGE_UP, KEY_CTRL_PAGE_DOWN, 6);
+        addBodyTarget(_barter_back_win, 15, 67, 2500);
+        addBodyTarget(_barter_back_win, 560, 67, 2501);
     } else {
         const auto addInventoryScroll = [&](int x, int upEvent, int downEvent, int index, int& up, int& down) {
             up = maineMenuButton(gInventoryWindow, {x, 39, 42, 33}, "Up", upEvent, scrollArt[index], true);
@@ -1656,13 +1656,8 @@ static void _display_body(int fid, int inventoryWindowType)
             unsigned char* windowBuffer = windowGetBuffer(_barter_back_win);
             int windowPitch = windowGetWidth(_barter_back_win);
 
-            if (index == 1) {
-                rect.left = 560;
-                rect.top = 25;
-            } else {
-                rect.left = 15;
-                rect.top = 25;
-            }
+            rect.left = index == 1 ? 560 : 15;
+            rect.top = 67;
 
             rect.right = rect.left + INVENTORY_BODY_VIEW_WIDTH - 1;
             rect.bottom = rect.top + INVENTORY_BODY_VIEW_HEIGHT - 1;

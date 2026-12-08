@@ -98,9 +98,6 @@ static int saveSlotAtPoint(int x, int y)
 #define LS_PREVIEW_HEIGHT 133
 #define LS_PREVIEW_SIZE ((LS_PREVIEW_WIDTH) * (LS_PREVIEW_HEIGHT))
 
-#define LS_COMMENT_WINDOW_X 169
-#define LS_COMMENT_WINDOW_Y 116
-
 // NOTE: The following are "normalized" path components for "proto/critters" and
 // "proto/items". The original code does not use uniform case for them (as
 // opposed to other path components like MAPS, SAVE.DAT, etc). It does not have
@@ -161,7 +158,6 @@ typedef struct LoadSaveSlotData {
 } LoadSaveSlotData;
 
 typedef enum LoadSaveFrm {
-    LOAD_SAVE_FRM_BOX,
     LOAD_SAVE_FRM_PREVIEW_COVER,
     LOAD_SAVE_FRM_COUNT,
 } LoadSaveFrm;
@@ -194,7 +190,6 @@ static int _EraseSave();
 
 // 0x47B7C0
 static const int gLoadSaveFrmIds[LOAD_SAVE_FRM_COUNT] = {
-    238, // Native save note dimensions
     239, // Native preview frame dimensions
 };
 
@@ -2135,17 +2130,12 @@ static int _LoadTumbSlot(int slot)
 // 0x47ED5C
 static int _GetComment(int slot)
 {
-    // Maintain original position in original resolution, otherwise center it.
-    int commentWindowX = screenGetWidth() != 640
-        ? (screenGetWidth() - _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getWidth()) / 2
-        : LS_COMMENT_WINDOW_X;
-    int commentWindowY = screenGetHeight() != 480
-        ? (screenGetHeight() - _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getHeight()) / 2
-        : LS_COMMENT_WINDOW_Y;
-    int window = windowCreate(commentWindowX,
-        commentWindowY,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getWidth(),
-        _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getHeight(),
+    constexpr int dialogWidth = 432;
+    constexpr int dialogHeight = 176;
+    int window = windowCreate((screenGetWidth() - dialogWidth) / 2,
+        (screenGetHeight() - dialogHeight) / 2,
+        dialogWidth,
+        dialogHeight,
         256,
         WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (window == -1) {
@@ -2153,8 +2143,6 @@ static int _GetComment(int slot)
     }
 
     unsigned char* windowBuffer = windowGetBuffer(window);
-    const int dialogWidth = windowGetWidth(window);
-    const int dialogHeight = windowGetHeight(window);
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors metal{
         rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
@@ -2165,37 +2153,20 @@ static int _GetComment(int slot)
     mainePaintWindow(windowBuffer, dialogWidth, dialogHeight, true);
     maineWindowTrueColor(window, windowBuffer, dialogWidth, dialogHeight, true);
     const int backgroundColor = rgb(4, 4, 3);
-    bufferFill(windowBuffer + 31 * dialogWidth + 19, dialogWidth - 38, 20,
+    bufferFill(windowBuffer + 62 * dialogWidth + 22, dialogWidth - 44, 30,
         dialogWidth, backgroundColor);
 
     fontSetCurrent(103);
 
-    const char* msg;
-
-    // DESCRIPTION
-    msg = getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 130);
-
-    char title[260];
-    strcpy(title, msg);
-
-    int width = fontGetStringWidth(title);
-    fontDrawText(windowBuffer + _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getWidth() * 7 + (_loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getWidth() - width) / 2,
-        title,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getWidth(),
-        _loadsaveFrmImages[LOAD_SAVE_FRM_BOX].getWidth(),
-        _colorTable[18979]);
+    fontDrawText(windowBuffer + 24 * dialogWidth + 22, "Name this save",
+        dialogWidth - 44, dialogWidth, rgb(30, 27, 21));
 
     fontSetCurrent(101);
 
     MaineMenuButtonArt doneArt;
     MaineMenuButtonArt cancelArt;
-    const int boxWidth = windowGetWidth(window);
-    const int buttonWidth = (boxWidth - 42) / 2;
-    const int buttonHeight = std::min(36, windowGetHeight(window) - 59);
-    maineMenuButton(window, {15, 55, buttonWidth, buttonHeight},
-        getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 104), 507, doneArt);
-    maineMenuButton(window, {27 + buttonWidth, 55, buttonWidth, buttonHeight},
-        getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 105), 508, cancelArt);
+    maineMenuButton(window, {22, 115, 188, 42}, "Save", 507, doneArt);
+    maineMenuButton(window, {222, 115, 188, 42}, "Cancel", 508, cancelArt);
 
     windowRefresh(window);
 
@@ -2209,7 +2180,7 @@ static int _GetComment(int slot)
     int rc;
 
     if (_get_input_str2(window, 507, 508, description, LOAD_SAVE_DESCRIPTION_LENGTH - 1,
-            24, 35, rgb(29, 27, 21), backgroundColor, 0) == 0) {
+            28, 69, rgb(29, 27, 21), backgroundColor, 0) == 0) {
         strncpy(_LSData[slot].description, description, LOAD_SAVE_DESCRIPTION_LENGTH);
         _LSData[slot].description[LOAD_SAVE_DESCRIPTION_LENGTH - 1] = '\0';
         rc = 1;

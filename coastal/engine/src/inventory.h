@@ -5,6 +5,11 @@
 
 namespace fallout {
 
+inline constexpr int kTradePanelHeight = 326;
+inline constexpr int kTradeInventoryTop = 44;
+inline constexpr int kTradeInventoryHeight = 220;
+
+
 typedef enum Hand {
     // Item1 (Punch)
     HAND_LEFT,

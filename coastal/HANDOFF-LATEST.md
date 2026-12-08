@@ -314,3 +314,5 @@ The save and resume screens now use a two-column grid of ten save cards with the
 Southern Coast ground detail
 - The thirteen planted plots now draw furrowed soil under their existing crop rows. The effect uses the planted footprint recorded in the current map archive and applies only to outdoor ground placeholders.
 - Old Port gains a plank surface in its fenced cargo sorting yard. Biddeford gains a paved apron around the mill-office well.
+
+The Trading Post places inventory and offer columns on a dedicated board, gives each column its own scroll controls below the slots, and moves transaction actions into a shared footer. The save-name prompt has a centered, wider layout with its own text field and full-size actions. Verify merchant and companion trade, cancellation and note entry on Android.

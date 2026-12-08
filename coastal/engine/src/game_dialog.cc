@@ -2977,7 +2977,7 @@ int _gdialog_barter_create_win()
 {
     _dialogue_state = 4;
 
-    constexpr int barterHeight = 190;
+    constexpr int barterHeight = kTradePanelHeight;
     _dialogue_subwin_len = barterHeight;
 
     int barterWindowX = (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
@@ -2998,13 +2998,15 @@ int _gdialog_barter_create_win()
     mainePaintWindow(pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight);
     maineWindowTrueColor(gGameDialogWindow, pixels, GAME_DIALOG_WINDOW_WIDTH, barterHeight);
 
+    windowDrawText(gGameDialogWindow, "Trading Post", 220, 20, 16,
+        _colorTable[(30 << 10) | (27 << 5) | 21] | 0x2000000);
     static MaineMenuButtonArt tradeArt;
     static MaineMenuButtonArt backArt;
-    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {9, 139, 69, 41},
-        "Trade", KEY_LOWERCASE_M, tradeArt);
+    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {158, 272, 156, 43},
+        "Confirm trade", KEY_LOWERCASE_M, tradeArt);
     if (_gdialog_buttons[0] != -1) {
-        _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {562, 139, 69, 41},
-            "Back", KEY_LOWERCASE_T, backArt);
+        _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {326, 272, 156, 43},
+            "Leave trade", KEY_LOWERCASE_T, backArt);
         if (_gdialog_buttons[1] != -1) {
             if (objectCreateWithFidPid(&_peon_table_obj, -1, -1) != -1) {
                 _peon_table_obj->flags |= OBJECT_HIDDEN;
