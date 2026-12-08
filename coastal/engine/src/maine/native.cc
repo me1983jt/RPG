@@ -22,6 +22,7 @@
 #include "../skill.h"
 #include "../combat.h"
 #include "../display_monitor.h"
+#include "../dbox.h"
 #include <optional>
 #include <cstdio>
 #include "../scripts.h"
@@ -134,6 +135,26 @@ constexpr unsigned questShift = 20;
 constexpr unsigned questMask = 7u << questShift;
 constexpr unsigned shipmentPin = 8;
 enum Shipment { Unheard, FindLedger, Report, RepairedLedger, Reported };
+// The existing save extension reserves bits below 23 for leads and shipment.
+constexpr unsigned deliveryShift = 23;
+constexpr unsigned deliveryMask = 7u << deliveryShift;
+constexpr unsigned deliveryPin = 9;
+enum Delivery { DeliveryNew, CheckRoad, BringReport, FixedCart, ArrangedSupplies, FoundBypass, DeliveryPaid };
+static unsigned deliveryState() { return (travelFlags & deliveryMask) >> deliveryShift; }
+static void setDelivery(Delivery state)
+{
+    travelFlags = (travelFlags & ~deliveryMask) | (unsigned(state) << deliveryShift);
+}
+static const char* deliveryJournalEntry()
+{
+    switch (deliveryState()) {
+    case CheckRoad: return "Talk to Quinn Ames at York's road exit.";
+    case BringReport: case FixedCart: case ArrangedSupplies: case FoundBypass:
+        return "Report back to Jordan Ames in York Village.";
+    case DeliveryPaid: return "Complete. Jordan paid for your help with the overdue delivery.";
+    default: return nullptr;
+    }
+}
 static unsigned pinnedLead() { return (travelFlags & pinMask) >> pinShift; }
 static unsigned shipmentState() { return (travelFlags & questMask) >> questShift; }
 static void setShipment(unsigned state)
@@ -147,6 +168,11 @@ static void togglePin(unsigned pin)
 const char* mainePinnedDestination()
 {
     const auto pin = pinnedLead();
+    if (pin == deliveryPin) {
+        if (deliveryState() == CheckRoad) return "York road exit";
+        if (deliveryState() >= BringReport && deliveryState() < DeliveryPaid) return "York Village";
+        return nullptr;
+    }
     if (pin == shipmentPin) {
         if (shipmentState() == FindLedger) return "To Portland docks";
         if (shipmentState() == Report) return "To Kittery yard";
@@ -157,6 +183,10 @@ const char* mainePinnedDestination()
 bool maineExitMatchesPin(int map)
 {
     const auto pin = pinnedLead();
+    if (pin == deliveryPin) {
+        return (deliveryState() == CheckRoad && map == 183)
+            || (deliveryState() >= BringReport && deliveryState() < DeliveryPaid && map == 181);
+    }
     if (pin == shipmentPin) {
         return (shipmentState() == FindLedger && map == 219)
             || (shipmentState() == Report && map == 204);
@@ -194,6 +224,44 @@ void maineRecordLead(int pid)
         snprintf(line, sizeof(line), "%s", message);
         displayMonitorAddMessage(line);
     };
+    if (pid == 16777710 && mapGetCurrentMap() == 181) {
+        if (deliveryState() == DeliveryNew) {
+            const char* body[] = {"Jordan Ames: My supplies are overdue. Could you check with Quinn at the road exit?"};
+            if (showDialogBox("Overdue Delivery", body, 1, 0, 0, _colorTable[32308], nullptr,
+                    _colorTable[32308], DIALOG_BOX_YES_NO) == 1 && !_game_user_wants_to_quit) {
+                setDelivery(CheckRoad);
+                togglePin(deliveryPin);
+                notify("New job: Find Quinn Ames at York's road exit.");
+            }
+        } else if (deliveryState() >= BringReport && deliveryState() < DeliveryPaid) {
+            const int reward = deliveryState() == BringReport ? 30 : 50;
+            Object* money = nullptr;
+            if (gDude && objectCreateWithFidPid(&money, -1, PROTO_ID_MONEY) == 0) {
+                if (itemAdd(gDude, money, reward) == 0) {
+                    setDelivery(DeliveryPaid);
+                    if (pinnedLead() == deliveryPin) togglePin(deliveryPin);
+                    notify(reward == 30 ? "Jordan Ames: Thanks for the report. Here are 30 caps."
+                                        : "Jordan Ames: You got the supplies moving. Here are 50 caps.");
+                } else {
+                    objectDestroy(money, nullptr);
+                }
+            }
+        }
+    } else if (pid == 16777712 && mapGetCurrentMap() == 183 && deliveryState() == CheckRoad) {
+        const int job = session ? session->world.primary : -1;
+        const char* offer = job == 0 ? "Repair the cart axle?"
+            : job == 4 ? "Arrange a replacement load with the roadside broker?"
+            : job == 3 ? "Show Quinn a sheltered route around the ice?" : nullptr;
+        const char* body[] = {"Quinn Ames: The cart broke down where the road iced over.",
+            offer ? offer : "Tell Jordan what happened so a crew can collect it."};
+        const int choice = showDialogBox("York road exit", body, 2, 0, 0, _colorTable[32308],
+            nullptr, _colorTable[32308], offer ? DIALOG_BOX_YES_NO : 0);
+        if (choice >= 0 && !_game_user_wants_to_quit) {
+            setDelivery(offer && choice == 1
+                ? (job == 0 ? FixedCart : job == 4 ? ArrangedSupplies : FoundBypass) : BringReport);
+            notify("Overdue Delivery: Report back to Jordan Ames in York Village.");
+        }
+    }
     if (pid == 16777755 && shipmentState() == Unheard) {
         setShipment(FindLedger);
         notify("Blair Clarke: A shipment went missing. Ask Avery Frost at the Portland docks.");
@@ -523,10 +591,18 @@ void maineTravelJournal()
         }
         if (const char* quest = shipmentJournalEntry()) {
             ui.line(281, "Missing Shipment");
-            ui.line(301, quest);
+            ui.text(12, 301, 412, quest);
             if (shipmentState() == FindLedger || shipmentState() == Report) {
-                controls &= ui.button({435, 320, 153, 36}, firstPinEvent + shipmentPin,
+                controls &= ui.button({435, 282, 153, 36}, firstPinEvent + shipmentPin,
                     pinnedLead() == shipmentPin ? "Unpin shipment" : "Pin shipment");
+            }
+        }
+        if (const char* delivery = deliveryJournalEntry()) {
+            ui.line(324, "Overdue Delivery");
+            ui.text(12, 342, 412, delivery);
+            if (deliveryState() != DeliveryPaid) {
+                controls &= ui.button({435, 322, 153, 34}, firstPinEvent + deliveryPin,
+                    pinnedLead() == deliveryPin ? "Unpin delivery" : "Pin delivery");
             }
         }
         controls &= ui.button({12, 363, 142, 38}, KEY_ARROW_LEFT, "Previous", false, page > 0);
@@ -539,7 +615,7 @@ void maineTravelJournal()
                 sharedFpsLimiter.mark();
                 const int key = inputGetInput();
                 if ((key >= firstFilterEvent && key < firstFilterEvent + 3)
-                    || (key > firstPinEvent && key <= firstPinEvent + shipmentPin)
+                    || (key > firstPinEvent && key <= firstPinEvent + deliveryPin)
                     || (key == KEY_ARROW_LEFT && page > 0)
                     || (key == KEY_ARROW_RIGHT && page + 1 < pages)
                     || key == KEY_ESCAPE) {
@@ -554,7 +630,7 @@ void maineTravelJournal()
         if (action == KEY_ESCAPE) break;
         if (action == KEY_ARROW_LEFT) --page;
         else if (action == KEY_ARROW_RIGHT) ++page;
-        else if (action > firstPinEvent && action <= firstPinEvent + shipmentPin) togglePin(action - firstPinEvent);
+        else if (action > firstPinEvent && action <= firstPinEvent + deliveryPin) togglePin(action - firstPinEvent);
         else {
             filter = action - firstFilterEvent;
             page = 0;
