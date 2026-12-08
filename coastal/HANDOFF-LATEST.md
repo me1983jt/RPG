@@ -320,3 +320,5 @@ The Trading Post places inventory and offer columns on a dedicated board, gives 
 Conversation layout
 - Speaker replies and response choices have wider, taller panels. Choices have individual separators. Trade, Review, and companion controls occupy the right rail with funds shown above them.
 - Existing script choices and event handling remain in place. Check multi-page dialogue, reply scrolling, and the return from trade and companion commands on a phone.
+
+Shared confirmation and message prompts now size themselves around wrapped text, center at the active resolution, and use a wide action footer. The generic prompt no longer locks legacy medium or large dialog artwork. Verify short alerts, YES/NO, and multiline text on Android.

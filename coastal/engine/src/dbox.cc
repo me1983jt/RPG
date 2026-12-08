@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
 #include "art.h"
 #include "character_editor.h"
@@ -38,12 +40,6 @@ namespace fallout {
 #define FILE_DIALOG_FILE_LIST_WIDTH 190
 #define FILE_DIALOG_FILE_LIST_HEIGHT 124
 
-typedef enum DialogType {
-    DIALOG_TYPE_MEDIUM,
-    DIALOG_TYPE_LARGE,
-    DIALOG_TYPE_COUNT,
-} DialogType;
-
 typedef enum FileDialogFrm {
     FILE_DIALOG_FRM_BACKGROUND,
     FILE_DIALOG_FRM_LITTLE_RED_BUTTON_NORMAL,
@@ -62,36 +58,6 @@ typedef enum FileDialogScrollDirection {
 } FileDialogScrollDirection;
 
 static void fileDialogRenderFileList(unsigned char* buffer, char** fileList, int pageOffset, int fileListLength, int selectedIndex, int pitch);
-
-// 0x5108C8
-static const int gDialogBoxBackgroundFrmIds[DIALOG_TYPE_COUNT] = {
-    218, // MEDIALOG.FRM - Medium generic dialog box
-    217, // LGDIALOG.FRM - Large generic dialog box
-};
-
-// 0x5108D0
-static const int _ytable[DIALOG_TYPE_COUNT] = {
-    23,
-    27,
-};
-
-// 0x5108D8
-static const int _xtable[DIALOG_TYPE_COUNT] = {
-    29,
-    29,
-};
-
-// 0x5108E0
-static const int _doneY[DIALOG_TYPE_COUNT] = {
-    81,
-    98,
-};
-
-// 0x5108F0
-static const int _dblines[DIALOG_TYPE_COUNT] = {
-    5,
-    6,
-};
 
 // 0x510900
 static int gLoadFileDialogFrmIds[FILE_DIALOG_FRM_COUNT] = {
@@ -116,7 +82,7 @@ static int gSaveFileDialogFrmIds[FILE_DIALOG_FRM_COUNT] = {
 };
 
 // 0x41CF20
-int showDialogBox(const char* title, const char** body, int bodyLength, int x, int y, int titleColor, const char* a8, int bodyColor, int flags)
+int showDialogBox(const char* title, const char** body, int bodyLength, int, int, int titleColor, const char* a8, int bodyColor, int flags)
 {
     MessageList messageList;
     MessageListItem messageListItem;
@@ -124,74 +90,56 @@ int showDialogBox(const char* title, const char** body, int bodyLength, int x, i
 
     bool messagesLoaded = false;
 
-    bool hasTwoButtons = false;
-    if (a8 != nullptr) {
-        hasTwoButtons = true;
-    }
+    const bool yesNo = (flags & DIALOG_BOX_YES_NO) != 0;
+    const bool hasTwoButtons = yesNo || a8 != nullptr;
+    if (yesNo) flags &= ~DIALOG_BOX_0x20;
 
-    bool hasTitle = false;
-    if (title != nullptr) {
-        hasTitle = true;
+    fontSetCurrent(101);
+    constexpr int margin = 24;
+    constexpr int footer = 66;
+    int widest = title ? fontGetStringWidth(title) : 0;
+    for (int index = 0; index < bodyLength; ++index) {
+        widest = std::max(widest, fontGetStringWidth(body[index]));
     }
-
-    if ((flags & DIALOG_BOX_YES_NO) != 0) {
-        hasTwoButtons = true;
-        flags |= DIALOG_BOX_LARGE;
-        flags &= ~DIALOG_BOX_0x20;
-    }
-
-    int maximumLineWidth = 0;
-    if (hasTitle) {
-        maximumLineWidth = fontGetStringWidth(title);
-    }
-
-    int linesCount = 0;
-    for (int index = 0; index < bodyLength; index++) {
-        // NOTE: Originally there is no `max` macro.
-        maximumLineWidth = std::max(fontGetStringWidth(body[index]), maximumLineWidth);
-        linesCount++;
-    }
-
-    int dialogType;
-    if ((flags & DIALOG_BOX_LARGE) != 0 || hasTwoButtons) {
-        dialogType = DIALOG_TYPE_LARGE;
-    } else if ((flags & DIALOG_BOX_MEDIUM) != 0) {
-        dialogType = DIALOG_TYPE_MEDIUM;
-    } else {
-        if (hasTitle) {
-            linesCount++;
+    const int minimum = hasTwoButtons || (flags & DIALOG_BOX_LARGE) ? 400 : 300;
+    const int width = std::min(screenGetWidth(), std::clamp(widest + 2 * margin, minimum, 540));
+    const int textWidth = width - 2 * margin;
+    struct Line {
+        std::string text;
+        int color;
+    };
+    std::vector<Line> lines;
+    const auto wrap = [&](const char* text, int color) {
+        short offsets[WORD_WRAP_MAX_COUNT];
+        short count = 0;
+        if (fontGetStringWidth(text) <= textWidth
+            || wordWrap(text, textWidth, offsets, &count) != 0 || count < 2) {
+            lines.push_back({text, color});
+            return;
         }
+        for (int i = 1; i < count; ++i) {
+            std::string line(text + offsets[i - 1], offsets[i] - offsets[i - 1]);
+            while (!line.empty() && line.back() == ' ') line.pop_back();
+            lines.push_back({std::move(line), color});
+        }
+    };
+    if (title) wrap(title, titleColor);
+    for (int index = 0; index < bodyLength; ++index) wrap(body[index], bodyColor);
 
-        dialogType = maximumLineWidth > 168 || linesCount > 5
-            ? DIALOG_TYPE_LARGE
-            : DIALOG_TYPE_MEDIUM;
-    }
-
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, gDialogBoxBackgroundFrmIds[dialogType], 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        fontSetCurrent(savedFont);
-        return -1;
-    }
-
-    // Maintain original position in original resolution, otherwise center it.
-    x += (screenGetWidth() - 640) / 2;
-    y += (screenGetHeight() - 480) / 2;
-    int win = windowCreate(x,
-        y,
-        backgroundFrmImage.getWidth(),
-        backgroundFrmImage.getHeight(),
-        256,
-        WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    const int lineHeight = fontGetLineHeight() + 4;
+    const int height = std::min(screenGetHeight(), std::max(136,
+        2 * margin + footer + static_cast<int>(lines.size()) * lineHeight));
+    const int win = windowCreate((screenGetWidth() - width) / 2,
+        (screenGetHeight() - height) / 2, width, height, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (win == -1) {
         fontSetCurrent(savedFont);
         return -1;
     }
 
     unsigned char* windowBuf = windowGetBuffer(win);
-    memcpy(windowBuf, backgroundFrmImage.getData(), backgroundFrmImage.getWidth() * backgroundFrmImage.getHeight());
-    mainePaintWindow(windowBuf, backgroundFrmImage.getWidth(), backgroundFrmImage.getHeight(), true);
-    maineWindowTrueColor(win, windowBuf, backgroundFrmImage.getWidth(), backgroundFrmImage.getHeight(), true);
+    bufferFill(windowBuf, width, height, width, _colorTable[(6 << 10) | (5 << 5) | 4]);
+    mainePaintWindow(windowBuf, width, height, true);
+    maineWindowTrueColor(win, windowBuf, width, height, true);
 
     MaineMenuButtonArt confirmArt;
     MaineMenuButtonArt secondaryArt;
@@ -213,14 +161,12 @@ int showDialogBox(const char* title, const char** body, int bodyLength, int x, i
         }
         messagesLoaded = true;
 
-        const int width = backgroundFrmImage.getWidth();
-        const int height = backgroundFrmImage.getHeight();
-        const int buttonY = _doneY[dialogType];
-        const int buttonHeight = std::min(36, height - buttonY - 6);
-        const int buttonWidth = std::min(132, (width - 36) / 2);
+        const int buttonY = height - 55;
+        constexpr int buttonHeight = 42;
+        const int buttonWidth = std::min(174, (width - 2 * margin - 12) / 2);
         const bool paired = hasConfirm && hasTwoButtons;
-        const int buttonX = paired ? (width - 2 * buttonWidth - 12) / 2 : (width - buttonWidth) / 2;
-        const bool yesNo = (flags & DIALOG_BOX_YES_NO) != 0;
+        const int buttonX = paired ? width - margin - 2 * buttonWidth - 12
+                                  : width - margin - buttonWidth;
         if (hasConfirm) {
             maineMenuButton(win, {buttonX, buttonY, buttonWidth, buttonHeight},
                 getmsg(&messageList, &messageListItem, yesNo ? 101 : 100), 500, confirmArt);
@@ -232,111 +178,19 @@ int showDialogBox(const char* title, const char** body, int bodyLength, int x, i
         }
     }
 
-    fontSetCurrent(101);
-
-    int nextY = _ytable[dialogType];
-    int maxY = _ytable[dialogType] + _dblines[dialogType] * fontGetLineHeight();
-
+    int nextY = margin;
+    const int textBottom = height - footer;
     if ((flags & DIALOG_BOX_NO_VERTICAL_CENTERING) == 0) {
-        int numberOfLines = 0;
-
-        if (hasTitle) {
-            numberOfLines++;
-        }
-
-        for (int index = 0; index < bodyLength; index++) {
-            short beginnings[WORD_WRAP_MAX_COUNT];
-            short subLineCount;
-            int maxWidth = backgroundFrmImage.getWidth() - _xtable[dialogType] * 2;
-            if (wordWrap(body[index], maxWidth, beginnings, &subLineCount) == 0) {
-                numberOfLines += subLineCount - 1;
-            }
-        }
-
-        if (numberOfLines > _dblines[dialogType]) {
-            numberOfLines = _dblines[dialogType];
-        }
-
-        nextY += (_dblines[dialogType] - numberOfLines) * fontGetLineHeight() / 2;
+        nextY += std::max(0, textBottom - nextY - static_cast<int>(lines.size()) * lineHeight) / 2;
     }
-
-    if (hasTitle) {
-        if ((flags & DIALOG_BOX_NO_HORIZONTAL_CENTERING) != 0) {
-            fontDrawText(windowBuf + backgroundFrmImage.getWidth() * nextY + _xtable[dialogType],
-                title,
-                backgroundFrmImage.getWidth(),
-                backgroundFrmImage.getWidth(),
-                titleColor);
-        } else {
-            int length = fontGetStringWidth(title);
-            fontDrawText(windowBuf + backgroundFrmImage.getWidth() * nextY + (backgroundFrmImage.getWidth() - length) / 2,
-                title,
-                backgroundFrmImage.getWidth(),
-                backgroundFrmImage.getWidth(),
-                titleColor);
-        }
-        nextY += fontGetLineHeight();
-    }
-
-    for (int index = 0; index < bodyLength && nextY < maxY; index++) {
-        int width = fontGetStringWidth(body[index]);
-        int maxWidth = backgroundFrmImage.getWidth() - _xtable[dialogType] * 2;
-        if (width <= maxWidth) {
-            if ((flags & DIALOG_BOX_NO_HORIZONTAL_CENTERING) != 0) {
-                fontDrawText(windowBuf + backgroundFrmImage.getWidth() * nextY + _xtable[dialogType],
-                    body[index],
-                    backgroundFrmImage.getWidth(),
-                    backgroundFrmImage.getWidth(),
-                    bodyColor);
-            } else {
-                int length = fontGetStringWidth(body[index]);
-                fontDrawText(windowBuf + backgroundFrmImage.getWidth() * nextY + (backgroundFrmImage.getWidth() - length) / 2,
-                    body[index],
-                    backgroundFrmImage.getWidth(),
-                    backgroundFrmImage.getWidth(),
-                    bodyColor);
-            }
-            nextY += fontGetLineHeight();
-        } else {
-            short beginnings[WORD_WRAP_MAX_COUNT];
-            short count;
-            if (wordWrap(body[index], maxWidth, beginnings, &count) != 0) {
-                debugPrint("\nError: dialog_out");
-            }
-
-            for (int beginningIndex = 1; beginningIndex < count && nextY < maxY; beginningIndex++) {
-                int subLineLength = beginnings[beginningIndex] - beginnings[beginningIndex - 1];
-                if (subLineLength >= 260) {
-                    subLineLength = 259;
-                }
-
-                char string[260];
-                strncpy(string, body[index] + beginnings[beginningIndex - 1], subLineLength);
-                string[subLineLength] = '\0';
-
-                // Remove trailing space as it affects width calculation.
-                if (subLineLength > 0 && string[subLineLength - 1] == ' ') {
-                    string[subLineLength - 1] = '\0';
-                    subLineLength -= 1;
-                }
-
-                if ((flags & DIALOG_BOX_NO_HORIZONTAL_CENTERING) != 0) {
-                    fontDrawText(windowBuf + backgroundFrmImage.getWidth() * nextY + _xtable[dialogType],
-                        string,
-                        backgroundFrmImage.getWidth(),
-                        backgroundFrmImage.getWidth(),
-                        bodyColor);
-                } else {
-                    int length = fontGetStringWidth(string);
-                    fontDrawText(windowBuf + backgroundFrmImage.getWidth() * nextY + (backgroundFrmImage.getWidth() - length) / 2,
-                        string,
-                        backgroundFrmImage.getWidth(),
-                        backgroundFrmImage.getWidth(),
-                        bodyColor);
-                }
-                nextY += fontGetLineHeight();
-            }
-        }
+    for (const auto& line : lines) {
+        if (nextY + lineHeight > textBottom) break;
+        const int lineWidth = std::min(textWidth, fontGetStringWidth(line.text.c_str()));
+        const int left = (flags & DIALOG_BOX_NO_HORIZONTAL_CENTERING) != 0
+            ? margin : (width - lineWidth) / 2;
+        fontDrawText(windowBuf + nextY * width + left, line.text.c_str(),
+            width - left - margin, width, line.color);
+        nextY += lineHeight;
     }
 
     windowRefresh(win);
