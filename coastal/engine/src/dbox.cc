@@ -8,7 +8,6 @@
 #include <string>
 #include <vector>
 
-#include "art.h"
 #include "character_editor.h"
 #include "color.h"
 #include "debug.h"
@@ -32,24 +31,13 @@ namespace fallout {
 
 #define FILE_DIALOG_DOUBLE_CLICK_DELAY 32
 
-#define FILE_DIALOG_TITLE_X 49
+#define FILE_DIALOG_TITLE_X 22
 #define FILE_DIALOG_TITLE_Y 16
 
-#define FILE_DIALOG_FILE_LIST_X 55
+#define FILE_DIALOG_FILE_LIST_X 22
 #define FILE_DIALOG_FILE_LIST_Y 49
-#define FILE_DIALOG_FILE_LIST_WIDTH 190
-#define FILE_DIALOG_FILE_LIST_HEIGHT 124
-
-typedef enum FileDialogFrm {
-    FILE_DIALOG_FRM_BACKGROUND,
-    FILE_DIALOG_FRM_LITTLE_RED_BUTTON_NORMAL,
-    FILE_DIALOG_FRM_LITTLE_RED_BUTTON_PRESSED,
-    FILE_DIALOG_FRM_SCROLL_DOWN_ARROW_NORMAL,
-    FILE_DIALOG_FRM_SCROLL_DOWN_ARROW_PRESSED,
-    FILE_DIALOG_FRM_SCROLL_UP_ARROW_NORMAL,
-    FILE_DIALOG_FRM_SCROLL_UP_ARROW_PRESSED,
-    FILE_DIALOG_FRM_COUNT,
-} FileDialogFrm;
+#define FILE_DIALOG_FILE_LIST_WIDTH 276
+#define FILE_DIALOG_FILE_LIST_HEIGHT 168
 
 typedef enum FileDialogScrollDirection {
     FILE_DIALOG_SCROLL_DIRECTION_NONE,
@@ -58,28 +46,6 @@ typedef enum FileDialogScrollDirection {
 } FileDialogScrollDirection;
 
 static void fileDialogRenderFileList(unsigned char* buffer, char** fileList, int pageOffset, int fileListLength, int selectedIndex, int pitch);
-
-// 0x510900
-static int gLoadFileDialogFrmIds[FILE_DIALOG_FRM_COUNT] = {
-    224, // loadbox.frm - character editor
-    8, // lilredup.frm - little red button up
-    9, // lilreddn.frm - little red button down
-    181, // dnarwoff.frm - character editor
-    182, // dnarwon.frm - character editor
-    199, // uparwoff.frm - character editor
-    200, // uparwon.frm - character editor
-};
-
-// 0x51091C
-static int gSaveFileDialogFrmIds[FILE_DIALOG_FRM_COUNT] = {
-    225, // savebox.frm - character editor
-    8, // lilredup.frm - little red button up
-    9, // lilreddn.frm - little red button down
-    181, // dnarwoff.frm - character editor
-    182, // dnarwon.frm - character editor
-    199, // uparwoff.frm - character editor
-    200, // uparwon.frm - character editor
-};
 
 // 0x41CF20
 int showDialogBox(const char* title, const char** body, int bodyLength, int, int, int titleColor, const char* a8, int bodyColor, int flags)
@@ -248,36 +214,21 @@ int showLoadFileDialog(char* title, char** fileList, char* dest, int fileListLen
 
     int selectedFileIndex = 0;
     int pageOffset = 0;
-    int maxPageOffset = fileListLength - (FILE_DIALOG_LINE_COUNT + 1);
-    if (maxPageOffset < 0) {
-        maxPageOffset = fileListLength - 1;
-        if (maxPageOffset < 0) {
-            maxPageOffset = 0;
-        }
-    }
+    const int maxPageOffset = std::max(0, fileListLength - FILE_DIALOG_LINE_COUNT);
 
-    FrmImage frmImages[FILE_DIALOG_FRM_COUNT];
-
-    for (int index = 0; index < FILE_DIALOG_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gLoadFileDialogFrmIds[index], 0, 0, 0);
-        if (!frmImages[index].lock(fid)) {
-            return -1;
-        }
-    }
-
-    int backgroundWidth = frmImages[FILE_DIALOG_FRM_BACKGROUND].getWidth();
-    int backgroundHeight = frmImages[FILE_DIALOG_FRM_BACKGROUND].getHeight();
-
-    // Maintain original position in original resolution, otherwise center it.
-    x += (screenGetWidth() - 640) / 2;
-    y += (screenGetHeight() - 480) / 2;
+    constexpr int backgroundWidth = 428;
+    constexpr int backgroundHeight = 284;
+    x = (screenGetWidth() - backgroundWidth) / 2;
+    y = (screenGetHeight() - backgroundHeight) / 2;
     int win = windowCreate(x, y, backgroundWidth, backgroundHeight, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (win == -1) {
         return -1;
     }
 
     unsigned char* windowBuffer = windowGetBuffer(win);
-    memcpy(windowBuffer, frmImages[FILE_DIALOG_FRM_BACKGROUND].getData(), backgroundWidth * backgroundHeight);
+    bufferFill(windowBuffer, backgroundWidth, backgroundHeight, backgroundWidth, _colorTable[(6 << 10) | (5 << 5) | 4]);
+    mainePaintWindow(windowBuffer, backgroundWidth, backgroundHeight, true);
+    maineWindowTrueColor(win, windowBuffer, backgroundWidth, backgroundHeight, true);
 
     MessageList messageList;
     MessageListItem messageListItem;
@@ -291,6 +242,7 @@ int showLoadFileDialog(char* title, char** fileList, char* dest, int fileListLen
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "DBOX.MSG");
 
     if (!messageListLoad(&messageList, path)) {
+        messageListFree(&messageList);
         windowDestroy(win);
         return -1;
     }
@@ -299,18 +251,18 @@ int showLoadFileDialog(char* title, char** fileList, char* dest, int fileListLen
 
     MaineMenuButtonArt doneArt;
     MaineMenuButtonArt cancelArt;
-    const int actionWidth = std::min(100, (backgroundWidth - 32) / 2);
-    const int actionHeight = std::min(36, backgroundHeight - 187 - 3);
+    const int actionWidth = 142;
+    const int actionHeight = 42;
     const int actionX = (backgroundWidth - 2 * actionWidth - 8) / 2;
-    maineMenuButton(win, {actionX, 187, actionWidth, actionHeight},
+    maineMenuButton(win, {actionX, 228, actionWidth, actionHeight},
         getmsg(&messageList, &messageListItem, 100), 500, doneArt);
-    maineMenuButton(win, {actionX + actionWidth + 8, 187, actionWidth, actionHeight},
+    maineMenuButton(win, {actionX + actionWidth + 8, 228, actionWidth, actionHeight},
         getmsg(&messageList, &messageListItem, 103), 501, cancelArt);
 
     MaineMenuButtonArt scrollUpArt;
     MaineMenuButtonArt scrollDownArt;
-    maineMenuButton(win, {10, 56, 40, 38}, "Up", KEY_ARROW_UP, scrollUpArt);
-    maineMenuButton(win, {10, 104, 40, 38}, "Down", KEY_ARROW_DOWN, scrollDownArt);
+    maineMenuButton(win, {314, 49, 92, 42}, "Up", KEY_ARROW_UP, scrollUpArt);
+    maineMenuButton(win, {314, 99, 92, 42}, "Down", KEY_ARROW_DOWN, scrollDownArt);
 
     buttonCreate(
         win,
@@ -552,36 +504,21 @@ int showSaveFileDialog(char* title, char** fileList, char* dest, int fileListLen
 
     int selectedFileIndex = 0;
     int pageOffset = 0;
-    int maxPageOffset = fileListLength - (FILE_DIALOG_LINE_COUNT + 1);
-    if (maxPageOffset < 0) {
-        maxPageOffset = fileListLength - 1;
-        if (maxPageOffset < 0) {
-            maxPageOffset = 0;
-        }
-    }
+    const int maxPageOffset = std::max(0, fileListLength - FILE_DIALOG_LINE_COUNT);
 
-    FrmImage frmImages[FILE_DIALOG_FRM_COUNT];
-
-    for (int index = 0; index < FILE_DIALOG_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gSaveFileDialogFrmIds[index], 0, 0, 0);
-        if (!frmImages[index].lock(fid)) {
-            return -1;
-        }
-    }
-
-    int backgroundWidth = frmImages[FILE_DIALOG_FRM_BACKGROUND].getWidth();
-    int backgroundHeight = frmImages[FILE_DIALOG_FRM_BACKGROUND].getHeight();
-
-    // Maintain original position in original resolution, otherwise center it.
-    x += (screenGetWidth() - 640) / 2;
-    y += (screenGetHeight() - 480) / 2;
+    constexpr int backgroundWidth = 428;
+    constexpr int backgroundHeight = 350;
+    x = (screenGetWidth() - backgroundWidth) / 2;
+    y = (screenGetHeight() - backgroundHeight) / 2;
     int win = windowCreate(x, y, backgroundWidth, backgroundHeight, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (win == -1) {
         return -1;
     }
 
     unsigned char* windowBuffer = windowGetBuffer(win);
-    memcpy(windowBuffer, frmImages[FILE_DIALOG_FRM_BACKGROUND].getData(), backgroundWidth * backgroundHeight);
+    bufferFill(windowBuffer, backgroundWidth, backgroundHeight, backgroundWidth, _colorTable[(6 << 10) | (5 << 5) | 4]);
+    mainePaintWindow(windowBuffer, backgroundWidth, backgroundHeight, true);
+    maineWindowTrueColor(win, windowBuffer, backgroundWidth, backgroundHeight, true);
 
     MessageList messageList;
     MessageListItem messageListItem;
@@ -595,6 +532,7 @@ int showSaveFileDialog(char* title, char** fileList, char* dest, int fileListLen
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "DBOX.MSG");
 
     if (!messageListLoad(&messageList, path)) {
+        messageListFree(&messageList);
         windowDestroy(win);
         return -1;
     }
@@ -603,18 +541,18 @@ int showSaveFileDialog(char* title, char** fileList, char* dest, int fileListLen
 
     MaineMenuButtonArt doneArt;
     MaineMenuButtonArt cancelArt;
-    const int actionWidth = std::min(100, (backgroundWidth - 32) / 2);
-    const int actionHeight = std::min(36, backgroundHeight - 214 - 3);
+    const int actionWidth = 142;
+    const int actionHeight = 42;
     const int actionX = (backgroundWidth - 2 * actionWidth - 8) / 2;
-    maineMenuButton(win, {actionX, 214, actionWidth, actionHeight},
+    maineMenuButton(win, {actionX, 292, actionWidth, actionHeight},
         getmsg(&messageList, &messageListItem, 100), 500, doneArt);
-    maineMenuButton(win, {actionX + actionWidth + 8, 214, actionWidth, actionHeight},
+    maineMenuButton(win, {actionX + actionWidth + 8, 292, actionWidth, actionHeight},
         getmsg(&messageList, &messageListItem, 103), 501, cancelArt);
 
     MaineMenuButtonArt scrollUpArt;
     MaineMenuButtonArt scrollDownArt;
-    maineMenuButton(win, {10, 56, 40, 38}, "Up", KEY_ARROW_UP, scrollUpArt);
-    maineMenuButton(win, {10, 104, 40, 38}, "Down", KEY_ARROW_DOWN, scrollDownArt);
+    maineMenuButton(win, {314, 49, 92, 42}, "Up", KEY_ARROW_UP, scrollUpArt);
+    maineMenuButton(win, {314, 99, 92, 42}, "Down", KEY_ARROW_DOWN, scrollDownArt);
 
     buttonCreate(
         win,
@@ -658,7 +596,10 @@ int showSaveFileDialog(char* title, char** fileList, char* dest, int fileListLen
     fileNameCopy[fileNameCopyLength + 1] = '\0';
     fileNameCopy[fileNameCopyLength] = ' ';
 
-    unsigned char* fileNameBufferPtr = windowBuffer + backgroundWidth * 190 + 57;
+    fontDrawText(windowBuffer + backgroundWidth * 227 + 22, "File name",
+        180, backgroundWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
+    bufferFill(windowBuffer + backgroundWidth * 246 + 22, 276, 29, backgroundWidth, 100);
+    unsigned char* fileNameBufferPtr = windowBuffer + backgroundWidth * 252 + 30;
 
     bufferFill(fileNameBufferPtr, fontGetStringWidth(fileNameCopy), cursorHeight, backgroundWidth, 100);
     fontDrawText(fileNameBufferPtr, fileNameCopy, backgroundWidth, backgroundWidth, _colorTable[992]);
@@ -957,12 +898,9 @@ static void fileDialogRenderFileList(unsigned char* buffer, char** fileList, int
     int lineHeight = fontGetLineHeight();
     int y = FILE_DIALOG_FILE_LIST_Y;
     bufferFill(buffer + y * pitch + FILE_DIALOG_FILE_LIST_X, FILE_DIALOG_FILE_LIST_WIDTH, FILE_DIALOG_FILE_LIST_HEIGHT, pitch, 100);
-    if (fileListLength != 0) {
-        if (fileListLength - pageOffset > FILE_DIALOG_LINE_COUNT) {
-            fileListLength = FILE_DIALOG_LINE_COUNT;
-        }
-
-        for (int index = 0; index < fileListLength; index++) {
+    const int visibleCount = std::clamp(fileListLength - pageOffset, 0, FILE_DIALOG_LINE_COUNT);
+    if (visibleCount != 0) {
+        for (int index = 0; index < visibleCount; index++) {
             int color = index == selectedIndex ? _colorTable[32747] : _colorTable[992];
             fontDrawText(buffer + pitch * y + FILE_DIALOG_FILE_LIST_X, fileList[pageOffset + index], FILE_DIALOG_FILE_LIST_WIDTH, pitch, color);
             y += lineHeight;
