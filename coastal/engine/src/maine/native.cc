@@ -151,7 +151,7 @@ static const char* deliveryJournalEntry()
     case CheckRoad: return "Talk to Quinn Ames at York's road exit.";
     case BringReport: case FixedCart: case ArrangedSupplies: case FoundBypass:
         return "Report back to Jordan Ames in York Village.";
-    case DeliveryPaid: return "Complete. Jordan paid for your help with the overdue delivery.";
+    case DeliveryPaid: return "Complete. Jordan now sells supplies in York Village.";
     default: return nullptr;
     }
 }
@@ -240,8 +240,8 @@ void maineRecordLead(int pid)
                 if (itemAdd(gDude, money, reward) == 0) {
                     setDelivery(DeliveryPaid);
                     if (pinnedLead() == deliveryPin) togglePin(deliveryPin);
-                    notify(reward == 30 ? "Jordan Ames: Thanks for the report. Here are 30 caps."
-                                        : "Jordan Ames: You got the supplies moving. Here are 50 caps.");
+                    notify(reward == 30 ? "Jordan Ames: Thanks for the report. Here are 30 caps. The shop is open."
+                                        : "Jordan Ames: You got the supplies moving. Here are 50 caps. The shop is open.");
                 } else {
                     objectDestroy(money, nullptr);
                 }
@@ -281,8 +281,47 @@ void maineRecordLead(int pid)
         if (leads[i].pid == pid) travelFlags |= leadMask(i);
     }
 }
+struct MerchantSupply { int pid; int limit; };
+
+static bool stockMerchant(Object* trader, const MerchantSupply* supplies, size_t count)
+{
+    for (size_t index = 0; index < count; ++index) {
+        const auto& supply = supplies[index];
+        int present = 0;
+        const auto& inventory = trader->data.inventory;
+        for (int i = 0; i < inventory.length && present < supply.limit; ++i) {
+            if (inventory.items[i].item->pid == supply.pid) {
+                present += std::min(inventory.items[i].quantity, supply.limit - present);
+            }
+        }
+        if (present >= supply.limit) continue;
+        Object* stock = nullptr;
+        if (objectCreateWithFidPid(&stock, -1, supply.pid) == -1) return false;
+        if (itemAdd(trader, stock, supply.limit - present) == -1) {
+            objectDestroy(stock, nullptr);
+            return false;
+        }
+    }
+    return true;
+}
+
 bool maineStockTrader(Object* trader)
 {
+    if (trader->pid == 16777710 && mapGetCurrentMap() == 181) {
+        if (deliveryState() != DeliveryPaid) return false;
+        constexpr unsigned yorkStocked = 1u << 26;
+        constexpr MerchantSupply supplies[] = {
+            {PROTO_ID_HEALING_POWDER, 4}, {PROTO_ID_FLARE, 4},
+            {PROTO_ID_STIMPACK, 2}, {PROTO_ID_MONEY, 80},
+        };
+        // Saved alongside the job state so reopening trade or reloading
+        // cannot refill the first shipment after the player buys from it.
+        if (!(travelFlags & yorkStocked) && stockMerchant(trader, supplies, std::size(supplies))) {
+            travelFlags |= yorkStocked;
+        }
+        return true;
+    }
+
     const int merchant = trader->pid == 16777755 ? 0 : trader->pid == 16777792 ? 1 : -1;
     if (merchant < 0) return false;
     const unsigned bit = 1u << (8 + merchant);
@@ -295,27 +334,11 @@ bool maineStockTrader(Object* trader)
     }
     if (last != 0 && (day < last || day - last < 3)) return true;
 
-    struct Stock { int pid; int limit; };
-    static constexpr Stock supplies[][3] = {
+    static constexpr MerchantSupply supplies[][3] = {
         {{PROTO_ID_STIMPACK, 4}, {PROTO_ID_FLARE, 6}, {PROTO_ID_MONEY, 100}},
         {{PROTO_ID_RADAWAY, 4}, {PROTO_ID_GEIGER_COUNTER_I, 1}, {PROTO_ID_MONEY, 120}},
     };
-    for (const auto& supply : supplies[merchant]) {
-        int present = 0;
-        const auto& inventory = trader->data.inventory;
-        for (int i = 0; i < inventory.length; ++i) {
-            if (inventory.items[i].item->pid == supply.pid) {
-                present += std::min(inventory.items[i].quantity, supply.limit - present);
-            }
-        }
-        if (present >= supply.limit) continue;
-        Object* stock = nullptr;
-        if (objectCreateWithFidPid(&stock, -1, supply.pid) == -1) return true;
-        if (itemAdd(trader, stock, supply.limit - present) == -1) {
-            objectDestroy(stock, nullptr);
-            return true;
-        }
-    }
+    if (!stockMerchant(trader, supplies[merchant], std::size(supplies[merchant]))) return true;
     travelFlags |= bit;
     last = day;
     return true;
