@@ -213,7 +213,7 @@ static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
 static int gMaineMinimapButton = -1;
 static int gMaineVitalsWindow = -1;
-constexpr int kHudMapSize = 96;
+constexpr int kHudMapSize = 120;
 constexpr int kHudMapHeight = kHudMapSize + 56;
 constexpr int kHudShortcutWidth = 96;
 constexpr int kHudShortcutRow = 54;
@@ -626,8 +626,11 @@ static void maineHudRefreshMap()
         }
         const int x = center - 2 * (obj->tile % 200 - col);
         const int y = center + 2 * (obj->tile / 200 - row);
-        if (x >= 5 && x < pitch - 7 && y >= 5 && y < pitch - 7) {
-            bufferFill(map + y * pitch + x, 3, 3, pitch, rgb(29, 20, 7));
+        if (x >= 7 && x < pitch - 7 && y >= 7 && y < pitch - 7) {
+            const auto marker = maineExitMatchesPin(obj->data.misc.map) ? rgb(12, 27, 25) : rgb(29, 20, 7);
+            // A dark outline keeps the exit legible over both snow and soil.
+            bufferFill(map + (y - 2) * pitch + x - 2, 5, 5, pitch, rgb(5, 4, 3));
+            bufferFill(map + (y - 1) * pitch + x - 1, 3, 3, pitch, marker);
         }
     }
     // Ivory map marker, distinct from the discovered scenery.
@@ -659,7 +662,9 @@ static void maineHudRefreshMap()
             if (native == rgb(13, 11, 8)) { r = 102; g = 87; b = 67; }
             if (native == rgb(19, 15, 11)) { r = 157; g = 125; b = 92; }
             else if (native == rgb(12, 13, 8)) { r = 96; g = 108; b = 65; }
-            else if (native == rgb(29, 20, 7)) { r = 222; g = 161; b = 56; }
+            else if (native == rgb(29, 20, 7)) { r = 239; g = 175; b = 65; }
+            else if (native == rgb(12, 27, 25)) { r = 102; g = 224; b = 207; }
+            else if (native == rgb(5, 4, 3)) { r = 36; g = 29; b = 22; }
             else if (native == rgb(9, 14, 19)) { r = 74; g = 112; b = 154; }
             else if (native == rgb(12, 11, 10)) { r = 98; g = 90; b = 82; }
             else if (native == rgb(23, 24, 24)) { r = 189; g = 197; b = 197; }
