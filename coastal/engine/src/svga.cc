@@ -30,14 +30,38 @@ static void createEnhancedTexture();
 static void freeEnhancedTexture();
 static bool enhancedRequested = true;
 static bool trueColorUiRequested = true;
+static bool profileFrames = false;
 static SDL_Texture* enhancedTexture = nullptr;
 static SDL_Texture* hdTexture = nullptr;
 static SDL_Texture* terrainTexture = nullptr;
 static int terrainWidth = 0;
 static int terrainHeight = 0;
 static int hdWidth=0,hdHeight=0;
-static SDL_Texture* uiTexture=nullptr;
-static int uiWidth=0,uiHeight=0;
+struct UiTexture {
+    SDL_Texture* texture = nullptr;
+    int width = 0;
+    int height = 0;
+};
+static std::array<UiTexture, 12> uiTextures;
+static size_t nextUiTexture = 0;
+
+static SDL_Texture* acquireUiTexture(int width, int height)
+{
+    for (const auto& slot : uiTextures) {
+        if (slot.texture && slot.width == width && slot.height == height) return slot.texture;
+    }
+    auto& slot = uiTextures[nextUiTexture];
+    nextUiTexture = (nextUiTexture + 1) % uiTextures.size();
+    if (slot.texture) SDL_DestroyTexture(slot.texture);
+    slot = {SDL_CreateTexture(gSdlRenderer, SDL_PIXELFORMAT_RGBA32,
+        SDL_TEXTUREACCESS_STREAMING, width, height), width, height};
+    if (slot.texture && (SDL_SetTextureBlendMode(slot.texture, SDL_BLENDMODE_BLEND) != 0
+            || SDL_SetTextureScaleMode(slot.texture, SDL_ScaleModeNearest) != 0)) {
+        SDL_DestroyTexture(slot.texture);
+        slot = {};
+    }
+    return slot.texture;
+}
 static bool enhancedDirty = true;
 
 // screen rect
@@ -134,6 +158,8 @@ int _GNW95_init_mode_ex(int width, int height, int bpp)
                 enhancedRequested = enabled != 0;
             if (configGetInt(&graphicsConfig, "Maine", "TrueColorUI", &enabled))
                 trueColorUiRequested = enabled != 0;
+            if (configGetInt(&graphicsConfig, "Maine", "ProfileFrames", &enabled))
+                profileFrames = enabled != 0;
             if (configGetInt(&graphicsConfig, "Maine", "TrueColorWorld", &enabled))
                 ::maine::hd_character::trueColorWorld = enabled != 0;
         }
@@ -470,8 +496,11 @@ static void destroyRenderer()
     terrainTexture = nullptr;
     if (hdTexture) SDL_DestroyTexture(hdTexture);
     hdTexture=nullptr; hdWidth=hdHeight=0;
-    if(uiTexture) SDL_DestroyTexture(uiTexture);
-    uiTexture=nullptr; uiWidth=uiHeight=0;
+    for (auto& slot : uiTextures) {
+        if (slot.texture) SDL_DestroyTexture(slot.texture);
+        slot = {};
+    }
+    nextUiTexture = 0;
     freeEnhancedTexture();
     if (gSdlTextureSurface != nullptr) {
         SDL_FreeSurface(gSdlTextureSurface);
@@ -630,6 +659,15 @@ static void renderHdWindows() {
     static ::maine::world_art::Surface uiSurface;
     SDL_RendererInfo limits{};
     const bool haveLimits=SDL_GetRendererInfo(gSdlRenderer,&limits)==0;
+    std::array<unsigned, 256> paletteFade{};
+    for (unsigned k = 0; k < paletteFade.size(); ++k) {
+        const auto current = pal->colors[k];
+        const auto* base = _cmap + 3 * k;
+        const int before = (base[0] + base[1] + base[2]) * 4;
+        const int after = current.r + current.g + current.b;
+        paletteFade[k] = before ? std::clamp(after * 256 / before, 0, 256) : blackFade;
+    }
+    const bool showCursor = !cursorIsHidden();
     for (const auto& entry : ::maine::hd_ui::layers) {
         int owner=entry.first; const auto& layer=entry.second;
         Window* win=windowGetWindow(owner);
@@ -647,25 +685,20 @@ static void renderHdWindows() {
             int x=cell.first%layer.width,y=cell.first/layer.width;
             int sx=win->rect.left+x,sy=win->rect.top+y;
             if(sx<0||sy<0||sx>=gSdlSurface->w||sy>=gSdlSurface->h)continue;
-            bool cursor=!cursorIsHidden()&&sx>=mouse.left&&sx<=mouse.right&&sy>=mouse.top&&sy<=mouse.bottom;
-            const auto& p=cell.second; auto col=pal->colors[p.expected]; const auto* orig=_cmap+3*p.expected;
-            int before=(orig[0]+orig[1]+orig[2])*4,after=col.r+col.g+col.b;
-            unsigned fade=before?std::clamp(after*256/before,0,256):blackFade;
+            bool cursor=showCursor&&sx>=mouse.left&&sx<=mouse.right&&sy>=mouse.top&&sy<=mouse.bottom;
+            const auto& p = cell.second;
+            const auto native = win->buffer[y * layer.width + x];
+            const auto displayed = screen[sy * gSdlSurface->pitch + sx];
+            if (cursor || native != p.expected || displayed != p.expected) continue;
             uint8_t pixels[16];
-            if(!::maine::hd_ui::composite(p,win->buffer[y*layer.width+x],screen[sy*gSdlSurface->pitch+sx],owner,windowGetVisibleAtPoint(sx,sy),cursor,fade,pixels))continue;
+            if (!::maine::hd_ui::composite(p, native, displayed, owner,
+                    windowGetVisibleAtPoint(sx, sy), false, paletteFade[p.expected], pixels)) continue;
             for(int j=0;j<2;j++)for(int i=0;i<2;i++)for(int k=0;k<4;k++)rgba[(size_t(y*2+j)*w+x*2+i)*4+k]=pixels[(j*2+i)*4+k];
             any=true;
         }
         if(!any)continue;
-        if(!uiTexture||uiWidth!=w||uiHeight!=h){
-            if(uiTexture) SDL_DestroyTexture(uiTexture);
-            uiTexture=SDL_CreateTexture(gSdlRenderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,w,h);
-            if(!uiTexture)continue;
-            if(SDL_SetTextureBlendMode(uiTexture,SDL_BLENDMODE_BLEND)!=0||SDL_SetTextureScaleMode(uiTexture,SDL_ScaleModeNearest)!=0){
-                SDL_DestroyTexture(uiTexture);uiTexture=nullptr;continue;
-            }
-            uiWidth=w;uiHeight=h;
-        }
+        auto* uiTexture = acquireUiTexture(w, h);
+        if (!uiTexture) continue;
         if(SDL_UpdateTexture(uiTexture,nullptr,rgba.data(),w*4)==0){
             SDL_Rect dst{win->rect.left,win->rect.top,layer.width,layer.height}; SDL_RenderCopy(gSdlRenderer,uiTexture,nullptr,&dst);
         }
@@ -675,6 +708,7 @@ static void renderHdWindows() {
 void renderPresent()
 {
     if (!gSdlRenderer || !gSdlTextureSurface || !gSdlTexture) return;
+    const Uint64 started = profileFrames ? SDL_GetPerformanceCounter() : 0;
     if (enhancedTexture && enhancedDirty) {
         void* pixels = nullptr;
         int pitch = 0;
@@ -699,8 +733,31 @@ void renderPresent()
             SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
     }
     renderTrueColorWorld();
+    const Uint64 uiStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
     renderHdWindows();
     SDL_RenderPresent(gSdlRenderer);
+    if (profileFrames) {
+        static Uint64 last = 0;
+        static Uint64 intervalTotal = 0, intervalWorst = 0, renderTotal = 0, uiTotal = 0;
+        static unsigned samples = 0;
+        const auto finished = SDL_GetPerformanceCounter();
+        if (last != 0) {
+            const auto interval = finished - last;
+            intervalTotal += interval;
+            intervalWorst = std::max(intervalWorst, interval);
+            renderTotal += finished - started;
+            uiTotal += finished - uiStarted;
+            if (++samples == 300) {
+                const double ms = 1000.0 / SDL_GetPerformanceFrequency();
+                SDL_Log("MFW frame profile: interval avg %.2f ms, worst %.2f ms, render avg %.2f ms, UI/present avg %.2f ms",
+                    intervalTotal * ms / samples, intervalWorst * ms,
+                    renderTotal * ms / samples, uiTotal * ms / samples);
+                samples = 0;
+                intervalTotal = intervalWorst = renderTotal = uiTotal = 0;
+            }
+        }
+        last = finished;
+    }
 }
 
 } // namespace fallout

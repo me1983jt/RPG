@@ -211,6 +211,7 @@ static int gMaineShortcutsWindow = -1;
 static int gMaineNavigationToggleWindow = -1;
 static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
+static bool gMinimapArtworkCurrent = false;
 static int gMaineMinimapButton = -1;
 static int gMaineVitalsWindow = -1;
 constexpr int kHudMapSize = 120;
@@ -575,7 +576,9 @@ static void maineHudRefreshMap()
     }
 
     constexpr int pitch = kHudMapSize;
-    auto* map = windowGetBuffer(gMaineMinimapWindow);
+    static std::array<unsigned char, pitch * pitch> stagedMap;
+    auto* map = stagedMap.data();
+    auto* windowPixels = windowGetBuffer(gMaineMinimapWindow);
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const ::maine::material_ui::Colors frame{
         rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
@@ -638,51 +641,62 @@ static void maineHudRefreshMap()
         const int half = j / 2;
         bufferFill(map + (center - 3 + j) * pitch + center - half, half * 2 + 1, 1, pitch, rgb(31, 29, 23));
     }
-    // Paint the frame in true color without obscuring the live map.
-    ::maine::hd_ui::clear(gMaineMinimapWindow);
-    std::vector<uint8_t> frameMask(pitch * pitch, 0);
-    for (int y = 0; y < pitch; ++y)
-        for (int x = 0; x < pitch; ++x)
-            if (x < 5 || y < 5 || x >= pitch - 5 || y >= pitch - 5)
-                frameMask[y * pitch + x] = 1;
-    if (!::maine::true_color_ui::loadArtwork(gMaineMinimapWindow, pitch, kHudMapHeight,
-            0, 0, pitch, pitch, map, pitch, "maine/art/ui/panels/minimap.rgba",
-            frameMask.data(), 125, 106)) {
-        ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, kHudMapHeight,
-            0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
-            false, frameMask.data());
-    }
-    // Register the interior separately so transparent frame cells cannot erase it.
-    constexpr int inner = pitch - 10;
-    std::vector<uint8_t> rgba(size_t(inner) * inner * 16);
-    for (int y = 0; y < inner * 2; ++y) {
-        for (int x = 0; x < inner * 2; ++x) {
-            const uint8_t native = map[(5 + y / 2) * pitch + 5 + x / 2];
-            int r = 50, g = 41, b = 33;
-            if (native == rgb(13, 11, 8)) { r = 102; g = 87; b = 67; }
-            if (native == rgb(19, 15, 11)) { r = 157; g = 125; b = 92; }
-            else if (native == rgb(12, 13, 8)) { r = 96; g = 108; b = 65; }
-            else if (native == rgb(29, 20, 7)) { r = 239; g = 175; b = 65; }
-            else if (native == rgb(12, 27, 25)) { r = 102; g = 224; b = 207; }
-            else if (native == rgb(5, 4, 3)) { r = 36; g = 29; b = 22; }
-            else if (native == rgb(9, 14, 19)) { r = 74; g = 112; b = 154; }
-            else if (native == rgb(12, 11, 10)) { r = 98; g = 90; b = 82; }
-            else if (native == rgb(23, 24, 24)) { r = 189; g = 197; b = 197; }
-            else if (native == rgb(9, 13, 7)) { r = 74; g = 106; b = 57; }
-            else if (native == rgb(17, 14, 10)) { r = 139; g = 115; b = 82; }
-            if (native == rgb(31, 29, 23)) { r = 247; g = 235; b = 192; }
-            else {
-                const int grain = int(::maine::material_ui::hash(x + col * 4, y + row * 4) % 9) - 4;
-                r += grain; g += grain; b += grain;
+    const bool firstMapDraw = !gMinimapArtworkCurrent;
+    const bool mapChanged = firstMapDraw
+        || !std::equal(stagedMap.begin(), stagedMap.end(), windowPixels);
+    if (mapChanged) {
+        std::copy(stagedMap.begin(), stagedMap.end(), windowPixels);
+        if (!gMinimapArtworkCurrent) {
+            // Paint the frame in true color without obscuring the live map.
+
+            std::vector<uint8_t> frameMask(pitch * pitch, 0);
+            for (int y = 0; y < pitch; ++y)
+                for (int x = 0; x < pitch; ++x)
+                    if (x < 5 || y < 5 || x >= pitch - 5 || y >= pitch - 5)
+                        frameMask[y * pitch + x] = 1;
+            if (!::maine::true_color_ui::loadArtwork(gMaineMinimapWindow, pitch, kHudMapHeight,
+                    0, 0, pitch, pitch, map, pitch, "maine/art/ui/panels/minimap.rgba",
+                    frameMask.data(), 125, 106)) {
+                ::maine::true_color_ui::panel(gMaineMinimapWindow, pitch, kHudMapHeight,
+                    0, 0, pitch, pitch, map, pitch, ::maine::true_color_ui::wood,
+                    false, frameMask.data());
             }
-            const size_t k = (size_t(y) * inner * 2 + x) * 4;
-            rgba[k] = uint8_t(r); rgba[k+1] = uint8_t(g); rgba[k+2] = uint8_t(b); rgba[k+3] = 255;
         }
+        // Register the interior separately so transparent frame cells cannot erase it.
+        constexpr int inner = pitch - 10;
+        std::vector<uint8_t> rgba(size_t(inner) * inner * 16);
+        for (int y = 0; y < inner * 2; ++y) {
+            for (int x = 0; x < inner * 2; ++x) {
+                const uint8_t native = map[(5 + y / 2) * pitch + 5 + x / 2];
+                int r = 50, g = 41, b = 33;
+                if (native == rgb(13, 11, 8)) { r = 102; g = 87; b = 67; }
+                if (native == rgb(19, 15, 11)) { r = 157; g = 125; b = 92; }
+                else if (native == rgb(12, 13, 8)) { r = 96; g = 108; b = 65; }
+                else if (native == rgb(29, 20, 7)) { r = 239; g = 175; b = 65; }
+                else if (native == rgb(12, 27, 25)) { r = 102; g = 224; b = 207; }
+                else if (native == rgb(5, 4, 3)) { r = 36; g = 29; b = 22; }
+                else if (native == rgb(9, 14, 19)) { r = 74; g = 112; b = 154; }
+                else if (native == rgb(12, 11, 10)) { r = 98; g = 90; b = 82; }
+                else if (native == rgb(23, 24, 24)) { r = 189; g = 197; b = 197; }
+                else if (native == rgb(9, 13, 7)) { r = 74; g = 106; b = 57; }
+                else if (native == rgb(17, 14, 10)) { r = 139; g = 115; b = 82; }
+                if (native == rgb(31, 29, 23)) { r = 247; g = 235; b = 192; }
+                else {
+                    const int grain = int(::maine::material_ui::hash(x + col * 4, y + row * 4) % 9) - 4;
+                    r += grain; g += grain; b += grain;
+                }
+                const size_t k = (size_t(y) * inner * 2 + x) * 4;
+                rgba[k] = uint8_t(r); rgba[k+1] = uint8_t(g); rgba[k+2] = uint8_t(b); rgba[k+3] = 255;
+            }
+        }
+        ::maine::true_color_ui::artwork(gMaineMinimapWindow, pitch, kHudMapHeight,
+            5, 5, inner, inner, map + 5 * pitch + 5, pitch, rgba);
+        gMinimapArtworkCurrent = true;
     }
-    ::maine::true_color_ui::artwork(gMaineMinimapWindow, pitch, kHudMapHeight,
-        5, 5, inner, inner, map + 5 * pitch + 5, pitch, rgba);
     constexpr int conditionsHeight = kHudMapHeight - kHudMapSize;
-    auto* conditions = map + kHudMapSize * pitch;
+    auto* priorConditions = windowPixels + kHudMapSize * pitch;
+    static std::array<unsigned char, pitch * conditionsHeight> stagedConditions;
+    auto* conditions = stagedConditions.data();
     bufferFill(conditions, pitch, conditionsHeight, pitch, rgb(5, 4, 3));
     static const auto conditionsArt = [] {
         std::vector<uint8_t> art(160 * 104 * 4);
@@ -692,8 +706,8 @@ static void maineHudRefreshMap()
         return art;
     }();
     mainePaintIndexedArtwork(conditions, pitch, conditionsHeight, pitch, conditionsArt, 160, 104, 20, 16);
-    mainePanelArtwork(gMaineMinimapWindow, pitch, kHudMapHeight,
-        0, kHudMapSize, pitch, conditionsHeight, conditions, pitch, conditionsArt, 160, 104, 20, 16);
+    static std::array<unsigned char, pitch * conditionsHeight> conditionsBackground;
+    conditionsBackground = stagedConditions;
 
     int month, day, year;
     gameTimeGetDate(&month, &day, &year);
@@ -717,7 +731,13 @@ static void maineHudRefreshMap()
         }
     }
     fontSetCurrent(oldFont);
-    windowRefresh(gMaineMinimapWindow);
+    const bool conditionsChanged = firstMapDraw || !std::equal(stagedConditions.begin(), stagedConditions.end(), priorConditions);
+    if (conditionsChanged) {
+        std::copy(stagedConditions.begin(), stagedConditions.end(), priorConditions);
+        mainePanelArtwork(gMaineMinimapWindow, pitch, kHudMapHeight, 0, kHudMapSize,
+            pitch, conditionsHeight, conditionsBackground.data(), pitch, conditionsArt, 160, 104, 20, 16);
+    }
+    if (mapChanged || conditionsChanged) windowRefresh(gMaineMinimapWindow);
 }
 
 static HudButtonArt<96, 54> gInventoryButtonArt;
@@ -1031,6 +1051,7 @@ void interfaceFree()
         if (gMaineMinimapWindow != -1) {
             windowDestroy(gMaineMinimapWindow);
             gMaineMinimapWindow = -1;
+            gMinimapArtworkCurrent = false;
             gMaineMinimapButton = -1;
         }
 
