@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 67038)
-Total output lines: 7385
-
 #include "maine/hd-ui-art.h"
 #include "character_editor.h"
 
@@ -3570,7 +3567,151 @@ static void characterEditorDrawCard()
                 break;
             case 8:
                 description = pcStatGetDescription(PC_STAT_EXPERIENCE);
-                title = pcStatGetName(PC_STAT_…2038 tokens truncated…name, 11, 29, 64, _colorTable[32308], fieldColor, 0) != -1 && name[0]) {
+                title = pcStatGetName(PC_STAT_EXPERIENCE);
+                characterEditorDrawCardWithOptions(8, title, nullptr, description);
+                break;
+            case 9:
+                // Next Level
+                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 123);
+                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 122);
+                characterEditorDrawCardWithOptions(9, title, nullptr, description);
+                break;
+            }
+        }
+    } else if ((characterEditorSelectedItem >= 10 && characterEditorSelectedItem < 43) || (characterEditorSelectedItem >= 82 && characterEditorSelectedItem < 98)) {
+        characterEditorDrawCardWithOptions(gCharacterEditorFolderCardFrmId, gCharacterEditorFolderCardTitle, gCharacterEditorFolderCardSubtitle, gCharacterEditorFolderCardDescription);
+    } else if (characterEditorSelectedItem >= 43 && characterEditorSelectedItem < 51) {
+        switch (characterEditorSelectedItem) {
+        case EDITOR_HIT_POINTS:
+            description = statGetDescription(STAT_MAXIMUM_HIT_POINTS);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 300);
+            graphicId = statGetFrmId(STAT_MAXIMUM_HIT_POINTS);
+            characterEditorDrawCardWithOptions(graphicId, title, nullptr, description);
+            break;
+        case EDITOR_POISONED:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 400);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 312);
+            characterEditorDrawCardWithOptions(11, title, nullptr, description);
+            break;
+        case EDITOR_RADIATED:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 401);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 313);
+            characterEditorDrawCardWithOptions(12, title, nullptr, description);
+            break;
+        case EDITOR_EYE_DAMAGE:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 402);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 314);
+            characterEditorDrawCardWithOptions(13, title, nullptr, description);
+            break;
+        case EDITOR_CRIPPLED_RIGHT_ARM:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 403);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 315);
+            characterEditorDrawCardWithOptions(14, title, nullptr, description);
+            break;
+        case EDITOR_CRIPPLED_LEFT_ARM:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 404);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 316);
+            characterEditorDrawCardWithOptions(15, title, nullptr, description);
+            break;
+        case EDITOR_CRIPPLED_RIGHT_LEG:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 405);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 317);
+            characterEditorDrawCardWithOptions(16, title, nullptr, description);
+            break;
+        case EDITOR_CRIPPLED_LEFT_LEG:
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 406);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 318);
+            characterEditorDrawCardWithOptions(17, title, nullptr, description);
+            break;
+        }
+    } else if (characterEditorSelectedItem >= EDITOR_FIRST_DERIVED_STAT && characterEditorSelectedItem < 61) {
+        int derivedStatIndex = characterEditorSelectedItem - 51;
+        int stat = gCharacterEditorDerivedStatsMap[derivedStatIndex];
+        description = statGetDescription(stat);
+        title = statGetName(stat);
+        graphicId = gCharacterEditorDerivedStatFrmIds[derivedStatIndex];
+        characterEditorDrawCardWithOptions(graphicId, title, nullptr, description);
+    } else if (characterEditorSelectedItem >= EDITOR_FIRST_SKILL && characterEditorSelectedItem < 79) {
+        int skill = characterEditorSelectedItem - 61;
+        const char* attributesDescription = skillGetAttributes(skill);
+
+        char formatted[150]; // TODO: Size is probably wrong.
+        const char* base = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 137);
+        int defaultValue = skillGetDefaultValue(skill);
+        snprintf(formatted, sizeof(formatted), "%s %d%% %s", base, defaultValue, attributesDescription);
+
+        graphicId = skillGetFrmId(skill);
+        title = skillGetName(skill);
+        description = skillGetDescription(skill);
+        characterEditorDrawCardWithOptions(graphicId, title, formatted, description);
+    } else if (characterEditorSelectedItem >= 79 && characterEditorSelectedItem < 82) {
+        switch (characterEditorSelectedItem) {
+        case EDITOR_TAG_SKILL:
+            if (gCharacterEditorIsCreationMode) {
+                // Tag Skill
+                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 145);
+                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 144);
+                characterEditorDrawCardWithOptions(27, title, nullptr, description);
+            } else {
+                // Skill Points
+                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 131);
+                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 130);
+                characterEditorDrawCardWithOptions(27, title, nullptr, description);
+            }
+            break;
+        case EDITOR_SKILLS:
+            // Skills
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 151);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 150);
+            characterEditorDrawCardWithOptions(27, title, nullptr, description);
+            break;
+        case EDITOR_OPTIONAL_TRAITS:
+            // Optional Traits
+            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 147);
+            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 146);
+            characterEditorDrawCardWithOptions(27, title, nullptr, description);
+            break;
+        }
+    }
+}
+
+constexpr int kIdentityWidth = 360;
+constexpr int kIdentityHeight = 168;
+
+static int characterEditorIdentityPrompt(const char* title)
+{
+    const int win = windowCreate((screenGetWidth() - kIdentityWidth) / 2,
+        (screenGetHeight() - kIdentityHeight) / 2, kIdentityWidth, kIdentityHeight,
+        256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (win == -1) return -1;
+
+    auto* pixels = windowGetBuffer(win);
+    bufferFill(pixels, kIdentityWidth, kIdentityHeight, kIdentityWidth, _colorTable[5283]);
+    mainePaintWindow(pixels, kIdentityWidth, kIdentityHeight, true);
+    maineWindowTrueColor(win, pixels, kIdentityWidth, kIdentityHeight, true);
+    windowDrawText(win, title, 320, 20, 18, _colorTable[32308] | 0x2000000);
+    return win;
+}
+
+static int characterEditorEditName()
+{
+    const int win = characterEditorIdentityPrompt("Character name");
+    if (win == -1) return -1;
+
+    MaineMenuButtonArt applyArt;
+    MaineMenuButtonArt cancelArt;
+    auto* pixels = windowGetBuffer(win);
+    const int fieldColor = _colorTable[4227];
+    bufferFill(pixels + 51 * kIdentityWidth + 20, 320, 42, kIdentityWidth, fieldColor);
+    maineMenuButton(win, {20, 106, 155, 42}, "Apply", 500, applyArt);
+    maineMenuButton(win, {185, 106, 155, 42}, "Cancel", KEY_ESCAPE, cancelArt);
+
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    char name[64];
+    snprintf(name, sizeof(name), "%s", critterGetName(gDude));
+    if (strcmp(name, "None") == 0) name[0] = '\0';
+    if (_get_input_str(win, 500, name, 11, 29, 64, _colorTable[32308], fieldColor, 0) != -1 && name[0]) {
         dudeSetName(name);
         characterEditorDrawName();
     }
