@@ -73,14 +73,24 @@ namespace fallout {
 #define LS_WINDOW_WIDTH 640
 
 constexpr int kSaveSlots = 10;
-constexpr int kSaveSlotX = 55;
-constexpr int kSaveSlotY = 87;
-constexpr int kSaveSlotWidth = 230;
-constexpr int kSaveSlotHeight = 35;
+constexpr int kSaveColumns = 2;
+constexpr int kSaveSlotX = 22;
+constexpr int kSaveSlotY = 70;
+constexpr int kSaveSlotWidth = 144;
+constexpr int kSaveSlotHeight = 54;
+constexpr int kSaveSlotGap = 6;
+constexpr int kSaveGridWidth = kSaveColumns * (kSaveSlotWidth + kSaveSlotGap) - kSaveSlotGap;
+constexpr int kSaveGridHeight = (kSaveSlots / kSaveColumns) * (kSaveSlotHeight + kSaveSlotGap) - kSaveSlotGap;
 
-static int saveSlotAtY(int y)
+static int saveSlotAtPoint(int x, int y)
 {
-    return std::clamp((y - kSaveSlotY) / kSaveSlotHeight, 0, kSaveSlots - 1);
+    x -= kSaveSlotX;
+    y -= kSaveSlotY;
+    if (x < 0 || x >= kSaveGridWidth || y < 0 || y >= kSaveGridHeight
+        || x % (kSaveSlotWidth + kSaveSlotGap) >= kSaveSlotWidth
+        || y % (kSaveSlotHeight + kSaveSlotGap) >= kSaveSlotHeight) return -1;
+    return y / (kSaveSlotHeight + kSaveSlotGap) * kSaveColumns
+        + x / (kSaveSlotWidth + kSaveSlotGap);
 }
 #define LS_WINDOW_HEIGHT 480
 
@@ -151,15 +161,8 @@ typedef struct LoadSaveSlotData {
 } LoadSaveSlotData;
 
 typedef enum LoadSaveFrm {
-    LOAD_SAVE_FRM_BACKGROUND,
     LOAD_SAVE_FRM_BOX,
     LOAD_SAVE_FRM_PREVIEW_COVER,
-    LOAD_SAVE_FRM_RED_BUTTON_PRESSED,
-    LOAD_SAVE_FRM_RED_BUTTON_NORMAL,
-    LOAD_SAVE_FRM_ARROW_DOWN_NORMAL,
-    LOAD_SAVE_FRM_ARROW_DOWN_PRESSED,
-    LOAD_SAVE_FRM_ARROW_UP_NORMAL,
-    LOAD_SAVE_FRM_ARROW_UP_PRESSED,
     LOAD_SAVE_FRM_COUNT,
 } LoadSaveFrm;
 
@@ -191,15 +194,8 @@ static int _EraseSave();
 
 // 0x47B7C0
 static const int gLoadSaveFrmIds[LOAD_SAVE_FRM_COUNT] = {
-    237, // lsgame.frm - load/save game
-    238, // lsgbox.frm - load/save game
-    239, // lscover.frm - load/save game
-    9, // lilreddn.frm - little red button down
-    8, // lilredup.frm - little red button up
-    181, // dnarwoff.frm - character editor
-    182, // dnarwon.frm - character editor
-    199, // uparwoff.frm - character editor
-    200, // uparwon.frm - character editor
+    238, // Native save note dimensions
+    239, // Native preview frame dimensions
 };
 
 // 0x5193B8
@@ -568,7 +564,9 @@ int lsgSaveGame(int mode)
                     int mouseY;
                     mouseGetPositionInWindow(gLoadSaveWindow, &mouseX, &mouseY);
 
-                    _slot_cursor = saveSlotAtY(mouseY);
+                    const int clickedSlot = saveSlotAtPoint(mouseX, mouseY);
+                    if (clickedSlot == -1) break;
+                    _slot_cursor = clickedSlot;
 
                     selectionChanged = 1;
 
@@ -1066,7 +1064,8 @@ int lsgLoadGame(int mode)
                     int mouseY;
                     mouseGetPositionInWindow(gLoadSaveWindow, &mouseX, &mouseY);
 
-                    const int clickedSlot = saveSlotAtY(mouseY);
+                    const int clickedSlot = saveSlotAtPoint(mouseX, mouseY);
+                    if (clickedSlot == -1) break;
 
                     _slot_cursor = clickedSlot;
                     if (clickedSlot == doubleClickSlot) {
@@ -1437,51 +1436,22 @@ static int lsgWindowInit(int windowType)
     char* msg;
 
     msg = getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, messageId);
-    fontDrawText(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 27 + 48, msg, LS_WINDOW_WIDTH, LS_WINDOW_WIDTH, _colorTable[18979]);
+    fontDrawText(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 25 + kSaveSlotX, msg, 295, LS_WINDOW_WIDTH, rgb(30, 27, 21));
 
     static MaineMenuButtonArt doneArt;
     static MaineMenuButtonArt cancelArt;
-    maineMenuButton(gLoadSaveWindow, {384, 336, 104, 42},
+    maineMenuButton(gLoadSaveWindow, {342, 396, 126, 47},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 104), 500, doneArt);
-    maineMenuButton(gLoadSaveWindow, {491, 336, 104, 42},
+    maineMenuButton(gLoadSaveWindow, {476, 396, 126, 47},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 105), 501, cancelArt);
 
-    int btn;
-    btn = buttonCreate(gLoadSaveWindow,
-        35,
-        58,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_UP_PRESSED].getWidth(),
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_UP_PRESSED].getHeight(),
-        -1,
-        505,
-        506,
-        505,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_UP_NORMAL].getData(),
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_UP_PRESSED].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
+    static MaineMenuButtonArt previousArt;
+    static MaineMenuButtonArt nextArt;
+    maineMenuButton(gLoadSaveWindow, {22, 396, 144, 47}, "Previous slot", KEY_ARROW_UP, previousArt);
+    maineMenuButton(gLoadSaveWindow, {172, 396, 144, 47}, "Next slot", KEY_ARROW_DOWN, nextArt);
 
-    btn = buttonCreate(gLoadSaveWindow,
-        35,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_UP_PRESSED].getHeight() + 58,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_DOWN_PRESSED].getWidth(),
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_DOWN_PRESSED].getHeight(),
-        -1,
-        503,
-        504,
-        503,
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_DOWN_NORMAL].getData(),
-        _loadsaveFrmImages[LOAD_SAVE_FRM_ARROW_DOWN_PRESSED].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    buttonCreate(gLoadSaveWindow, kSaveSlotX, kSaveSlotY, kSaveSlotWidth, kSaveSlots * kSaveSlotHeight, -1, -1, -1, 502, nullptr, nullptr, nullptr, BUTTON_FLAG_TRANSPARENT);
+    buttonCreate(gLoadSaveWindow, kSaveSlotX, kSaveSlotY, kSaveGridWidth, kSaveGridHeight,
+        -1, -1, -1, 502, nullptr, nullptr, nullptr, BUTTON_FLAG_TRANSPARENT);
     fontSetCurrent(101);
 
     return 0;
@@ -2027,26 +1997,24 @@ static int _GetSlotList()
 // 0x47E6D8
 static void _ShowSlotList(int windowType)
 {
-    bufferFill(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * kSaveSlotY + kSaveSlotX, kSaveSlotWidth, kSaveSlots * kSaveSlotHeight, LS_WINDOW_WIDTH, _colorTable[(5 << 10) | (5 << 5) | 4]);
-
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const int oldFont = fontGetCurrent();
-    if (2 * fontGetLineHeight() > kSaveSlotHeight - 4) {
-        fontSetCurrent(101);
-    }
+    fontSetCurrent(101);
     const int lineHeight = fontGetLineHeight();
     for (int index = 0; index < kSaveSlots; ++index) {
-        const int y = kSaveSlotY + index * kSaveSlotHeight;
-
+        const int x = kSaveSlotX + index % kSaveColumns * (kSaveSlotWidth + kSaveSlotGap);
+        const int y = kSaveSlotY + index / kSaveColumns * (kSaveSlotHeight + kSaveSlotGap);
         const bool selected = index == _slot_cursor;
-        if (selected) {
-            bufferFill(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * y + kSaveSlotX, kSaveSlotWidth,
-                kSaveSlotHeight - 1, LS_WINDOW_WIDTH,
-                _colorTable[(10 << 10) | (12 << 5) | 6]);
-        }
-        int color = _colorTable[(29 << 10) | (27 << 5) | 21];
+        auto* card = gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * y + x;
+        bufferFill(card, kSaveSlotWidth, kSaveSlotHeight, LS_WINDOW_WIDTH,
+            selected ? rgb(11, 12, 7) : rgb(6, 5, 4));
+        ::maine::true_color_ui::panel(gLoadSaveWindow, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT,
+            x, y, kSaveSlotWidth, kSaveSlotHeight, card, LS_WINDOW_WIDTH,
+            selected ? ::maine::true_color_ui::olive : ::maine::true_color_ui::wood);
+        int color = rgb(29, 27, 21);
         const char* text = getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, windowType != 0 ? 110 : 109);
         snprintf(_str, sizeof(_str), "%s %02d", text, index + 1);
-        fontDrawText(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * (y + 2) + kSaveSlotX + 7, _str, 216, LS_WINDOW_WIDTH, color);
+        fontDrawText(card + LS_WINDOW_WIDTH * 9 + 8, _str, kSaveSlotWidth - 16, LS_WINDOW_WIDTH, color);
 
         switch (_LSstatus[index]) {
         case SLOT_STATE_OCCUPIED:
@@ -2071,7 +2039,7 @@ static void _ShowSlotList(int windowType)
             break;
         }
 
-        fontDrawText(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * (y + 2 + lineHeight) + kSaveSlotX + 7, _str, 216, LS_WINDOW_WIDTH, color);
+        fontDrawText(card + LS_WINDOW_WIDTH * (13 + lineHeight) + 8, _str, kSaveSlotWidth - 16, LS_WINDOW_WIDTH, color);
     }
     fontSetCurrent(oldFont);
 }
