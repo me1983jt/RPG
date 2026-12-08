@@ -49,17 +49,8 @@ namespace fallout {
 #define PIPBOY_WINDOW_WIDTH (640)
 #define PIPBOY_WINDOW_HEIGHT (480)
 
-#define PIPBOY_WINDOW_DAY_X (20)
-#define PIPBOY_WINDOW_DAY_Y (17)
-
-#define PIPBOY_WINDOW_MONTH_X (46)
-#define PIPBOY_WINDOW_MONTH_Y (18)
-
-#define PIPBOY_WINDOW_YEAR_X (83)
-#define PIPBOY_WINDOW_YEAR_Y (17)
-
-#define PIPBOY_WINDOW_TIME_X (155)
-#define PIPBOY_WINDOW_TIME_Y (17)
+constexpr int kJournalClockX = 150;
+constexpr int kJournalClockY = 17;
 
 #define PIPBOY_HOLODISK_LINES_MAX (35)
 
@@ -201,7 +192,7 @@ static unsigned char gPipboyPanelBackground[PIPBOY_WINDOW_WIDTH * PIPBOY_WINDOW_
 static int pipboyWindowInit(int intent);
 static void pipboyWindowFree();
 static void _pip_init_();
-static void pipboyDrawNumber(int value, int digits, int x, int y);
+static void pipboyDrawClock(int value);
 static void pipboyDrawDate();
 static void pipboyDrawText(const char* text, int a2, int a3);
 static void pipboyDrawBackButton(int a1);
@@ -575,7 +566,7 @@ static int pipboyWindowInit(int intent)
     plate({0, 0, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT});
     mainePaintWindow(gPipboyWindowBuffer, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT);
     maineWindowTrueColor(gPipboyWindow, gPipboyWindowBuffer, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT);
-    plate({12, 45, 224, 423});
+    plate({12, 45, 224, 200});
     plate({242, 42, 386, 422});
     bufferFill(gPipboyWindowBuffer + PIPBOY_WINDOW_CONTENT_VIEW_Y * PIPBOY_WINDOW_WIDTH
             + PIPBOY_WINDOW_CONTENT_VIEW_X,
@@ -588,11 +579,11 @@ static int pipboyWindowInit(int intent)
             x, y, width, height, gPipboyWindowBuffer + y * PIPBOY_WINDOW_WIDTH + x,
             PIPBOY_WINDOW_WIDTH, tint);
     };
-    journalPanel(12, 45, 224, 423, {48, 37, 29});
+    journalPanel(12, 45, 224, 200, {48, 37, 29});
     journalPanel(242, 4, 386, 36, {104, 75, 50});
     journalPanel(242, 42, 386, 422, {39, 44, 31});
 
-    pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+    pipboyDrawClock(gameTimeGetHour());
     pipboyDrawDate();
 
     const int oldFont = fontGetCurrent();
@@ -607,103 +598,31 @@ static int pipboyWindowInit(int intent)
     fontSetCurrent(oldFont);
 
     static MaineMenuButtonArt navigation[5];
-    const char* labels[] = {"Status", "Local maps", "Archives", "Rest", "Close journal"};
+    const char* labels[] = {"Tasks", "Local maps", "Archives", "Rest", "Close journal"};
     constexpr int events[] = {500, 501, 502, 504, 503};
     for (int index = 0; index < 5; ++index) {
-        const int y = index < 4 ? 70 + index * 57 : 405;
-        maineMenuButton(gPipboyWindow, {24, y, 200, 45},
+        const int x = 24 + (index % 2) * 102;
+        const int y = 65 + (index / 2) * 54;
+        maineMenuButton(gPipboyWindow, {x, y, index == 4 ? 200 : 98, 46},
             labels[index], events[index], navigation[index]);
     }
 
     memcpy(gPipboyPanelBackground, gPipboyWindowBuffer, sizeof(gPipboyPanelBackground));
 
-    if (intent == PIPBOY_OPEN_INTENT_REST) {
-        if (!_critter_can_obj_dude_rest()) {
-            blitBufferToBufferTrans(
-                _pipboyFrmImages[PIPBOY_FRM_LOGO].getData(),
-                _pipboyFrmImages[PIPBOY_FRM_LOGO].getWidth(),
-                _pipboyFrmImages[PIPBOY_FRM_LOGO].getHeight(),
-                _pipboyFrmImages[PIPBOY_FRM_LOGO].getWidth(),
-                gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * 156 + 323,
-                PIPBOY_WINDOW_WIDTH);
-
-            int month;
-            int day;
-            int year;
-            gameTimeGetDate(&month, &day, &year);
-
-            int holiday = 0;
-            for (; holiday < HOLIDAY_COUNT; holiday += 1) {
-                const HolidayDescription* holidayDescription = &(gHolidayDescriptions[holiday]);
-                if (holidayDescription->month == month && holidayDescription->day == day) {
-                    break;
-                }
-            }
-
-            if (holiday != HOLIDAY_COUNT) {
-                const HolidayDescription* holidayDescription = &(gHolidayDescriptions[holiday]);
-                const char* holidayName = getmsg(&gPipboyMessageList, &gPipboyMessageListItem, holidayDescription->textId);
-                char holidayNameCopy[256];
-                strcpy(holidayNameCopy, holidayName);
-
-                int len = fontGetStringWidth(holidayNameCopy);
-                fontDrawText(gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * (_pipboyFrmImages[PIPBOY_FRM_LOGO].getHeight() + 174) + 6 + _pipboyFrmImages[PIPBOY_FRM_LOGO].getWidth() / 2 + 323 - len / 2,
-                    holidayNameCopy,
-                    350,
-                    PIPBOY_WINDOW_WIDTH,
-                    _colorTable[992]);
-            }
-
-            windowRefresh(gPipboyWindow);
-
-            soundPlayFile("iisxxxx1");
-
-            const char* text = getmsg(&gPipboyMessageList, &gPipboyMessageListItem, 215);
-            showDialogBox(text, nullptr, 0, 192, 135, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_LARGE);
-
-            intent = PIPBOY_OPEN_INTENT_UNSPECIFIED;
-        }
-    } else {
-        blitBufferToBufferTrans(
-            _pipboyFrmImages[PIPBOY_FRM_LOGO].getData(),
-            _pipboyFrmImages[PIPBOY_FRM_LOGO].getWidth(),
-            _pipboyFrmImages[PIPBOY_FRM_LOGO].getHeight(),
-            _pipboyFrmImages[PIPBOY_FRM_LOGO].getWidth(),
-            gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * 156 + 323,
-            PIPBOY_WINDOW_WIDTH);
-
-        int month;
-        int day;
-        int year;
-        gameTimeGetDate(&month, &day, &year);
-
-        int holiday;
-        for (holiday = 0; holiday < HOLIDAY_COUNT; holiday += 1) {
-            const HolidayDescription* holidayDescription = &(gHolidayDescriptions[holiday]);
-            if (holidayDescription->month == month && holidayDescription->day == day) {
-                break;
-            }
-        }
-
-        if (holiday != HOLIDAY_COUNT) {
-            const HolidayDescription* holidayDescription = &(gHolidayDescriptions[holiday]);
-            const char* holidayName = getmsg(&gPipboyMessageList, &gPipboyMessageListItem, holidayDescription->textId);
-            char holidayNameCopy[256];
-            strcpy(holidayNameCopy, holidayName);
-
-            int length = fontGetStringWidth(holidayNameCopy);
-            fontDrawText(gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * (_pipboyFrmImages[PIPBOY_FRM_LOGO].getHeight() + 174) + 6 + _pipboyFrmImages[PIPBOY_FRM_LOGO].getWidth() / 2 + 323 - length / 2,
-                holidayNameCopy,
-                350,
-                PIPBOY_WINDOW_WIDTH,
-                _colorTable[992]);
-        }
-
-        windowRefresh(gPipboyWindow);
+    if (intent == PIPBOY_OPEN_INTENT_REST && !_critter_can_obj_dude_rest()) {
+        soundPlayFile("iisxxxx1");
+        const char* text = getmsg(&gPipboyMessageList, &gPipboyMessageListItem, 215);
+        showDialogBox(text, nullptr, 0, 192, 135, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_LARGE);
+        intent = PIPBOY_OPEN_INTENT_UNSPECIFIED;
     }
 
     if (questInit() == -1) {
         return -1;
+    }
+    gPipboyTab = 0;
+    gPipboyPrevTab = 0;
+    if (intent != PIPBOY_OPEN_INTENT_REST) {
+        pipboyWindowHandleStatus(1024);
     }
 
     soundPlayFile("pipon");
@@ -784,15 +703,16 @@ void pipboyReset()
 }
 
 // 0x49791C
-static void pipboyDrawNumber(int value, int digits, int x, int y)
+static void pipboyDrawClock(int value)
 {
-    int offset = PIPBOY_WINDOW_WIDTH * y + x + 9 * (digits - 1);
-
-    for (int index = 0; index < digits; index++) {
-        blitBufferToBuffer(_pipboyFrmImages[PIPBOY_FRM_NUMBERS].getData() + 9 * (value % 10), 9, 17, 360, gPipboyWindowBuffer + offset, PIPBOY_WINDOW_WIDTH);
-        offset -= 9;
-        value /= 10;
-    }
+    auto* field = gPipboyWindowBuffer + kJournalClockY * PIPBOY_WINDOW_WIDTH + kJournalClockX;
+    bufferFill(field, 68, 18, PIPBOY_WINDOW_WIDTH, _colorTable[(5 << 10) | (4 << 5) | 3]);
+    char text[20];
+    snprintf(text, sizeof(text), "%02d:%02d", value / 100, value % 100);
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    fontDrawText(field, text, 68, PIPBOY_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
+    fontSetCurrent(oldFont);
 }
 
 // 0x4979B4
@@ -801,13 +721,25 @@ static void pipboyDrawDate()
     int day;
     int month;
     int year;
-
     gameTimeGetDate(&month, &day, &year);
-    pipboyDrawNumber(day, 2, PIPBOY_WINDOW_DAY_X, PIPBOY_WINDOW_DAY_Y);
 
-    blitBufferToBuffer(_pipboyFrmImages[PIPBOY_FRM_MONTHS].getData() + 435 * (month - 1), 29, 14, 29, gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * PIPBOY_WINDOW_MONTH_Y + PIPBOY_WINDOW_MONTH_X, PIPBOY_WINDOW_WIDTH);
-
-    pipboyDrawNumber(year, 4, PIPBOY_WINDOW_YEAR_X, PIPBOY_WINDOW_YEAR_Y);
+    auto* field = gPipboyWindowBuffer + 17 * PIPBOY_WINDOW_WIDTH + 20;
+    bufferFill(field, 118, 18, PIPBOY_WINDOW_WIDTH, _colorTable[(5 << 10) | (4 << 5) | 3]);
+    char text[24];
+    snprintf(text, sizeof(text), "%02d/%02d/%04d", month, day, year);
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    fontDrawText(field, text, 118, PIPBOY_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
+    fontSetCurrent(101);
+    auto* holidayField = gPipboyWindowBuffer + 269 * PIPBOY_WINDOW_WIDTH + 24;
+    bufferFill(holidayField, 200, 16, PIPBOY_WINDOW_WIDTH, _colorTable[(5 << 10) | (4 << 5) | 3]);
+    for (const auto& holiday : gHolidayDescriptions) {
+        if (holiday.month != month || holiday.day != day) continue;
+        const char* name = getmsg(&gPipboyMessageList, &gPipboyMessageListItem, holiday.textId);
+        fontDrawText(holidayField, name, 200, PIPBOY_WINDOW_WIDTH, _colorTable[(25 << 10) | (21 << 5) | 14]);
+        break;
+    }
+    fontSetCurrent(oldFont);
 }
 
 // 0x497A40
@@ -1833,7 +1765,7 @@ static void pipboyHandleAlarmClock(int eventCode)
         case PIPBOY_REST_DURATION_UNTIL_MIDNIGHT:
             _ClacTime(&hours, &minutes, 0);
             if (pipboyRest(hours, minutes, 0) == 0) {
-                pipboyDrawNumber(0, 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+                pipboyDrawClock(0);
             }
             windowRefresh(gPipboyWindow);
             break;
@@ -2022,7 +1954,7 @@ static bool pipboyRest(int hours, int minutes, int duration)
                         rc = true;
                     }
 
-                    pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+                    pipboyDrawClock(gameTimeGetHour());
                     pipboyDrawDate();
                     windowRefresh(gPipboyWindow);
 
@@ -2042,7 +1974,7 @@ static bool pipboyRest(int hours, int minutes, int duration)
                 }
             }
 
-            pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+            pipboyDrawClock(gameTimeGetHour());
             pipboyDrawDate();
             pipboyDrawHitPoints();
             windowRefresh(gPipboyWindow);
@@ -2091,7 +2023,7 @@ static bool pipboyRest(int hours, int minutes, int duration)
                         _AddHealth();
                     }
 
-                    pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+                    pipboyDrawClock(gameTimeGetHour());
                     pipboyDrawDate();
                     pipboyDrawHitPoints();
                     windowRefresh(gPipboyWindow);
@@ -2107,7 +2039,7 @@ static bool pipboyRest(int hours, int minutes, int duration)
                 gameTimeSetTime(gameTime + GAME_TIME_TICKS_PER_HOUR * hours);
             }
 
-            pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+            pipboyDrawClock(gameTimeGetHour());
             pipboyDrawDate();
             pipboyDrawHitPoints();
             windowRefresh(gPipboyWindow);
@@ -2174,7 +2106,7 @@ static bool pipboyRest(int hours, int minutes, int duration)
         }
     }
 
-    pipboyDrawNumber(gameTimeGetHour(), 4, PIPBOY_WINDOW_TIME_X, PIPBOY_WINDOW_TIME_Y);
+    pipboyDrawClock(gameTimeGetHour());
     pipboyDrawDate();
     windowRefresh(gPipboyWindow);
 

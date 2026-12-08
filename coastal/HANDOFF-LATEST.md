@@ -304,3 +304,7 @@ Southern Coast public spaces
 ## Maine title screen and 32-bit UI pass
 
 The title screen uses a left-hand York illustration and a vertical action stack led by Begin Journey. The button events and keyboard bindings follow the original action indices. The title actions, pause and options, dialogue surfaces, barter frame, local map, journal insets, character record and setup windows, and HUD activity log, condition strip, companion, vitals, navigation and equipment frames now register their painted surfaces with the 2x RGBA compositor. Text, item art and live interface values still use the engine's existing native draw calls. Check mobile legibility, pressed states, nested popups and redraws during a phone playtest.
+
+## Interface layout replacement
+
+The HUD opens its Field Kit shortcuts in a compact two-column drawer and gives equipment a separate row of full-size slot and mode controls above its card. Combat controls and companion cards sit above that row. Field Journal opens directly to tasks and uses a button grid and plain date and time typography in place of the legacy logo and number art. Rest, local maps, archives, and holiday information remain wired to their existing data. The title screen drops the inherited footer. Trading, save/load, and several smaller dialogs still need independent layout work and a mobile interaction pass.

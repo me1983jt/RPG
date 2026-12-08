@@ -216,7 +216,11 @@ static int gMaineVitalsWindow = -1;
 constexpr int kHudMapSize = 96;
 constexpr int kHudMapHeight = kHudMapSize + 56;
 constexpr int kHudShortcutWidth = 96;
-constexpr int kHudShortcutHeight = 6 * 54;
+constexpr int kHudShortcutRow = 54;
+constexpr int kHudShortcutColumns = 2;
+constexpr int kHudShortcutRows = 3;
+constexpr int kEquipmentControlWidth = 91;
+constexpr int kEquipmentControlHeight = 38;
 constexpr int kHudGap = 6;
 constexpr int kHudMargin = 8;
 constexpr int kVitalsWidth = 208;
@@ -349,7 +353,7 @@ static void maineHudRenderCompanions()
         auto& card = gMaineCompanionCards[cardIndex];
         if (card.window == -1) {
             const int x = screenGetWidth() - kHudMargin - (cardIndex + 1) * cardWidth - cardIndex * kHudGap;
-            const int y = screenGetHeight() - kEquipmentHeight - kCombatActionHeight - cardHeight - kHudMargin - 2 * kHudGap;
+            const int y = screenGetHeight() - kEquipmentHeight - kEquipmentControlHeight - kCombatActionHeight - cardHeight - kHudMargin - 3 * kHudGap;
             card.window = windowCreate(x, y, cardWidth, cardHeight, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
             if (card.window == -1) {
                 continue;
@@ -728,8 +732,8 @@ static HudButtonArt<96, 54> gSkilldexButtonArt;
 static HudButtonArt<96, 54> gMapButtonArt;
 static HudButtonArt<96, 54> gPipboyButtonArt;
 static HudButtonArt<96, 54> gCharacterButtonArt;
-static HudButtonArt<64, 32> gChangeHandsButtonArt;
-static HudButtonArt<64, 32> gItemModeArt;
+static HudButtonArt<kEquipmentControlWidth, kEquipmentControlHeight> gChangeHandsButtonArt;
+static HudButtonArt<kEquipmentControlWidth, kEquipmentControlHeight> gItemModeArt;
 
 template <int Width, int Height>
 static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt<Width, Height>& art, int window, bool contextFace = false, const char* iconName = nullptr)
@@ -810,18 +814,18 @@ int interfaceInit()
 
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const int bottom = screenGetHeight() - kHudMargin;
-    const int equipmentX = screenGetWidth() - kHudMargin - 64 - kHudGap - kEquipmentWidth;
+    const int equipmentX = screenGetWidth() - kHudMargin - kEquipmentWidth;
     const int equipmentY = bottom - kEquipmentHeight;
-    const int contextY = equipmentY - kHudGap - kCombatActionHeight;
+    const int controlsY = equipmentY - kHudGap - kEquipmentControlHeight;
+    const int contextY = controlsY - kHudGap - kCombatActionHeight;
     const int contextWidth = kEndTurnWidth + kHudGap + kEndFightWidth;
     const int contextX = screenGetWidth() - kHudMargin - contextWidth;
     constexpr int panelFlags = WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP;
 
     gInterfaceBarWindow = windowCreate(equipmentX, equipmentY, kEquipmentWidth, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
-    gMaineEquipmentControlsWindow = windowCreate(equipmentX + kEquipmentWidth + kHudGap,
-        equipmentY, 64, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
+    gMaineEquipmentControlsWindow = windowCreate(equipmentX, controlsY, kEquipmentWidth, kEquipmentControlHeight, rgb(5, 4, 3), panelFlags);
     gMaineCombatStartWindow = windowCreate(screenGetWidth() - kHudMargin - 84,
-        equipmentY - kHudGap - 36, 84, 36, rgb(5, 4, 3), panelFlags);
+        controlsY - kHudGap - 36, 84, 36, rgb(5, 4, 3), panelFlags);
     gMaineCombatWindow = windowCreate(contextX, contextY, contextWidth, kCombatActionHeight, rgb(5, 4, 3), panelFlags);
     if (gInterfaceBarWindow == -1 || gMaineEquipmentControlsWindow == -1
         || gMaineCombatStartWindow == -1 || gMaineCombatWindow == -1) {
@@ -836,7 +840,7 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
     gMaineShortcutsWindow = windowCreate(kHudMargin, kHudMargin + 54 + kHudGap,
-        kHudShortcutWidth, kHudShortcutHeight, rgb(5, 5, 4), WINDOW_HIDDEN);
+        kHudShortcutWidth * kHudShortcutColumns, kHudShortcutRow * kHudShortcutRows, rgb(5, 5, 4), WINDOW_HIDDEN);
     if (gMaineShortcutsWindow == -1) {
         return intface_fatal_error(-1);
     }
@@ -861,7 +865,7 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    const int navigation = maineHudButton<96, 54>(0, 0, "SHORTCUTS", -1,
+    const int navigation = maineHudButton<96, 54>(0, 0, "FIELD KIT", -1,
         gNavigationToggleArt, gMaineNavigationToggleWindow, false, "menu");
     if (navigation == -1) {
         return intface_fatal_error(-1);
@@ -873,27 +877,27 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gOptionsButton = maineHudButton<96, 54>(0, 270, "MENU", KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow, false, "settings");
+    gOptionsButton = maineHudButton<96, 54>(96, 108, "SETTINGS", KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow, false, "settings");
     if (gOptionsButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gSkilldexButton = maineHudButton<96, 54>(0, 108, "SKILLS", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
+    gSkilldexButton = maineHudButton<96, 54>(0, 54, "SKILLS", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
     if (gSkilldexButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gMapButton = maineHudButton<96, 54>(0, 216, "MAP", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow, false, "local-map");
+    gMapButton = maineHudButton<96, 54>(0, 108, "MAP", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow, false, "local-map");
     if (gMapButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gPipboyButton = maineHudButton<96, 54>(0, 162, "JOURNAL", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow, false, "journal");
+    gPipboyButton = maineHudButton<96, 54>(96, 54, "JOURNAL", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow, false, "journal");
     if (gPipboyButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gCharacterButton = maineHudButton<96, 54>(0, 54, "STATS", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow, false, "record");
+    gCharacterButton = maineHudButton<96, 54>(96, 0, "RECORD", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow, false, "record");
     if (gCharacterButton == -1) {
         return intface_fatal_error(-1);
     }
@@ -908,9 +912,9 @@ int interfaceInit()
     buttonSetRightMouseCallbacks(gSingleAttackButton, -1, KEY_LOWERCASE_N, nullptr, nullptr);
     buttonSetCallbacks(gSingleAttackButton, _gsound_lrg_butt_press, _gsound_lrg_butt_release);
 
-    gChangeHandsButton = maineHudButton<64, 32>(0, 0, "SWAP", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
-    gMaineItemModeButton = maineHudButton<64, 32>(0, 35, "MODE", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
-    gMaineCombatStartButton = maineHudButton<84, 36>(0, 0, "COMBAT", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true);
+    gChangeHandsButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(0, 0, "SWAP SLOT", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
+    gMaineItemModeButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(kEquipmentControlWidth + kHudGap, 0, "ITEM MODE", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
+    gMaineCombatStartButton = maineHudButton<84, 36>(0, 0, "ENGAGE", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true);
     gEndTurnButton = maineHudButton<kEndTurnWidth, kCombatActionHeight>(0, 0, "END TURN", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow, true);
     gEndCombatButton = maineHudButton<kEndFightWidth, kCombatActionHeight>(kEndTurnWidth + kHudGap, 0, "END FIGHT", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
     if (gChangeHandsButton == -1 || gMaineItemModeButton == -1 || gMaineCombatStartButton == -1

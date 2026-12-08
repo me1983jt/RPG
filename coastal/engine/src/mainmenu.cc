@@ -213,12 +213,6 @@ int mainMenuWindowInit()
         ::maine::hd_ui::buttons.insert_or_assign(gMainMenuButtons[index], std::move(faces));
     }
 
-    fontSetCurrent(100);
-    MessageListItem copyright{};
-    copyright.num = 20;
-    if (messageListGetItem(&gMiscMessageList, &copyright)) {
-        drawCentered(copyright.text, height - 24, cream);
-    }
     fontSetCurrent(oldFont);
     gMainMenuWindowInitialized = true;
     gMainMenuWindowHidden = true;
