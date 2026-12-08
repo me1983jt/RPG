@@ -145,11 +145,79 @@ static void setDelivery(Delivery state)
 {
     travelFlags = (travelFlags & ~deliveryMask) | (unsigned(state) << deliveryShift);
 }
+constexpr unsigned recoverCrate = 1u << 27;
+constexpr unsigned broughtFuel = 1u << 28;
+constexpr unsigned broughtMedicine = 1u << 29;
+struct DeliveryProp { int pid, tile; };
+constexpr DeliveryProp deliveryProps[] = {{33554800, 19318}, {33554833, 19316}, {33554834, 19518}};
+
+static void updateDeliveryScenery()
+{
+    if (!gDude || gDude->elevation != 0) return;
+    if (mapGetCurrentMap() == 183 && deliveryState() != DeliveryNew && deliveryState() != DeliveryPaid) {
+        for (unsigned i = 0; i < std::size(deliveryProps); ++i) {
+            const auto& prop = deliveryProps[i];
+            if ((i == 1 && (travelFlags & broughtFuel)) || (i == 2 && (travelFlags & broughtMedicine))
+                || objectFindFirstAtLocation(0, prop.tile)) continue;
+            Object* scenery = nullptr;
+            if (objectCreateWithFidPid(&scenery, -1, prop.pid) == -1) continue;
+            scenery->flags |= OBJECT_NO_BLOCK | OBJECT_LIGHT_THRU;
+            Rect rect;
+            if (objectSetLocation(scenery, prop.tile, 0, &rect) == -1) objectDestroy(scenery, nullptr);
+            else tileWindowRefreshRect(&rect, 0);
+        }
+    }
+    if (mapGetCurrentMap() == 181 && deliveryState() == DeliveryPaid && (travelFlags & broughtFuel)) {
+        const int time = gameTimeGetHour();
+        const bool dark = time >= 1800 || time < 600;
+        const int radius = dark ? 8 : 5;
+        const int intensity = dark ? 65536 : 32768;
+        for (auto* obj = objectFindFirstAtElevation(0); obj; obj = objectFindNextAtElevation()) {
+            if (obj->pid != 33554680 || obj->lightDistance == radius) continue;
+            Rect rect;
+            if (objectSetLight(obj, radius, intensity, &rect) == 0) tileWindowRefreshRect(&rect, 0);
+        }
+    }
+}
+
+bool maineInspectDeliveryProp(Object* target, void (*notify)(char*))
+{
+    if (!target || !notify || !gDude || mapGetCurrentMap() != 183 || target->elevation != 0
+        || gDude->elevation != 0
+        || deliveryState() == DeliveryNew) return false;
+    for (unsigned index = 0; index < std::size(deliveryProps); ++index) {
+        const auto& prop = deliveryProps[index];
+        if (target->pid != prop.pid || target->tile != prop.tile) continue;
+        char line[128];
+        const char* text = "The handcart is stuck in the slush. The axle has split.";
+        if (index != 0) {
+            text = index == 1 ? "A weathered crate marked LAMP FUEL." : "A weathered crate marked MEDICINE.";
+            if ((travelFlags & recoverCrate) && tileDistanceBetween(gDude->tile, target->tile) > 4) {
+                text = "Step closer to the crate to recover it.";
+            } else if ((travelFlags & recoverCrate) && !isInCombat()) {
+                const char* body[] = {text, "You can carry one crate back to York."};
+                if (showDialogBox("Recover this crate?", body, 2, 0, 0, _colorTable[32308],
+                        nullptr, _colorTable[32308], DIALOG_BOX_YES_NO) == 1 && !_game_user_wants_to_quit) {
+                    travelFlags = (travelFlags & ~recoverCrate) | (index == 1 ? broughtFuel : broughtMedicine);
+                    text = "Crate secured. Take it to Jordan in York Village.";
+                    Rect rect;
+                    if (objectHide(target, &rect) == 0) tileWindowRefreshRect(&rect, 0);
+                }
+            }
+        }
+        snprintf(line, sizeof(line), "%s", text);
+        notify(line);
+        return true;
+    }
+    return false;
+}
+
 static const char* deliveryJournalEntry()
 {
     switch (deliveryState()) {
     case CheckRoad: return "Talk to Quinn Ames at York's road exit.";
     case BringReport: case FixedCart: case ArrangedSupplies: case FoundBypass:
+        if (travelFlags & recoverCrate) return "Inspect a crate near the broken cart. Bring one back.";
         return "Report back to Jordan Ames in York Village.";
     case DeliveryPaid: return "Complete. Jordan now sells supplies in York Village.";
     default: return nullptr;
@@ -170,7 +238,7 @@ const char* mainePinnedDestination()
     const auto pin = pinnedLead();
     if (pin == deliveryPin) {
         if (deliveryState() == CheckRoad) return "York road exit";
-        if (deliveryState() >= BringReport && deliveryState() < DeliveryPaid) return "York Village";
+        if (deliveryState() >= BringReport && deliveryState() < DeliveryPaid) return (travelFlags & recoverCrate) ? "Roadside cart" : "York Village";
         return nullptr;
     }
     if (pin == shipmentPin) {
@@ -185,7 +253,7 @@ bool maineExitMatchesPin(int map)
     const auto pin = pinnedLead();
     if (pin == deliveryPin) {
         return (deliveryState() == CheckRoad && map == 183)
-            || (deliveryState() >= BringReport && deliveryState() < DeliveryPaid && map == 181);
+            || (deliveryState() >= BringReport && deliveryState() < DeliveryPaid && !(travelFlags & recoverCrate) && map == 181);
     }
     if (pin == shipmentPin) {
         return (shipmentState() == FindLedger && map == 219)
@@ -234,6 +302,10 @@ void maineRecordLead(int pid)
                 notify("New job: Find Quinn Ames at York's road exit.");
             }
         } else if (deliveryState() >= BringReport && deliveryState() < DeliveryPaid) {
+            if (travelFlags & recoverCrate) {
+                notify("Jordan Ames: Take a look at the crates by the broken cart. Bring one back.");
+                return;
+            }
             const int reward = deliveryState() == BringReport ? 30 : 50;
             Object* money = nullptr;
             if (gDude && objectCreateWithFidPid(&money, -1, PROTO_ID_MONEY) == 0) {
@@ -259,7 +331,8 @@ void maineRecordLead(int pid)
         if (choice >= 0 && !_game_user_wants_to_quit) {
             setDelivery(offer && choice == 1
                 ? (job == 0 ? FixedCart : job == 4 ? ArrangedSupplies : FoundBypass) : BringReport);
-            notify("Overdue Delivery: Report back to Jordan Ames in York Village.");
+            travelFlags |= recoverCrate;
+            notify("Overdue Delivery: Inspect a crate by the cart and bring one back to Jordan.");
         }
     }
     if (pid == 16777755 && shipmentState() == Unheard) {
@@ -310,9 +383,9 @@ bool maineStockTrader(Object* trader)
     if (trader->pid == 16777710 && mapGetCurrentMap() == 181) {
         if (deliveryState() != DeliveryPaid) return false;
         constexpr unsigned yorkStocked = 1u << 26;
-        constexpr MerchantSupply supplies[] = {
+        const MerchantSupply supplies[] = {
             {PROTO_ID_HEALING_POWDER, 4}, {PROTO_ID_FLARE, 4},
-            {PROTO_ID_STIMPACK, 2}, {PROTO_ID_MONEY, 80},
+            {PROTO_ID_STIMPACK, (travelFlags & broughtMedicine) ? 6 : 2}, {PROTO_ID_MONEY, 80},
         };
         // Saved alongside the job state so reopening trade or reloading
         // cannot refill the first shipment after the player buys from it.
@@ -462,7 +535,7 @@ bool maineChooseOrigin(){
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
 void maineReset(){companionFollowOrders.clear();companionOrderMap=-1;trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
 void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());}}
-void maineUpdate(){trackTravel();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
+void maineUpdate(){trackTravel();updateDeliveryScenery();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.
 bool maineWriteSave(File* stream)
 {

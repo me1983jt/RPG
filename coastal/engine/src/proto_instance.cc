@@ -1,3 +1,4 @@
+#include "maine/native.h"
 #include "proto_instance.h"
 
 #include <assert.h>
@@ -242,6 +243,7 @@ int _obj_examine(Object* a1, Object* a2)
 // 0x49AD88
 int _obj_examine_func(Object* critter, Object* target, void (*fn)(char* string))
 {
+    if (critter == gDude && maineInspectDeliveryProp(target, fn)) return 0;
     if (critterIsDead(critter)) {
         return -1;
     }

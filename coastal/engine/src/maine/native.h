@@ -7,3 +7,5 @@ namespace fallout { struct Object; bool maineWalked(int tile, int elevation); in
 namespace fallout { void maineSetCompanionFollow(Object* actor, bool follow); const char* maineCompanionTravelOrder(const Object* actor); void maineUpdateCompanions(); }
 
 namespace fallout { const char* maineCompanionTravelBadge(const Object* actor); }
+
+namespace fallout { bool maineInspectDeliveryProp(Object* target, void (*notify)(char*)); }
