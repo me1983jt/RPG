@@ -262,13 +262,6 @@ void displayMonitorAddMessage(char* str)
     int oldFont = fontGetCurrent();
     fontSetCurrent(DISPLAY_MONITOR_FONT);
 
-    char knob = '\x95';
-
-    char knobString[2];
-    knobString[0] = knob;
-    knobString[1] = '\0';
-    int knobWidth = fontGetStringWidth(knobString);
-
     if (!isInCombat()) {
         unsigned int now = _get_bk_time();
         if (getTicksBetween(now, gDisplayMonitorLastBeepTimestamp) >= DISPLAY_MONITOR_BEEP_DELAY) {
@@ -277,65 +270,35 @@ void displayMonitorAddMessage(char* str)
         }
     }
 
-    // TODO: Refactor these two loops.
-    char* v1 = nullptr;
-    while (true) {
-        while (fontGetStringWidth(str) < (_intface_full_width - DISPLAY_MONITOR_TEXT_INSETS) - knobWidth) {
-            char* temp = gDisplayMonitorLines[_disp_start];
-            int length;
-            if (knob != '\0') {
-                *temp++ = knob;
-                length = DISPLAY_MONITOR_LINE_LENGTH - 2;
-                knob = '\0';
-                knobWidth = 0;
-            } else {
-                length = DISPLAY_MONITOR_LINE_LENGTH - 1;
-            }
-            strncpy(temp, str, length);
-            gDisplayMonitorLines[_disp_start][DISPLAY_MONITOR_LINE_LENGTH - 1] = '\0';
-            _disp_start = (_disp_start + 1) % gDisplayMonitorLinesCapacity;
-
-            if (v1 == nullptr) {
-                fontSetCurrent(oldFont);
-                _disp_curr = _disp_start;
-                displayMonitorRefresh();
-                return;
-            }
-
-            str = v1 + 1;
-            *v1 = ' ';
-            v1 = nullptr;
+    const int textWidth = _intface_full_width - DISPLAY_MONITOR_TEXT_INSETS;
+    const char* remaining = str;
+    bool first = true;
+    do {
+        auto* line = gDisplayMonitorLines[_disp_start];
+        const int prefix = first ? 1 : 0;
+        if (first) line[0] = '\x95';
+        int length = 0;
+        int lastSpace = -1;
+        while (remaining[length] && remaining[length] != '\n'
+            && length < DISPLAY_MONITOR_LINE_LENGTH - prefix - 1) {
+            line[prefix + length] = remaining[length];
+            line[prefix + length + 1] = '\0';
+            if (length > 0 && fontGetStringWidth(line) > textWidth) break;
+            if (remaining[length] == ' ') lastSpace = length;
+            ++length;
         }
 
-        char* space = strrchr(str, ' ');
-        if (space == nullptr) {
-            break;
+        const bool wrapped = remaining[length] && remaining[length] != '\n';
+        if (wrapped && lastSpace > 0) length = lastSpace;
+        line[prefix + length] = '\0';
+        _disp_start = (_disp_start + 1) % gDisplayMonitorLinesCapacity;
+        remaining += length;
+        if (wrapped) {
+            while (*remaining == ' ') ++remaining;
         }
-
-        if (v1 != nullptr) {
-            *v1 = ' ';
-        }
-
-        v1 = space;
-        if (space != nullptr) {
-            *space = '\0';
-        }
-    }
-
-    char* temp = gDisplayMonitorLines[_disp_start];
-    int length;
-    if (knob != '\0') {
-        temp++;
-        gDisplayMonitorLines[_disp_start][0] = knob;
-        length = DISPLAY_MONITOR_LINE_LENGTH - 2;
-        knob = '\0';
-    } else {
-        length = DISPLAY_MONITOR_LINE_LENGTH - 1;
-    }
-    strncpy(temp, str, length);
-
-    gDisplayMonitorLines[_disp_start][DISPLAY_MONITOR_LINE_LENGTH - 1] = '\0';
-    _disp_start = (_disp_start + 1) % gDisplayMonitorLinesCapacity;
+        if (*remaining == '\n') ++remaining;
+        first = false;
+    } while (*remaining);
 
     fontSetCurrent(oldFont);
     _disp_curr = _disp_start;
@@ -384,16 +347,11 @@ static void displayMonitorRefresh()
 
     for (int index = 0; index < _max_disp; index++) {
         int stringIndex = (_disp_curr + gDisplayMonitorLinesCapacity + index - _max_disp) % gDisplayMonitorLinesCapacity;
+        const bool newest = index == _max_disp - 1 && _disp_curr == _disp_start;
+        const int color = newest ? (31 << 10) | (29 << 5) | 23 : (25 << 10) | (23 << 5) | 18;
         fontDrawText(buf + (9 + index * fontGetLineHeight()) * _intface_full_width + 19,
-            gDisplayMonitorLines[stringIndex], (_intface_full_width - DISPLAY_MONITOR_TEXT_INSETS), _intface_full_width,
-            _colorTable[(27 << 10) | (26 << 5) | 20]);
-
-        // Even though the display monitor is rectangular, it's graphic is not.
-        // To give a feel of depth it's covered by some metal canopy and
-        // considered inclined outwards. This way earlier messages appear a
-        // little bit far from player's perspective. To implement this small
-        // detail the destination buffer is incremented by 1.
-        buf++;
+            gDisplayMonitorLines[stringIndex], _intface_full_width - DISPLAY_MONITOR_TEXT_INSETS,
+            _intface_full_width, _colorTable[color]);
     }
 
     windowRefreshRect(gDisplayMonitorWindow, &gDisplayMonitorRect);
