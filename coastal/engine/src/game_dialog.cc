@@ -54,15 +54,15 @@ namespace fallout {
 #define GAME_DIALOG_WINDOW_WIDTH 640
 #define GAME_DIALOG_WINDOW_HEIGHT 480
 
-#define GAME_DIALOG_REPLY_WINDOW_X 135
-#define GAME_DIALOG_REPLY_WINDOW_Y 225
-#define GAME_DIALOG_REPLY_WINDOW_WIDTH 379
-#define GAME_DIALOG_REPLY_WINDOW_HEIGHT 58
+#define GAME_DIALOG_REPLY_WINDOW_X 18
+#define GAME_DIALOG_REPLY_WINDOW_Y 222
+#define GAME_DIALOG_REPLY_WINDOW_WIDTH 450
+#define GAME_DIALOG_REPLY_WINDOW_HEIGHT 76
 
-#define GAME_DIALOG_OPTIONS_WINDOW_X 127
-#define GAME_DIALOG_OPTIONS_WINDOW_Y 335
-#define GAME_DIALOG_OPTIONS_WINDOW_WIDTH 393
-#define GAME_DIALOG_OPTIONS_WINDOW_HEIGHT 117
+#define GAME_DIALOG_OPTIONS_WINDOW_X 18
+#define GAME_DIALOG_OPTIONS_WINDOW_Y 324
+#define GAME_DIALOG_OPTIONS_WINDOW_WIDTH 450
+#define GAME_DIALOG_OPTIONS_WINDOW_HEIGHT 142
 
 #define GAME_DIALOG_REVIEW_WINDOW_WIDTH 640
 #define GAME_DIALOG_REVIEW_WINDOW_HEIGHT 480
@@ -862,9 +862,11 @@ int _gdialogInitFromScript(int headFid, int reaction)
     gGameDialogSpeakerIsPartyMember = objectIsPartyMember(gGameDialogSpeaker);
     _oldFont = fontGetCurrent();
     fontSetCurrent(101);
-    dialogSetReplyWindow(135, 225, 379, 58, nullptr);
+    dialogSetReplyWindow(GAME_DIALOG_REPLY_WINDOW_X, GAME_DIALOG_REPLY_WINDOW_Y,
+        GAME_DIALOG_REPLY_WINDOW_WIDTH, GAME_DIALOG_REPLY_WINDOW_HEIGHT, nullptr);
     dialogSetReplyColor(0.3f, 0.3f, 0.3f);
-    dialogSetOptionWindow(127, 335, 393, 117, nullptr);
+    dialogSetOptionWindow(GAME_DIALOG_OPTIONS_WINDOW_X, GAME_DIALOG_OPTIONS_WINDOW_Y,
+        GAME_DIALOG_OPTIONS_WINDOW_WIDTH, GAME_DIALOG_OPTIONS_WINDOW_HEIGHT, nullptr);
     dialogSetOptionColor(0.2f, 0.2f, 0.2f);
     dialogSetReplyTitle(nullptr);
     _dialogRegisterWinDrawCallbacks(_demo_copy_title, _demo_copy_options);
@@ -1023,8 +1025,8 @@ void gameDialogRenderSupplementaryMessage(char* msg)
 
     _replyRect.left = 5;
     _replyRect.top = 10;
-    _replyRect.right = 374;
-    _replyRect.bottom = 58;
+    _replyRect.right = GAME_DIALOG_REPLY_WINDOW_WIDTH - 15;
+    _replyRect.bottom = GAME_DIALOG_REPLY_WINDOW_HEIGHT - 4;
     _demo_copy_title(gGameDialogReplyWindow);
 
     unsigned char* windowBuffer = windowGetBuffer(gGameDialogReplyWindow);
@@ -1584,7 +1586,7 @@ int _gdProcessInit()
     }
 
     // Top part of the reply window - scroll up.
-    upBtn = buttonCreate(gGameDialogReplyWindow, 1, 1, 377, 28, -1, -1, KEY_ARROW_UP, -1, nullptr, nullptr, nullptr, 32);
+    upBtn = buttonCreate(gGameDialogReplyWindow, 1, 1, GAME_DIALOG_REPLY_WINDOW_WIDTH - 2, GAME_DIALOG_REPLY_WINDOW_HEIGHT / 2 - 1, -1, -1, KEY_ARROW_UP, -1, nullptr, nullptr, nullptr, 32);
     if (upBtn == -1) {
         goto err_1;
     }
@@ -1593,7 +1595,7 @@ int _gdProcessInit()
     buttonSetMouseCallbacks(upBtn, _reply_arrow_up, _reply_arrow_restore, nullptr, nullptr);
 
     // Bottom part of the reply window - scroll down.
-    downBtn = buttonCreate(gGameDialogReplyWindow, 1, 29, 377, 28, -1, -1, KEY_ARROW_DOWN, -1, nullptr, nullptr, nullptr, 32);
+    downBtn = buttonCreate(gGameDialogReplyWindow, 1, GAME_DIALOG_REPLY_WINDOW_HEIGHT / 2, GAME_DIALOG_REPLY_WINDOW_WIDTH - 2, GAME_DIALOG_REPLY_WINDOW_HEIGHT / 2 - 1, -1, -1, KEY_ARROW_DOWN, -1, nullptr, nullptr, nullptr, 32);
     if (downBtn == -1) {
         goto err_1;
     }
@@ -1668,10 +1670,10 @@ int _gdProcessExit()
 void gameDialogRenderCaps()
 {
     Rect rect;
-    rect.left = 5;
-    rect.right = 70;
-    rect.top = 36;
-    rect.bottom = fontGetLineHeight() + 36;
+    rect.left = 484;
+    rect.right = 623;
+    rect.top = 21;
+    rect.bottom = fontGetLineHeight() + 21;
 
     if (_talkToRefreshDialogWindowRect(&rect) == -1) {
         return;
@@ -1689,7 +1691,7 @@ void gameDialogRenderCaps()
         width = 60;
     }
 
-    windowDrawText(gGameDialogWindow, text, width, 38 - width / 2, 36, _colorTable[kDialogueTextColor] | 0x7000000);
+    windowDrawText(gGameDialogWindow, text, width, 554 - width / 2, 21, _colorTable[kDialogueTextColor] | 0x7000000);
     windowRefreshRect(gGameDialogWindow, &rect);
 
     fontSetCurrent(oldFont);
@@ -1950,12 +1952,12 @@ void gameDialogOptionOnMouseEnter(int index)
 
     _optionRect.left = 0;
     _optionRect.top = dialogOptionEntry->top;
-    _optionRect.right = 391;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 2;
     _optionRect.bottom = dialogOptionEntry->bottom;
     _gDialogRefreshOptionsRect(gGameDialogOptionsWindow, &_optionRect);
 
     _optionRect.left = 5;
-    _optionRect.right = 388;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 14;
 
     int color = _colorTable[32747] | 0x2000000;
     if (perkHasRank(gDude, PERK_EMPATHY)) {
@@ -1981,11 +1983,11 @@ void gameDialogOptionOnMouseEnter(int index)
         dialogOptionEntry->text,
         nullptr,
         fontGetLineHeight(),
-        393,
+        GAME_DIALOG_OPTIONS_WINDOW_WIDTH,
         color);
 
     _optionRect.left = 0;
-    _optionRect.right = 391;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 2;
     _optionRect.top = dialogOptionEntry->top;
     windowRefreshRect(gGameDialogOptionsWindow, &_optionRect);
 }
@@ -2003,7 +2005,7 @@ void gameDialogOptionOnMouseExit(int index)
 
     _optionRect.left = 0;
     _optionRect.top = dialogOptionEntry->top;
-    _optionRect.right = 391;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 2;
     _optionRect.bottom = dialogOptionEntry->bottom;
     _gDialogRefreshOptionsRect(gGameDialogOptionsWindow, &_optionRect);
 
@@ -2027,7 +2029,7 @@ void gameDialogOptionOnMouseExit(int index)
     }
 
     _optionRect.left = 5;
-    _optionRect.right = 388;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 14;
 
     // NOTE: Uninline.
     text_to_rect_wrapped(windowGetBuffer(gGameDialogOptionsWindow),
@@ -2035,10 +2037,10 @@ void gameDialogOptionOnMouseExit(int index)
         dialogOptionEntry->text,
         nullptr,
         fontGetLineHeight(),
-        393,
+        GAME_DIALOG_OPTIONS_WINDOW_WIDTH,
         color);
 
-    _optionRect.right = 391;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 2;
     _optionRect.top = dialogOptionEntry->top;
     _optionRect.left = 0;
     windowRefreshRect(gGameDialogOptionsWindow, &_optionRect);
@@ -2049,8 +2051,8 @@ void gameDialogRenderReply()
 {
     _replyRect.left = 5;
     _replyRect.top = 10;
-    _replyRect.right = 374;
-    _replyRect.bottom = 58;
+    _replyRect.right = GAME_DIALOG_REPLY_WINDOW_WIDTH - 15;
+    _replyRect.bottom = GAME_DIALOG_REPLY_WINDOW_HEIGHT - 4;
 
     // NOTE: There is an unused if condition.
     perkGetRank(gDude, PERK_EMPATHY);
@@ -2073,13 +2075,13 @@ void _gdProcessUpdate()
 {
     _replyRect.left = 5;
     _replyRect.top = 10;
-    _replyRect.right = 374;
-    _replyRect.bottom = 58;
+    _replyRect.right = GAME_DIALOG_REPLY_WINDOW_WIDTH - 15;
+    _replyRect.bottom = GAME_DIALOG_REPLY_WINDOW_HEIGHT - 4;
 
     _optionRect.left = 5;
     _optionRect.top = 5;
-    _optionRect.right = 388;
-    _optionRect.bottom = 112;
+    _optionRect.right = GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 14;
+    _optionRect.bottom = GAME_DIALOG_OPTIONS_WINDOW_HEIGHT - 5;
 
     _demo_copy_title(gGameDialogReplyWindow);
     _demo_copy_options(gGameDialogOptionsWindow);
@@ -2199,11 +2201,15 @@ void _gdProcessUpdate()
                 dialogOptionEntry->text,
                 nullptr,
                 fontGetLineHeight(),
-                393,
+                GAME_DIALOG_OPTIONS_WINDOW_WIDTH,
                 color);
 
-            dialogOptionEntry->bottom = _optionRect.top;
-            _optionRect.top += 2;
+            dialogOptionEntry->bottom = _optionRect.top - 1;
+            auto* pixels = windowGetBuffer(gGameDialogOptionsWindow);
+            bufferFill(pixels + _optionRect.top * GAME_DIALOG_OPTIONS_WINDOW_WIDTH + 10,
+                GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 20, 1, GAME_DIALOG_OPTIONS_WINDOW_WIDTH,
+                _colorTable[(14 << 10) | (10 << 5) | 6]);
+            _optionRect.top += 3;
 
             const int hitHeight = _optionRect.top - y;
             if (hitHeight <= 2) {
@@ -3812,10 +3818,10 @@ int _gdialog_window_create()
     _dialogue_just_started = 0;
 
     static std::array<MaineMenuButtonArt, 3> art;
-    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {535, 37, 91, 42}, "Trade", -1, art[0]);
-    _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {14, 119, 91, 42}, "Review", -1, art[1]);
+    _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {484, 47, 140, 42}, "Trade", -1, art[0]);
+    _gdialog_buttons[1] = maineMenuButton(gGameDialogWindow, {484, 94, 140, 42}, "Review", -1, art[1]);
     if (gGameDialogSpeakerIsPartyMember) {
-        _gdialog_buttons[2] = maineMenuButton(gGameDialogWindow, {535, 119, 91, 42}, "Party", -1, art[2]);
+        _gdialog_buttons[2] = maineMenuButton(gGameDialogWindow, {484, 141, 140, 42}, "Companion", -1, art[2]);
     }
     if (_gdialog_buttons[0] == -1 || _gdialog_buttons[1] == -1
         || (gGameDialogSpeakerIsPartyMember && _gdialog_buttons[2] == -1)) {
@@ -3832,7 +3838,7 @@ int _gdialog_window_create()
 
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);
-    windowDrawText(gGameDialogWindow, "Responses", 393, 136, 20, _colorTable[kDialogueTextColor] | 0x2000000);
+    windowDrawText(gGameDialogWindow, "Responses", 220, 28, 14, _colorTable[kDialogueTextColor] | 0x2000000);
     fontSetCurrent(oldFont);
     windowRefresh(gGameDialogWindow);
     _gdialog_window_created = true;

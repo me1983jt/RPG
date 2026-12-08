@@ -316,3 +316,7 @@ Southern Coast ground detail
 - Old Port gains a plank surface in its fenced cargo sorting yard. Biddeford gains a paved apron around the mill-office well.
 
 The Trading Post places inventory and offer columns on a dedicated board, gives each column its own scroll controls below the slots, and moves transaction actions into a shared footer. The save-name prompt has a centered, wider layout with its own text field and full-size actions. Verify merchant and companion trade, cancellation and note entry on Android.
+
+Conversation layout
+- Speaker replies and response choices have wider, taller panels. Choices have individual separators. Trade, Review, and companion controls occupy the right rail with funds shown above them.
+- Existing script choices and event handling remain in place. Check multi-page dialogue, reply scrolling, and the return from trade and companion commands on a phone.
