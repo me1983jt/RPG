@@ -17,7 +17,7 @@ GROWING_DISTRICTS = {
 # street-edge fences and Modoc's rows inform the layout of the new parcels.
 LAMP = (0x20000F8, 0x2000079, -1610579936, 5, 32768)
 WELL = (0x20001C2, 0x20001CC, 32768, 0, 0)
-BENCH = (0x2000643, 0x200064F, -1610579968, 0, 0)
+BENCH = (0x2000643, 0x2000650, -1610579968, 0, 0)
 FENCE = tuple((0x3000000 + pid, 0x3000000 + art, -1610579968, 0, 0)
               for pid, art in ((801, 334), (805, 338), (804, 337), (803, 336)))
 CROPS = tuple((0x2000000 + pid, 0x2000000 + pid + 1, 536903696, 0, 0)
