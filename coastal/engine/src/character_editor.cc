@@ -87,8 +87,6 @@ namespace fallout {
 
 #define SPECIAL_STATS_BTN_X 149
 
-#define PERK_WINDOW_X 33
-#define PERK_WINDOW_Y 91
 #define PERK_WINDOW_WIDTH 573
 #define PERK_WINDOW_HEIGHT 230
 
@@ -681,7 +679,6 @@ static CritterProtoData gCharacterEditorDudeDataBackup;
 static int gPerkDialogCurrentLine;
 
 // 0x5707AC
-static int gPerkDialogPreviousCurrentLine;
 
 // unspent skill points
 //
@@ -781,7 +778,7 @@ static unsigned char gCharacterEditorIsSkillsFirstDraw;
 
 static FrmImage _editorBackgroundFrmImage;
 static FrmImage _editorFrmImages[EDITOR_GRAPHIC_COUNT];
-static FrmImage _perkDialogBackgroundFrmImage;
+static std::array<unsigned char, PERK_WINDOW_WIDTH * PERK_WINDOW_HEIGHT> gPerkDialogBackdrop;
 
 struct CustomKarmaFolderDescription {
     int frmId;
@@ -5843,7 +5840,7 @@ static int characterEditorUpdateLevel()
 static void perkDialogRefreshPerks()
 {
     blitBufferToBuffer(
-        _perkDialogBackgroundFrmImage.getData() + 280,
+        gPerkDialogBackdrop.data() + 280,
         293,
         PERK_WINDOW_HEIGHT,
         PERK_WINDOW_WIDTH,
@@ -5880,37 +5877,26 @@ static int perkDialogShow()
     gPerkDialogCardTitle[0] = '\0';
     gPerkDialogCardDrawn = false;
 
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 86, 0, 0, 0);
-    if (!_perkDialogBackgroundFrmImage.lock(backgroundFid)) {
-        debugPrint("\n *** Error running perks dialog window ***\n");
-        return -1;
-    }
-
-    // Maintain original position in original resolution, otherwise center it.
-    int perkWindowX = screenGetWidth() != 640
-        ? (screenGetWidth() - PERK_WINDOW_WIDTH) / 2
-        : PERK_WINDOW_X;
-    int perkWindowY = screenGetHeight() != 480
-        ? (screenGetHeight() - PERK_WINDOW_HEIGHT) / 2
-        : PERK_WINDOW_Y;
+    const int perkWindowX = (screenGetWidth() - PERK_WINDOW_WIDTH) / 2;
+    const int perkWindowY = (screenGetHeight() - PERK_WINDOW_HEIGHT) / 2;
     gPerkDialogWindow = windowCreate(perkWindowX, perkWindowY, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, 256, WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
     if (gPerkDialogWindow == -1) {
-        _perkDialogBackgroundFrmImage.unlock();
         debugPrint("\n *** Error running perks dialog window ***\n");
         return -1;
     }
 
     gPerkDialogWindowBuffer = windowGetBuffer(gPerkDialogWindow);
-    memcpy(gPerkDialogWindowBuffer, _perkDialogBackgroundFrmImage.getData(), PERK_WINDOW_WIDTH * PERK_WINDOW_HEIGHT);
+    bufferFill(gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT,
+        PERK_WINDOW_WIDTH, _colorTable[5283]);
     mainePaintWindow(gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, true);
-    maineWindowTrueColor(gPerkDialogWindow, gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, true);
-
-    const ::maine::material_ui::Colors controls{
-        _colorTable[3170], _colorTable[8580], _colorTable[12676], _colorTable[5283],
-        _colorTable[12516], _colorTable[17733], 0, 0, 0, _colorTable[19818]
+    const auto panel = [](int x, int y, int width, int height, int color) {
+        auto* pixels = gPerkDialogWindowBuffer + y * PERK_WINDOW_WIDTH + x;
+        bufferFill(pixels, width, height, PERK_WINDOW_WIDTH, color);
     };
-    ::maine::material_ui::texture(gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH,
-        PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, {18, 174, 244, 48}, controls, false);
+    panel(43, 41, 200, 131, _colorTable[4227]);
+    panel(276, 18, 281, 194, _colorTable[5283]);
+    maineWindowTrueColor(gPerkDialogWindow, gPerkDialogWindowBuffer, PERK_WINDOW_WIDTH, PERK_WINDOW_HEIGHT, true);
+    std::copy_n(gPerkDialogWindowBuffer, gPerkDialogBackdrop.size(), gPerkDialogBackdrop.data());
 
     static MaineMenuButtonArt confirmArt;
     static MaineMenuButtonArt backArt;
@@ -5918,44 +5904,13 @@ static int perkDialogShow()
         || maineMenuButton(gPerkDialogWindow, {147, 177, 92, 38}, "Back", 502, backArt) == -1) {
         windowDestroy(gPerkDialogWindow);
         gPerkDialogWindow = -1;
-        _perkDialogBackgroundFrmImage.unlock();
         return -1;
     }
 
-    int btn;
-    btn = buttonCreate(gPerkDialogWindow,
-        25,
-        46,
-        _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_ON].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_ON].getHeight(),
-        -1,
-        574,
-        572,
-        574,
-        _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_OFF].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_ON].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, nullptr);
-    }
-
-    btn = buttonCreate(gPerkDialogWindow,
-        25,
-        47 + _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_ON].getHeight(),
-        _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_ON].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_UP_ARROW_ON].getHeight(),
-        -1,
-        575,
-        573,
-        575,
-        _editorFrmImages[EDITOR_GRAPHIC_DOWN_ARROW_OFF].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_DOWN_ARROW_ON].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, nullptr);
-    }
+    MaineMenuButtonArt upArt;
+    MaineMenuButtonArt downArt;
+    maineMenuButton(gPerkDialogWindow, {8, 46, 33, 42}, "Up", KEY_ARROW_UP, upArt);
+    maineMenuButton(gPerkDialogWindow, {8, 94, 33, 42}, "Dn", KEY_ARROW_DOWN, downArt);
 
     buttonCreate(gPerkDialogWindow,
         PERK_WINDOW_LIST_X,
@@ -5977,13 +5932,12 @@ static int perkDialogShow()
 
     // PICK A NEW PERK
     msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 152);
-    fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
+    fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, 220, PERK_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
     int count = perkDialogDrawPerks();
     if (count <= 0) {
         windowDestroy(gPerkDialogWindow);
         gPerkDialogWindow = -1;
-        _perkDialogBackgroundFrmImage.unlock();
         return 0;
     }
 
@@ -6044,7 +5998,6 @@ static int perkDialogShow()
     characterEditorDrawCard();
     windowRefresh(gCharacterEditorWindow);
 
-    _perkDialogBackgroundFrmImage.unlock();
 
     windowDestroy(gPerkDialogWindow);
     gPerkDialogWindow = -1;
@@ -6060,7 +6013,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
     int v3 = count - 11;
 
     int height = fontGetLineHeight();
-    gPerkDialogPreviousCurrentLine = -2;
     int v16 = height + 2;
 
     int v7 = 0;
@@ -6081,26 +6033,15 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
             rc = 1;
         } else if (keyCode == 501) {
             mouseGetPositionInWindow(gPerkDialogWindow, &gCharacterEditorMouseX, &gCharacterEditorMouseY);
-            gPerkDialogCurrentLine = (gCharacterEditorMouseY - PERK_WINDOW_LIST_Y) / v16;
-            if (gPerkDialogCurrentLine >= 0) {
-                if (count - 1 < gPerkDialogCurrentLine)
-                    gPerkDialogCurrentLine = count - 1;
-            } else {
-                gPerkDialogCurrentLine = 0;
-            }
-
-            if (gPerkDialogCurrentLine == gPerkDialogPreviousCurrentLine) {
-                soundPlayFile("ib1p1xx1");
-                rc = 1;
-            }
-            gPerkDialogPreviousCurrentLine = gPerkDialogCurrentLine;
+            const int row = (gCharacterEditorMouseY - PERK_WINDOW_LIST_Y) / v16;
+            if (row < 0 || row >= std::min(11, count - gPerkDialogTopLine)) continue;
+            gPerkDialogCurrentLine = row;
             refreshProc();
         } else if (keyCode == 502 || keyCode == KEY_ESCAPE || _game_user_wants_to_quit != 0) {
             rc = 2;
         } else {
             switch (keyCode) {
             case KEY_ARROW_UP:
-                gPerkDialogPreviousCurrentLine = -2;
 
                 gPerkDialogTopLine--;
                 if (gPerkDialogTopLine < 0) {
@@ -6115,7 +6056,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
                 refreshProc();
                 break;
             case KEY_PAGE_UP:
-                gPerkDialogPreviousCurrentLine = -2;
 
                 for (int index = 0; index < 11; index++) {
                     gPerkDialogTopLine--;
@@ -6132,7 +6072,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
                 refreshProc();
                 break;
             case KEY_ARROW_DOWN:
-                gPerkDialogPreviousCurrentLine = -2;
 
                 if (count > 11) {
                     gPerkDialogTopLine++;
@@ -6154,7 +6093,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
                 refreshProc();
                 break;
             case KEY_PAGE_DOWN:
-                gPerkDialogPreviousCurrentLine = -2;
 
                 for (int index = 0; index < 11; index++) {
                     if (count > 11) {
@@ -6179,7 +6117,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
                 break;
             case 572:
                 _repFtime = 4;
-                gPerkDialogPreviousCurrentLine = -2;
 
                 do {
                     sharedFpsLimiter.mark();
@@ -6221,7 +6158,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
 
                 break;
             case 573:
-                gPerkDialogPreviousCurrentLine = -2;
                 _repFtime = 4;
 
                 if (count > 11) {
@@ -6302,11 +6238,9 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
             case KEY_HOME:
                 gPerkDialogTopLine = 0;
                 gPerkDialogCurrentLine = 0;
-                gPerkDialogPreviousCurrentLine = -2;
                 refreshProc();
                 break;
             case KEY_END:
-                gPerkDialogPreviousCurrentLine = -2;
                 if (count > 11) {
                     gPerkDialogTopLine = count - 11;
                     gPerkDialogCurrentLine = 10;
@@ -6318,7 +6252,6 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
             default:
                 if (getTicksSince(_frame_time) > 700) {
                     _frame_time = getTicks();
-                    gPerkDialogPreviousCurrentLine = -2;
                 }
                 break;
             }
@@ -6335,7 +6268,7 @@ static int perkDialogHandleInput(int count, void (*refreshProc)())
 static int perkDialogDrawPerks()
 {
     blitBufferToBuffer(
-        _perkDialogBackgroundFrmImage.getData() + PERK_WINDOW_WIDTH * 43 + 45,
+        gPerkDialogBackdrop.data() + PERK_WINDOW_WIDTH * 43 + 45,
         192,
         129,
         PERK_WINDOW_WIDTH,
@@ -6376,7 +6309,7 @@ static int perkDialogDrawPerks()
         if (index == gPerkDialogTopLine + gPerkDialogCurrentLine) {
             color = _colorTable[32747];
         } else {
-            color = _colorTable[992];
+            color = _colorTable[(24 << 10) | (22 << 5) | 17];
         }
 
         fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * y + 45, gPerkDialogOptionList[index].name, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, color);
@@ -6396,7 +6329,7 @@ static int perkDialogDrawPerks()
 // 0x43D2F8
 static void perkDialogRefreshTraits()
 {
-    blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + 280,
+    blitBufferToBuffer(gPerkDialogBackdrop.data() + 280,
         293,
         PERK_WINDOW_HEIGHT,
         PERK_WINDOW_WIDTH,
@@ -6436,7 +6369,7 @@ static bool perkDialogHandleMutatePerk()
     if (gCharacterEditorTempTraitCount >= 1) {
         fontSetCurrent(103);
 
-        blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + PERK_WINDOW_WIDTH * 14 + 49,
+        blitBufferToBuffer(gPerkDialogBackdrop.data() + PERK_WINDOW_WIDTH * 14 + 49,
             206,
             fontGetLineHeight() + 2,
             PERK_WINDOW_WIDTH,
@@ -6445,7 +6378,7 @@ static bool perkDialogHandleMutatePerk()
 
         // LOSE A TRAIT
         char* msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 154);
-        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
+        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
         gPerkDialogOptionCount = 0;
         gPerkDialogCurrentLine = 0;
@@ -6482,7 +6415,7 @@ static bool perkDialogHandleMutatePerk()
     if (result) {
         fontSetCurrent(103);
 
-        blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + PERK_WINDOW_WIDTH * 14 + 49,
+        blitBufferToBuffer(gPerkDialogBackdrop.data() + PERK_WINDOW_WIDTH * 14 + 49,
             206,
             fontGetLineHeight() + 2,
             PERK_WINDOW_WIDTH,
@@ -6491,7 +6424,7 @@ static bool perkDialogHandleMutatePerk()
 
         // PICK A NEW TRAIT
         char* msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 153);
-        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[18979]);
+        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
         gPerkDialogCurrentLine = 0;
         gPerkDialogTopLine = 0;
@@ -6529,7 +6462,7 @@ static bool perkDialogHandleMutatePerk()
 // 0x43D668
 static void perkDialogRefreshSkills()
 {
-    blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + 280,
+    blitBufferToBuffer(gPerkDialogBackdrop.data() + 280,
         293,
         PERK_WINDOW_HEIGHT,
         PERK_WINDOW_WIDTH,
@@ -6551,7 +6484,7 @@ static bool perkDialogHandleTagPerk()
 {
     fontSetCurrent(103);
 
-    blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + 573 * 14 + 49,
+    blitBufferToBuffer(gPerkDialogBackdrop.data() + 573 * 14 + 49,
         206,
         fontGetLineHeight() + 2,
         573,
@@ -6560,7 +6493,7 @@ static bool perkDialogHandleTagPerk()
 
     // PICK A NEW TAG SKILL
     char* messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 155);
-    fontDrawText(gPerkDialogWindowBuffer + 573 * 16 + 49, messageListItemText, 573, 573, _colorTable[18979]);
+    fontDrawText(gPerkDialogWindowBuffer + 573 * 16 + 49, messageListItemText, 573, 573, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
     gPerkDialogCurrentLine = 0;
     gPerkDialogTopLine = 0;
@@ -6585,7 +6518,7 @@ static bool perkDialogHandleTagPerk()
 // 0x43D81C
 static void perkDialogDrawSkills()
 {
-    blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + PERK_WINDOW_WIDTH * 43 + 45,
+    blitBufferToBuffer(gPerkDialogBackdrop.data() + PERK_WINDOW_WIDTH * 43 + 45,
         192,
         129,
         PERK_WINDOW_WIDTH,
@@ -6614,7 +6547,7 @@ static void perkDialogDrawSkills()
         if (index == gPerkDialogCurrentLine + gPerkDialogTopLine) {
             color = _colorTable[32747];
         } else {
-            color = _colorTable[992];
+            color = _colorTable[(24 << 10) | (22 << 5) | 17];
         }
 
         fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * y + 45, gPerkDialogOptionList[index].name, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, color);
@@ -6625,7 +6558,7 @@ static void perkDialogDrawSkills()
 // 0x43D960
 static int perkDialogDrawTraits(int a1)
 {
-    blitBufferToBuffer(_perkDialogBackgroundFrmImage.getData() + PERK_WINDOW_WIDTH * 43 + 45,
+    blitBufferToBuffer(gPerkDialogBackdrop.data() + PERK_WINDOW_WIDTH * 43 + 45,
         192,
         129,
         PERK_WINDOW_WIDTH,
@@ -6654,7 +6587,7 @@ static int perkDialogDrawTraits(int a1)
             if (index == gPerkDialogCurrentLine + gPerkDialogTopLine) {
                 color = _colorTable[32747];
             } else {
-                color = _colorTable[992];
+                color = _colorTable[(24 << 10) | (22 << 5) | 17];
             }
 
             fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * y + 45, gPerkDialogOptionList[index].name, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, color);
@@ -6676,7 +6609,7 @@ static int perkDialogDrawTraits(int a1)
             if (index == gPerkDialogCurrentLine) {
                 color = _colorTable[32747];
             } else {
-                color = _colorTable[992];
+                color = _colorTable[(24 << 10) | (22 << 5) | 17];
             }
 
             fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * y + 45, gPerkDialogOptionList[index].name, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, color);
@@ -6697,80 +6630,29 @@ static int perkDialogOptionCompare(const void* a1, const void* a2)
 // 0x43DB54
 static int perkDialogDrawCard(int frmId, const char* name, const char* rank, char* description)
 {
-    FrmImage frmImage;
-    int fid = buildFid(OBJ_TYPE_SKILLDEX, frmId, 0, 0, 0);
-    if (!frmImage.lock(fid)) {
-        return -1;
-    }
-
-    blitBufferToBuffer(frmImage.getData(),
-        frmImage.getWidth(),
-        frmImage.getHeight(),
-        frmImage.getWidth(),
-        gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 64 + 413,
-        PERK_WINDOW_WIDTH);
-
-    // Calculate width of transparent pixels on the left side of the image. This
-    // space will be occupied by description (in addition to fixed width).
-    int extraDescriptionWidth = 150;
-    unsigned char* data = frmImage.getData();
-    for (int y = 0; y < frmImage.getHeight(); y++) {
-        unsigned char* stride = data;
-        for (int x = 0; x < frmImage.getWidth(); x++) {
-            if (HighRGB(*stride) < 2) {
-                extraDescriptionWidth = std::min(extraDescriptionWidth, x);
-            }
-            stride++;
-        }
-        data += frmImage.getWidth();
-    }
-
-    // Add gap between description and image.
-    extraDescriptionWidth -= 8;
-    if (extraDescriptionWidth < 0) {
-        extraDescriptionWidth = 0;
-    }
-
-    fontSetCurrent(102);
-    int nameHeight = fontGetLineHeight();
-
-    fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 27 + 280, name, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[0]);
-
-    if (rank != nullptr) {
-        int rankX = fontGetStringWidth(name) + 280 + 8;
-        fontSetCurrent(101);
-
-        int rankHeight = fontGetLineHeight();
-        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * (23 + nameHeight - rankHeight) + rankX, rank, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[0]);
-    }
-
-    windowDrawLine(gPerkDialogWindow, 280, 27 + nameHeight, 545, 27 + nameHeight, _colorTable[0]);
-    windowDrawLine(gPerkDialogWindow, 280, 28 + nameHeight, 545, 28 + nameHeight, _colorTable[0]);
-
+    const int headingColor = _colorTable[(30 << 10) | (27 << 5) | 21];
+    const int bodyColor = _colorTable[(24 << 10) | (22 << 5) | 17];
+    fontSetCurrent(103);
+    fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 29 + 290,
+        name, 250, PERK_WINDOW_WIDTH, headingColor);
     fontSetCurrent(101);
+    if (rank != nullptr) {
+        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 49 + 290,
+            rank, 250, PERK_WINDOW_WIDTH, bodyColor);
+    }
+    windowDrawLine(gPerkDialogWindow, 290, 63, 543, 63, bodyColor);
 
-    int yStep = fontGetLineHeight() + 1;
-    int y = 70;
-
+    int y = 74;
     short beginnings[WORD_WRAP_MAX_COUNT];
     short count;
-    if (wordWrap(description, 133 + extraDescriptionWidth, beginnings, &count) != 0) {
-        // FIXME: Leaks handle.
-        return -1;
-    }
-
-    for (int index = 0; index < count - 1; index++) {
-        char* beginning = description + beginnings[index];
-        char* ending = description + beginnings[index + 1];
-
-        char ch = *ending;
-        *ending = '\0';
-
-        fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * y + 280, beginning, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[0]);
-
-        *ending = ch;
-
-        y += yStep;
+    if (description != nullptr && wordWrap(description, 250, beginnings, &count) == 0) {
+        const int step = fontGetLineHeight() + 3;
+        for (int i = 1; i < count && y + step <= 209; ++i) {
+            const std::string line(description + beginnings[i - 1], beginnings[i] - beginnings[i - 1]);
+            fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * y + 290,
+                line.c_str(), 250, PERK_WINDOW_WIDTH, bodyColor);
+            y += step;
+        }
     }
 
     if (frmId != gPerkDialogCardFrmId || strcmp(gPerkDialogCardTitle, name) != 0) {
