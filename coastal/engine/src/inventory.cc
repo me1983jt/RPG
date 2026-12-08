@@ -3321,14 +3321,6 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
         sharedFpsLimiter.throttle();
     } while ((mouseState & MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT) != MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT);
 
-    inventorySetCursor(INVENTORY_WINDOW_CURSOR_BLANK);
-
-    unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
-
-    int x;
-    int y;
-    mouseGetPosition(&x, &y);
-
     int actionMenuItemsLength;
     const int* actionMenuItems;
     if (itemType == ITEM_TYPE_WEAPON && weaponCanBeUnloaded(item)) {
@@ -3377,101 +3369,66 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
         }
     }
 
-    const InventoryWindowDescription* windowDescription = &(gInventoryWindowDescriptions[inventoryWindowType]);
-
-    Rect windowRect;
-    windowGetRect(gInventoryWindow, &windowRect);
-    int inventoryWindowX = windowRect.left;
-    int inventoryWindowY = windowRect.top;
-
-    gameMouseRenderActionMenuItems(x, y, actionMenuItems, actionMenuItemsLength,
-        windowDescription->width + inventoryWindowX,
-        windowDescription->height + inventoryWindowY);
-
-    InventoryCursorData* cursorData = &(gInventoryCursorData[INVENTORY_WINDOW_CURSOR_MENU]);
-
-    int offsetX;
-    int offsetY;
-    artGetRotationOffsets(cursorData->frm, 0, &offsetX, &offsetY);
-
-    Rect rect;
-    if (cursorData->width <= 0 || cursorData->width > windowDescription->width
-        || cursorData->height <= 0 || cursorData->height > windowDescription->height) {
-        return;
-    }
-    const int menuButtonHeight = cursorData->height;
-    rect.left = std::clamp(x - inventoryWindowX - cursorData->width / 2 + offsetX,
-        0, windowDescription->width - cursorData->width);
-    rect.top = std::clamp(y - inventoryWindowY - menuButtonHeight + 1 + offsetY,
-        0, windowDescription->height - menuButtonHeight);
-    rect.right = rect.left + cursorData->width - 1;
-    rect.bottom = rect.top + menuButtonHeight - 1;
-
-    const int pitch = windowDescription->width;
-    auto* menuOrigin = windowBuffer + pitch * rect.top + rect.left;
-    std::vector<unsigned char> background(cursorData->width * menuButtonHeight);
-    blitBufferToBuffer(menuOrigin, cursorData->width, menuButtonHeight, pitch,
-        background.data(), cursorData->width);
-
-    int btn = buttonCreate(gInventoryWindow,
-        rect.left,
-        rect.top,
-        cursorData->width,
-        menuButtonHeight,
-        -1,
-        -1,
-        -1,
-        -1,
-        cursorData->frmData,
-        cursorData->frmData,
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn == -1) {
-        return;
-    }
-    windowRefreshRect(gInventoryWindow, &rect);
-
-    int menuItemIndex = 0;
-    int previousMouseY = y;
-    while ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_UP) == 0) {
+    // Finish the gesture that opened the menu before accepting a choice.
+    while (!(mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_UP) && !_game_user_wants_to_quit) {
         sharedFpsLimiter.mark();
-
-        inputGetInput();
-
-        if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
-            _display_body(-1, INVENTORY_WINDOW_TYPE_NORMAL);
-        }
-
-        int x;
-        int y;
-        mouseGetPosition(&x, &y);
-        if (y - previousMouseY > 10 || previousMouseY - y > 10) {
-            if (y >= previousMouseY || menuItemIndex <= 0) {
-                if (previousMouseY < y && menuItemIndex < actionMenuItemsLength - 1) {
-                    menuItemIndex++;
-                }
-            } else {
-                menuItemIndex--;
-            }
-            gameMouseHighlightActionMenuItemAtIndex(menuItemIndex);
-            windowRefreshRect(gInventoryWindow, &rect);
-            previousMouseY = y;
-        }
-
+        if (inputGetInput() == KEY_ESCAPE) return;
         renderPresent();
         sharedFpsLimiter.throttle();
     }
+    if (_game_user_wants_to_quit) return;
 
-    buttonDestroy(btn);
+    constexpr int width = 316;
+    const int height = 62 + actionMenuItemsLength * 48;
+    const int menu = windowCreate((screenGetWidth() - width) / 2,
+        (screenGetHeight() - height) / 2, width, height, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (menu == -1) return;
 
-    blitBufferToBuffer(background.data(), cursorData->width, menuButtonHeight,
-        cursorData->width, menuOrigin, pitch);
+    auto* pixels = windowGetBuffer(menu);
+    bufferFill(pixels, width, height, width, _colorTable[5283]);
+    mainePaintWindow(pixels, width, height, true);
+    maineWindowTrueColor(menu, pixels, width, height, true);
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    windowDrawText(menu, objectGetName(item), width - 40, 20, 16, _colorTable[32308] | 0x2000000);
+    fontSetCurrent(oldFont);
 
-    _mouse_set_position(x, y);
+    constexpr int firstEvent = 7600;
+    std::array<MaineMenuButtonArt, 4> faces;
+    for (int i = 0; i < actionMenuItemsLength; ++i) {
+        const char* label;
+        switch (actionMenuItems[i]) {
+        case GAME_MOUSE_ACTION_MENU_ITEM_LOOK: label = "Inspect"; break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_USE: label = itemType == ITEM_TYPE_CONTAINER ? "Open" : "Use"; break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_DROP: label = "Drop"; break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_UNLOAD: label = "Unload"; break;
+        default: label = "Cancel"; break;
+        }
+        if (maineMenuButton(menu, {20, 48 + i * 48, width - 40, 42},
+                label, firstEvent + i, faces[i]) == -1) {
+            windowDestroy(menu);
+            return;
+        }
+    }
+    windowRefresh(menu);
+    int actionMenuItem = GAME_MOUSE_ACTION_MENU_ITEM_CANCEL;
+    while (!_game_user_wants_to_quit) {
+        sharedFpsLimiter.mark();
+        const int key = inputGetInput();
+        if (key == KEY_ESCAPE) break;
+        if (key >= firstEvent && key < firstEvent + actionMenuItemsLength) {
+            actionMenuItem = actionMenuItems[key - firstEvent];
+            break;
+        }
+        renderPresent();
+        sharedFpsLimiter.throttle();
+    }
+    windowDestroy(menu);
+    if (actionMenuItem == GAME_MOUSE_ACTION_MENU_ITEM_CANCEL) {
+        windowRefresh(gInventoryWindow);
+        return;
+    }
 
-    _display_inventory(_stack_offset[_curr_stack], -1, inventoryWindowType);
-
-    int actionMenuItem = actionMenuItems[menuItemIndex];
     switch (actionMenuItem) {
     case GAME_MOUSE_ACTION_MENU_ITEM_DROP:
         if (itemSlot != nullptr) {
