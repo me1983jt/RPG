@@ -199,7 +199,8 @@ template <int Width, int Height>
 using HudButtonArt = std::array<std::array<unsigned char, Width * Height>, 3>;
 
 static HudButtonArt<kEquipmentWidth, kEquipmentHeight> gEquipmentArt;
-static HudButtonArt<84, 36> gCombatStartArt;
+constexpr int kCombatStartWidth = 90;
+static HudButtonArt<kCombatStartWidth, kEquipmentHeight> gCombatStartArt;
 static HudButtonArt<kEndTurnWidth, kCombatActionHeight> gEndTurnButtonArt;
 static HudButtonArt<kEndFightWidth, kCombatActionHeight> gEndCombatButtonArt;
 static int gMaineEquipmentControlsWindow = -1;
@@ -733,11 +734,32 @@ static void maineHudRefreshMap()
 static HudButtonArt<96, kHudShortcutRow> gInventoryButtonArt;
 constexpr int kRailToggleWidth = 58;
 constexpr int kRailToggleHeight = 36;
-static HudButtonArt<kRailToggleWidth, kRailToggleHeight> gNavigationToggleArt;
+static void paintNavigationChevron()
+{
+    auto* pixels = windowGetBuffer(gMaineNavigationToggleWindow);
+    const int pitch = kRailToggleWidth;
+    bufferFill(pixels, pitch, kRailToggleHeight, pitch, _colorTable[5283]);
+    mainePaintButton(pixels, pitch, kRailToggleHeight, MaineButtonState::Normal);
+    const auto background = std::vector<uint8_t>(pixels, pixels + pitch * kRailToggleHeight);
+    const auto brass = _colorTable[(31 << 10) | (24 << 5) | 12];
+    for (int x : {17, 27}) {
+        const int tip = x + (gMaineNavigationExpanded ? 0 : 9);
+        const int tail = x + (gMaineNavigationExpanded ? 9 : 0);
+        for (int offset = 0; offset < 3; ++offset) {
+            bufferDrawLine(pixels, pitch, tail + offset, 10, tip + offset, 18, brass);
+            bufferDrawLine(pixels, pitch, tip + offset, 18, tail + offset, 26, brass);
+        }
+    }
+    const auto art = maineButtonPixels(pitch, kRailToggleHeight, MaineButtonState::Normal, pixels, background.data());
+    ::maine::hd_ui::put(gMaineNavigationToggleWindow, pitch, kRailToggleHeight,
+        0, 0, pitch, kRailToggleHeight, art);
+    windowRefresh(gMaineNavigationToggleWindow);
+}
 
 static void maineToggleNavigation(int, int)
 {
     gMaineNavigationExpanded = !gMaineNavigationExpanded;
+    paintNavigationChevron();
     if (gMaineNavigationExpanded) {
         windowShow(gMaineShortcutsWindow);
     } else {
@@ -838,7 +860,7 @@ int interfaceInit()
 
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
     const int bottom = screenGetHeight() - kHudMargin;
-    const int equipmentX = screenGetWidth() - kHudMargin - kEquipmentWidth;
+    const int equipmentX = screenGetWidth() - kHudMargin - kEquipmentWidth - kHudGap - kCombatStartWidth;
     const int equipmentY = bottom - kEquipmentHeight;
     const int controlsY = equipmentY - kHudGap - kEquipmentControlHeight;
     const int contextY = controlsY - kHudGap - kCombatActionHeight;
@@ -848,8 +870,8 @@ int interfaceInit()
 
     gInterfaceBarWindow = windowCreate(equipmentX, equipmentY, kEquipmentWidth, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
     gMaineEquipmentControlsWindow = windowCreate(equipmentX, controlsY, kEquipmentWidth, kEquipmentControlHeight, rgb(5, 4, 3), panelFlags);
-    gMaineCombatStartWindow = windowCreate(screenGetWidth() - kHudMargin - 84,
-        controlsY - kHudGap - 36, 84, 36, rgb(5, 4, 3), panelFlags);
+    gMaineCombatStartWindow = windowCreate(screenGetWidth() - kHudMargin - kCombatStartWidth,
+        equipmentY, kCombatStartWidth, kEquipmentHeight, rgb(5, 4, 3), panelFlags);
     gMaineCombatWindow = windowCreate(contextX, contextY, contextWidth, kCombatActionHeight, rgb(5, 4, 3), panelFlags);
     if (gInterfaceBarWindow == -1 || gMaineEquipmentControlsWindow == -1
         || gMaineCombatStartWindow == -1 || gMaineCombatWindow == -1) {
@@ -899,8 +921,9 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    const int navigation = maineHudButton<kRailToggleWidth, kRailToggleHeight>(0, 0, ">>", -1,
-        gNavigationToggleArt, gMaineNavigationToggleWindow);
+    paintNavigationChevron();
+    const int navigation = buttonCreate(gMaineNavigationToggleWindow, 0, 0,
+        kRailToggleWidth, kRailToggleHeight, -1, -1, -1, -1, nullptr, nullptr, nullptr, 0);
     if (navigation == -1) {
         return intface_fatal_error(-1);
     }
@@ -948,7 +971,7 @@ int interfaceInit()
 
     gChangeHandsButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(0, 0, "SWAP SLOT", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
     gMaineItemModeButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(kEquipmentControlWidth + kHudGap, 0, "ITEM MODE", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
-    gMaineCombatStartButton = maineHudButton<84, 36>(0, 0, "ENGAGE", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true);
+    gMaineCombatStartButton = maineHudButton<kCombatStartWidth, kEquipmentHeight>(0, 0, "Combat", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true, "skills");
     gEndTurnButton = maineHudButton<kEndTurnWidth, kCombatActionHeight>(0, 0, "END TURN", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow, true);
     gEndCombatButton = maineHudButton<kEndFightWidth, kCombatActionHeight>(kEndTurnWidth + kHudGap, 0, "END FIGHT", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
     if (gChangeHandsButton == -1 || gMaineItemModeButton == -1 || gMaineCombatStartButton == -1
