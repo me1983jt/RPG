@@ -3,6 +3,7 @@
 #include "maine/material-ui.h"
 #include <algorithm>
 #include <cstdio>
+#include <string_view>
 #ifdef __ANDROID__
 #include <SDL_rwops.h>
 #endif
@@ -27,9 +28,67 @@ inline bool rawArtwork(int owner,int ww,int wh,int x,int y,int w,int h,
  return artwork(owner,ww,wh,x,y,w,h,native,pitch,
      std::vector<uint8_t>(bytes,bytes+count));
 }
+// Paint the shared Maine face at the original asset resolution. Insets
+// and hit targets remain in logical coordinates.
+inline bool paintMaineFace(std::string_view path, std::vector<uint8_t>& bytes)
+{
+    const auto name = path.substr(path.rfind('/') + 1);
+    if (path.find("maine/art/ui/") == path.npos) return false;
+    int w = 0, h = 0;
+    const bool control = path.find("/controls/") != path.npos;
+    if (control) {
+        w = name.find("icon-") == 0 ? 80 : 320;
+        h = 80;
+    } else {
+        struct Size { std::string_view name; int width, height; };
+        constexpr Size surfaces[] = {
+            {"window.rgba",640,420}, {"modal.rgba",520,272},
+            {"vitals.rgba",300,148}, {"equipment.rgba",152,108},
+            {"activity-log.rgba",400,120}, {"conditions.rgba",160,104},
+            {"context-action.rgba",144,108}, {"companion.rgba",128,132},
+            {"minimap.rgba",250,212}, {"main-menu.rgba",1280,960},
+            {"field-skills.rgba",828,564},
+        };
+        for (const auto& surface : surfaces)
+            if (surface.name == name) { w = surface.width; h = surface.height; break; }
+    }
+    if (w == 0 || bytes.size() != size_t(w) * h * 4) return false;
+    const bool pressed = name.find("pressed") != name.npos;
+    const bool selected = name.find("selected") != name.npos;
+    const bool disabled = name.find("disabled") != name.npos;
+    const int chamfer = control ? 12 : 17;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int dx = std::min(x, w - 1 - x);
+            const int dy = std::min(y, h - 1 - y);
+            const int edge = std::min({dx, dy, (dx + dy - chamfer) * 2 / 3});
+            const unsigned noise = material_ui::hash(x, y);
+            const int grain = (material_ui::weathering(x, y, 13) - 128) / 23 + int(noise % 7) - 3;
+            RGB color = shade(selected ? RGB{55,36,22} : RGB{29,24,19},
+                grain + 8 - 12 * y / h - (pressed ? 6 : 0));
+            if (edge < 2) color = {17,12,9};
+            else if (edge < 5) color = shade({140,89,49}, grain + (y < h / 2 ? 24 : -20));
+            else if (edge < 9) color = shade({74,43,25}, grain + int(noise % 15));
+            else if (edge == 9) color = shade(selected ? RGB{211,135,49} : RGB{101,66,40}, grain);
+            else if (edge < 13) color = shade({24,18,14}, grain);
+            const int studX = dx - 9, studY = dy - 12;
+            if (studX * studX + studY * studY < 10 && edge >= 2)
+                color = shade({131,98,63}, studX + studY < 0 ? 45 : -34);
+            if (disabled) color = shade(color, -10);
+            const auto at = (size_t(y) * w + x) * 4;
+            bytes[at] = color.r;
+            bytes[at + 1] = color.g;
+            bytes[at + 2] = color.b;
+            bytes[at + 3] = 255;
+        }
+    }
+    return true;
+}
+
 // On Android SDL opens either a loose file or the same relative APK asset.
 inline bool readArtwork(const char* path, std::vector<uint8_t>& bytes)
 {
+    if (paintMaineFace(path, bytes)) return true;
 #ifdef __ANDROID__
     auto* file = SDL_RWFromFile(path, "rb");
     if (!file) return false;

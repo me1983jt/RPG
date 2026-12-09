@@ -58,16 +58,10 @@ inline void texture(unsigned char* b,int pitch,int w,int h,Rect r,Colors c,bool 
    else if (edge==1) p=(raised && (v<bottom || u<right))?c.rustLight:c.oliveDark;
    else if (edge==2) p=(raised && (v<bottom || u<right))?c.oliveLight:c.oliveDark;
    else if (raised) {
-    // Irregular multi-scale patina, directional lighting and chipped edges.
-    const int seedX = std::max(0,r.x) + r.w * 3;
-    const int seedY = std::max(0,r.y) + r.h * 5;
-    const int broad = weathering(u + seedX + 101, v + seedY + 103, 23);
-    const int fine = weathering(u + seedX + 17, v + seedY + 19, 7);
-    const int tone = broad + fine / 3 + 24 - 48 * v / r.h;
-    if (tone < 119 || n%59==0) p=c.oliveDark;
-    else if (tone > 208 || n%83==0) p=c.oliveLight;
-    if (edge < 9 && broad > 165 && fine > 148) p=c.rust;
-    if (edge<7 && n%9<3 && weathering(u+13,v+29,9)>168) p=c.rust;
+    // Fine wear keeps large text surfaces quiet.
+    if (n % 53 == 0) p = c.oliveDark;
+    else if (n % 67 == 0) p = c.oliveLight;
+    if (edge < 9 && n % 13 == 0) p = c.rust;
    }
    if (raised && edge>=1 && edge<=3 && hash(u/5,v/3)%17==0) p=edge==1?c.rustLight:c.rust;
    if (selected && raised && edge==2) p=c.rivet;

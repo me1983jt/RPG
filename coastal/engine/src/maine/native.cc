@@ -2,6 +2,7 @@
 #include "character.h"
 #include "field-ui.h"
 #include "material-ui.h"
+#include "painted-button.h"
 #include <deque>
 #include <map>
 #include "../animation.h"
@@ -454,7 +455,8 @@ class FieldPanel {
 public:
     FieldPanel(int w,int h):win(w),height(h){
         maine::material_ui::texture(windowGetBuffer(win),600,600,height,{0,0,600,height},materials(),false);
-        maine::material_ui::texture(windowGetBuffer(win),600,600,height,{6,6,588,23},materials(),false);
+        mainePaintWindow(windowGetBuffer(win), 600, height);
+        maineWindowTrueColor(win, windowGetBuffer(win), 600, height);
     }
     void text(int x,int y,int w,const char* label,bool heading=false){
         int fh=fontGetLineHeight();
@@ -468,12 +470,8 @@ public:
         if(!maine::field_ui::inside(r,height))return false;
         auto make=[&](bool down){
             images.emplace_back(r.w*r.h,rgb(6,5,3));auto& im=images.back();
-            auto colors = materials();
-            if (selected) {
-                colors.olive = rgb(8,9,5);
-                colors.oliveLight = rgb(12,13,8);
-            }
-            maine::material_ui::texture(im.data(),r.w,r.w,r.h,{0,0,r.w,r.h},colors,false,down,selected,enabled);
+            mainePaintButton(im.data(), r.w, r.h, !enabled ? MaineButtonState::Disabled
+                : down ? MaineButtonState::Pressed : selected ? MaineButtonState::Selected : MaineButtonState::Normal);
             int fh=fontGetLineHeight();
             if(fh>0&&fh<=r.h-4){
                 auto str=maine::field_ui::fit(label,r.w-14,[](const char* t){return fontGetStringWidth(t);});
