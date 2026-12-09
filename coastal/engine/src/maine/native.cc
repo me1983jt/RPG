@@ -24,6 +24,9 @@
 #include "../combat.h"
 #include "../display_monitor.h"
 #include "../dbox.h"
+#include "../draw.h"
+#include "../pipboy.h"
+#include "../word_wrap.h"
 #include <optional>
 #include <cstdio>
 #include "../scripts.h"
@@ -636,83 +639,80 @@ void maineReadSave(File* stream)
 }
 void maineTravelJournal()
 {
-    constexpr int width = 600;
-    constexpr int height = 407;
-    constexpr int pageSize = 4;
-    constexpr int firstFilterEvent = 17000;
-    constexpr int firstPinEvent = 17020;
+    struct Entry { unsigned id; const char* title; const char* detail; bool complete; };
+    std::vector<Entry> entries;
+    if (const auto* detail = deliveryJournalEntry())
+        entries.push_back({deliveryPin, "Overdue Delivery", detail, deliveryState() == DeliveryPaid});
+    if (const auto* detail = shipmentJournalEntry())
+        entries.push_back({shipmentPin, "Missing Shipment", detail, shipmentState() >= RepairedLedger});
+    for (unsigned i = 0; i < std::size(leads); ++i) {
+        if (travelFlags & leadMask(i))
+            entries.push_back({i + 1, leads[i].town, leads[i].hint,
+                (travelFlags & (leadMask(i) << 1)) != 0});
+    }
+
+    constexpr int width = 600, height = 407, pageSize = 6;
+    constexpr int firstEntry = 17000, pinEvent = 17020, archiveEvent = 17021;
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
-    enum Filter { All, Open, Reached };
-    int filter = All;
     int page = 0;
+    int selected = 0;
+    bool openArchive = false;
     while (!_game_user_wants_to_quit) {
-        std::vector<unsigned> entries;
-        for (unsigned i = 0; i < std::size(leads); ++i) {
-            if (!(travelFlags & leadMask(i))) continue;
-            const bool reached = (travelFlags & (leadMask(i) << 1)) != 0;
-            if (filter == All || reached == (filter == Reached)) entries.push_back(i);
-        }
-        const int pages = std::max(1, (static_cast<int>(entries.size()) + pageSize - 1) / pageSize);
+        const int count = static_cast<int>(entries.size());
         const int window = windowCreate((screenGetWidth() - width) / 2,
             (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
         if (window == -1) break;
         FieldPanel ui(window, height);
-        char heading[80];
-        snprintf(heading, sizeof(heading), "Travel Journal  |  Page %d of %d", page + 1, pages);
-        ui.line(8, heading);
-        const char* filters[] = {"All leads", "Open leads", "Reached"};
-        bool controls = true;
-        for (int i = 0; i < 3; ++i) {
-            controls &= ui.button({12 + 194 * i, 39, 188, 38}, firstFilterEvent + i, filters[i], filter == i);
+        ui.text(18, 12, 330, "Field Journal", true);
+        auto* pixels = windowGetBuffer(window);
+        const auto divider = _colorTable[(15 << 10) | (10 << 5) | 6];
+        bufferFill(pixels + 49 * width + 235, 2, 295, width, divider);
+        ui.text(18, 51, 208, "Tasks and travel leads", true);
+
+        bool controls = ui.button({484, 7, 104, 31}, KEY_ESCAPE, "Close");
+        for (int row = 0; row < pageSize && page * pageSize + row < count; ++row) {
+            const int index = page * pageSize + row;
+            const auto& entry = entries[index];
+            char label[96];
+            snprintf(label, sizeof(label), "%s%s", entry.complete ? "[Done] " : "", entry.title);
+            controls &= ui.button({16, 75 + row * 44, 210, 39}, firstEntry + index, label, selected == index);
         }
-        int y = 88;
-        for (int row = page * pageSize; row < std::min(static_cast<int>(entries.size()), (page + 1) * pageSize); ++row) {
-            const auto i = entries[row];
-            char title[90];
-            snprintf(title, sizeof(title), "%s  |  %s", leads[i].town,
-                (travelFlags & (leadMask(i) << 1)) ? "Reached" : "Open");
-            ui.text(12, y, 435, title);
-            ui.text(12, y + 18, 435, leads[i].hint);
-            controls &= ui.button({462, y - 3, 126, 38}, firstPinEvent + i + 1,
-                pinnedLead() == i + 1 ? "Unpin" : "Pin", pinnedLead() == i + 1);
-            ui.rule(y + 37);
-            y += 45;
-        }
-        if (entries.empty()) {
-            ui.line(y, filter == All ? "Talk to coastal residents to record travel leads."
-                : filter == Open ? "No open leads." : "No destinations reached yet.");
-        }
-        if (const char* quest = shipmentJournalEntry()) {
-            ui.line(281, "Missing Shipment");
-            ui.text(12, 301, 412, quest);
-            if (shipmentState() == FindLedger || shipmentState() == Report) {
-                controls &= ui.button({435, 282, 153, 36}, firstPinEvent + shipmentPin,
-                    pinnedLead() == shipmentPin ? "Unpin shipment" : "Pin shipment");
+
+        if (count == 0) {
+            ui.text(253, 78, 328, "Talk to residents to pick up jobs and travel leads.");
+        } else {
+            const auto& entry = entries[selected];
+            ui.text(253, 65, 325, entry.title, true);
+            ui.text(253, 91, 325, entry.complete ? "Complete" : "Open");
+            bufferFill(pixels + 117 * width + 253, 326, 1, width, divider);
+            short offsets[WORD_WRAP_MAX_COUNT];
+            short lines = 0;
+            if (wordWrap(entry.detail, 320, offsets, &lines) == 0) {
+                for (int i = 1; i < lines && i <= 10; ++i) {
+                    const std::string line(entry.detail + offsets[i - 1], offsets[i] - offsets[i - 1]);
+                    ui.text(253, 110 + i * 23, 325, line.c_str());
+                }
+            } else {
+                ui.text(253, 135, 325, entry.detail);
             }
+            const bool canPin = !entry.complete || entry.id < shipmentPin;
+            if (canPin) controls &= ui.button({367, 7, 109, 31}, pinEvent,
+                pinnedLead() == entry.id ? "Unpin" : "Pin", pinnedLead() == entry.id);
         }
-        if (const char* delivery = deliveryJournalEntry()) {
-            ui.line(324, "Overdue Delivery");
-            ui.text(12, 342, 412, delivery);
-            if (deliveryState() != DeliveryPaid) {
-                controls &= ui.button({435, 322, 153, 34}, firstPinEvent + deliveryPin,
-                    pinnedLead() == deliveryPin ? "Unpin delivery" : "Pin delivery");
-            }
-        }
-        controls &= ui.button({12, 363, 142, 38}, KEY_ARROW_LEFT, "Previous", false, page > 0);
-        controls &= ui.button({163, 363, 142, 38}, KEY_ARROW_RIGHT, "Next", false, page + 1 < pages);
-        controls &= ui.button({440, 363, 148, 38}, KEY_ESCAPE, "Back");
+        controls &= ui.button({16, 357, 100, 37}, KEY_ARROW_LEFT, "Previous", false, page > 0);
+        controls &= ui.button({126, 357, 100, 37}, KEY_ARROW_RIGHT, "Next", false, (page + 1) * pageSize < count);
+        controls &= ui.button({380, 357, 208, 37}, archiveEvent, "Maps, archives and rest");
         int action = KEY_ESCAPE;
         if (controls) {
             windowRefresh(window);
             while (!_game_user_wants_to_quit) {
                 sharedFpsLimiter.mark();
                 const int key = inputGetInput();
-                if ((key >= firstFilterEvent && key < firstFilterEvent + 3)
-                    || (key > firstPinEvent && key <= firstPinEvent + deliveryPin)
+                if (key == KEY_ESCAPE || key == archiveEvent || (count > 0 && key == pinEvent)
+                    || (key >= firstEntry && key < firstEntry + count)
                     || (key == KEY_ARROW_LEFT && page > 0)
-                    || (key == KEY_ARROW_RIGHT && page + 1 < pages)
-                    || key == KEY_ESCAPE) {
+                    || (key == KEY_ARROW_RIGHT && (page + 1) * pageSize < count)) {
                     action = key;
                     break;
                 }
@@ -722,15 +722,14 @@ void maineTravelJournal()
         }
         windowDestroy(window);
         if (action == KEY_ESCAPE) break;
-        if (action == KEY_ARROW_LEFT) --page;
-        else if (action == KEY_ARROW_RIGHT) ++page;
-        else if (action > firstPinEvent && action <= firstPinEvent + deliveryPin) togglePin(action - firstPinEvent);
-        else {
-            filter = action - firstFilterEvent;
-            page = 0;
-        }
+        if (action == archiveEvent) { openArchive = true; break; }
+        if (action == pinEvent) togglePin(entries[selected].id);
+        else if (action == KEY_ARROW_LEFT) selected = --page * pageSize;
+        else if (action == KEY_ARROW_RIGHT) selected = ++page * pageSize;
+        else selected = action - firstEntry;
     }
     fontSetCurrent(oldFont);
+    if (openArchive && !_game_user_wants_to_quit) pipboyOpen(PIPBOY_OPEN_INTENT_UNSPECIFIED);
 }
 void maineStatus(){maineUpdate();char buf[160];if(!session||clockError){snprintf(buf,sizeof(buf),"Maine regional extension unavailable for this save.");displayMonitorAddMessage(buf);return;}auto& r=*session;snprintf(buf,sizeof(buf),"Maine: day %d | %s | %s",r.world.day,maine::backgrounds[r.world.background],maine::professions[r.world.primary]);displayMonitorAddMessage(buf);if(r.region>=0){auto& t=r.world.towns[r.region];snprintf(buf,sizeof(buf),"Regional snow %d%% | supplies %d | population %d",r.world.snow[r.region],t.stock,t.population);displayMonitorAddMessage(buf);}else {snprintf(buf,sizeof(buf),"No verified regional mapping for this map.");displayMonitorAddMessage(buf);}}
 // Live career actions use the existing engine's skill point accounting.

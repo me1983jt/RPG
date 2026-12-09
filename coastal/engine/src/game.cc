@@ -670,14 +670,14 @@ int gameHandleKey(int eventCode, bool isInCombatMode)
             if (isInCombatMode) {
                 soundPlayFile("iisxxxx1");
 
-                // Pipboy not available in combat!
+                // The Field Journal is unavailable in combat.
                 MessageListItem messageListItem;
                 char title[128];
                 strcpy(title, getmsg(&gMiscMessageList, &messageListItem, 7));
                 showDialogBox(title, nullptr, 0, 192, 116, _colorTable[32328], nullptr, _colorTable[32328], 0);
             } else {
                 soundPlayFile("ib1p1xx1");
-                pipboyOpen(PIPBOY_OPEN_INTENT_UNSPECIFIED);
+                maineTravelJournal();
             }
         }
         break;
@@ -738,7 +738,7 @@ int gameHandleKey(int eventCode, bool isInCombatMode)
             if (isInCombatMode) {
                 soundPlayFile("iisxxxx1");
 
-                // Pipboy not available in combat!
+                // The Field Journal is unavailable in combat.
                 MessageListItem messageListItem;
                 char title[128];
                 strcpy(title, getmsg(&gMiscMessageList, &messageListItem, 7));
