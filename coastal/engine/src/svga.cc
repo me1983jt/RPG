@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstring>
+#include <vector>
 #include <limits.h>
 #include <string.h>
 
@@ -531,7 +532,7 @@ void handleWindowSizeChanged()
 
 // Draw only native-visible player pixels. Native clipping, map ownership,
 // palette fades and software cursor all take precedence over HD detail.
-static void renderTrueColorWorld() {
+static void renderTrueColorWorld(const int* owners) {
     auto& o=::maine::hd_character::overlay;
     const bool allowWorldArtwork = ::maine::hd_character::trueColorWorld
         || (::maine::hd_character::enabled() && enhancedRequested);
@@ -562,7 +563,7 @@ static void renderTrueColorWorld() {
         return screen[y * gSdlSurface->pitch + x] == index
             && map->buffer[y * map->width + x] == index
             && (!showMouse || x < mouse.left || x > mouse.right || y < mouse.top || y > mouse.bottom)
-            && windowGetVisibleAtPoint(x, y) == gIsoWindow;
+            && owners[y * gSdlSurface->w + x] == gIsoWindow;
     };
     if (!o.terrain.empty()) {
         const int width = std::min({o.width, map->width, gSdlSurface->w});
@@ -637,7 +638,7 @@ static void renderTrueColorWorld() {
 }
 
 // Present HD window cells only where the native window remains visible.
-static void renderHdWindows() {
+static void renderHdWindows(const int* owners) {
     // True-color UI is independent of optional 2x world scaling.
     if (!trueColorUiRequested || !gSdlSurface || SDL_MUSTLOCK(gSdlSurface)) return;
     const auto* pal=gSdlSurface->format->palette;
@@ -692,7 +693,7 @@ static void renderHdWindows() {
             if (cursor || native != p.expected || displayed != p.expected) continue;
             uint8_t pixels[16];
             if (!::maine::hd_ui::composite(p, native, displayed, owner,
-                    windowGetVisibleAtPoint(sx, sy), false, paletteFade[p.expected], pixels)) continue;
+                    owners[sy * gSdlSurface->w + sx], false, paletteFade[p.expected], pixels)) continue;
             for(int j=0;j<2;j++)for(int i=0;i<2;i++)for(int k=0;k<4;k++)rgba[(size_t(y*2+j)*w+x*2+i)*4+k]=pixels[(j*2+i)*4+k];
             any=true;
         }
@@ -732,9 +733,14 @@ void renderPresent()
         if (SDL_UpdateTexture(gSdlTexture, nullptr, gSdlTextureSurface->pixels, gSdlTextureSurface->pitch) == 0)
             SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
     }
-    renderTrueColorWorld();
+    static std::vector<int> windowOwners;
+    if (gSdlSurface && !SDL_MUSTLOCK(gSdlSurface)) {
+        windowOwners.resize(static_cast<size_t>(gSdlSurface->w) * gSdlSurface->h);
+        windowBuildVisibilityMap(windowOwners.data(), gSdlSurface->w, gSdlSurface->h);
+    }
+    renderTrueColorWorld(windowOwners.data());
     const Uint64 uiStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
-    renderHdWindows();
+    renderHdWindows(windowOwners.data());
     SDL_RenderPresent(gSdlRenderer);
     if (profileFrames) {
         static Uint64 last = 0;

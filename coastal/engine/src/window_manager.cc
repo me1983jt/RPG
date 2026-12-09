@@ -1140,6 +1140,24 @@ unsigned char* windowGetBuffer(int win)
 }
 
 // 0x4D78CC
+void windowBuildVisibilityMap(int* owners, int width, int height)
+{
+    std::fill_n(owners, static_cast<size_t>(width) * height, -1);
+    // Draw in window order so the topmost visible window wins at each pixel.
+    for (int index = 0; index < gWindowsLength; ++index) {
+        const auto* window = gWindows[index];
+        if (window->flags & WINDOW_HIDDEN) continue;
+        const int left = std::max(0, window->rect.left);
+        const int right = std::min(width - 1, window->rect.right);
+        if (left > right) continue;
+        const int bottom = std::min(height - 1, window->rect.bottom);
+        for (int y = std::max(0, window->rect.top); y <= bottom; ++y) {
+            std::fill_n(owners + static_cast<size_t>(y) * width + left,
+                right - left + 1, window->id);
+        }
+    }
+}
+
 int windowGetVisibleAtPoint(int x, int y)
 {
     for (int index = gWindowsLength - 1; index >= 0; --index) {
