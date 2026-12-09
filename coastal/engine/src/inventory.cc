@@ -63,18 +63,18 @@ namespace fallout {
 #define INVENTORY_SLOT_WIDTH 64
 #define INVENTORY_SLOT_HEIGHT 48
 
-#define INVENTORY_LEFT_HAND_SLOT_X 220
-#define INVENTORY_LEFT_HAND_SLOT_Y 286
+#define INVENTORY_LEFT_HAND_SLOT_X 266
+#define INVENTORY_LEFT_HAND_SLOT_Y 270
 #define INVENTORY_LEFT_HAND_SLOT_MAX_X (INVENTORY_LEFT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_LEFT_HAND_SLOT_MAX_Y (INVENTORY_LEFT_HAND_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_RIGHT_HAND_SLOT_X 311
-#define INVENTORY_RIGHT_HAND_SLOT_Y 286
+#define INVENTORY_RIGHT_HAND_SLOT_X 266
+#define INVENTORY_RIGHT_HAND_SLOT_Y 177
 #define INVENTORY_RIGHT_HAND_SLOT_MAX_X (INVENTORY_RIGHT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_RIGHT_HAND_SLOT_MAX_Y (INVENTORY_RIGHT_HAND_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_ARMOR_SLOT_X 220
-#define INVENTORY_ARMOR_SLOT_Y 183
+#define INVENTORY_ARMOR_SLOT_X 266
+#define INVENTORY_ARMOR_SLOT_Y 84
 #define INVENTORY_ARMOR_SLOT_MAX_X (INVENTORY_ARMOR_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_ARMOR_SLOT_MAX_Y (INVENTORY_ARMOR_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
@@ -801,7 +801,12 @@ static bool _setup_inventory(int inventoryWindowType)
             const auto label = [&](int x, int y, const char* name) {
                 fontDrawText(dest + width * y + x, name, width - x, width, rgb(30, 28, 22));
             };
-            label(18, 23, "PACK");
+            label(24, 17, "Backpack");
+            label(266, 40, "Equipment");
+            label(425, 17, "Item details");
+            const auto divider = rgb(18, 12, 7);
+            bufferFill(dest + 39 * width + 225, 2, 355, width, divider);
+            bufferFill(dest + 39 * width + 408, 2, 355, width, divider);
             label(INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y - 14, "ARMOR");
             label(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y - 14, "WEAPON 2");
             label(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y - 14, "WEAPON 1");
@@ -812,8 +817,10 @@ static bool _setup_inventory(int inventoryWindowType)
             : inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT ? "Transfer items" : "Backpack";
         const int oldFont = fontGetCurrent();
         fontSetCurrent(103);
-        const int titleX = std::max(10, (width - fontGetStringWidth(title)) / 2);
-        fontDrawText(dest + width * 12 + titleX, title, width - titleX - 10, width, rgb(30, 28, 22));
+        if (inventoryWindowType != INVENTORY_WINDOW_TYPE_NORMAL) {
+            const int titleX = std::max(10, (width - fontGetStringWidth(title)) / 2);
+            fontDrawText(dest + width * 12 + titleX, title, width - titleX - 10, width, rgb(30, 28, 22));
+        }
         fontSetCurrent(oldFont);
 
         gInventoryPrintItemDescriptionHandler = displayMonitorAddMessage;
@@ -1265,15 +1272,17 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
         slot(INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y,
             INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
 
-        if (gInventoryLeftHandItem != nullptr && gInventoryLeftHandItem == gInventoryRightHandItem) {
-            slot(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
-                INVENTORY_RIGHT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH - INVENTORY_LEFT_HAND_SLOT_X,
-                INVENTORY_LARGE_SLOT_HEIGHT);
-        } else {
-            slot(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
-                INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
-            slot(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y,
-                INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
+        slot(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
+            INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
+        slot(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y,
+            INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
+        if (gInventoryLeftHandItem && gInventoryLeftHandItem == gInventoryRightHandItem) {
+            const int oldFont = fontGetCurrent();
+            fontSetCurrent(101);
+            fontDrawText(windowBuffer + pitch * (INVENTORY_LEFT_HAND_SLOT_Y + 22)
+                    + INVENTORY_LEFT_HAND_SLOT_X + 8,
+                "Both hands", INVENTORY_LARGE_SLOT_WIDTH - 16, pitch, rgb(29, 27, 21));
+            fontSetCurrent(oldFont);
         }
     } else if (inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON) {
         pitch = INVENTORY_USE_ON_WINDOW_WIDTH;
@@ -1361,8 +1370,7 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
 
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
         if (gInventoryRightHandItem != nullptr) {
-            const bool twoHanded = gInventoryRightHandItem == gInventoryLeftHandItem;
-            const int x = twoHanded ? INVENTORY_LEFT_HAND_SLOT_X : INVENTORY_RIGHT_HAND_SLOT_X;
+            const int x = INVENTORY_RIGHT_HAND_SLOT_X;
             const int width = INVENTORY_RIGHT_HAND_SLOT_MAX_X - x;
             const int inventoryFid = itemGetInventoryFid(gInventoryRightHandItem);
             artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_RIGHT_HAND_SLOT_Y + x,
@@ -1876,20 +1884,20 @@ static void _inven_pickup(int buttonCode, int indexOffset)
     switch (buttonCode) {
     case 1100:
         rect.left = INVENTORY_RIGHT_HAND_SLOT_X;
-        rect.top = INVENTORY_LEFT_HAND_SLOT_Y;
+        rect.top = INVENTORY_RIGHT_HAND_SLOT_Y;
         if (_inven_dude == gDude && interfaceGetCurrentHand() != HAND_LEFT) {
             itemInHand = item;
         }
         break;
     case 1101:
         rect.left = INVENTORY_LEFT_HAND_SLOT_X;
-        rect.top = 286;
+        rect.top = INVENTORY_LEFT_HAND_SLOT_Y;
         if (_inven_dude == gDude && interfaceGetCurrentHand() == HAND_LEFT) {
             itemInHand = item;
         }
         break;
     case 1102:
-        rect.left = INVENTORY_LEFT_HAND_SLOT_X;
+        rect.left = INVENTORY_ARMOR_SLOT_X;
         rect.top = INVENTORY_ARMOR_SLOT_Y;
         break;
     default:
@@ -1924,8 +1932,8 @@ static void _inven_pickup(int buttonCode, int indexOffset)
                 INVENTORY_RIGHT_HAND_SLOT_MAX_X - INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_HEIGHT);
 
             rect.left = INVENTORY_LEFT_HAND_SLOT_X;
-            rect.top = 286;
-            rect.right = INVENTORY_RIGHT_HAND_SLOT_MAX_X - 1;
+            rect.top = INVENTORY_LEFT_HAND_SLOT_Y;
+            rect.right = INVENTORY_LEFT_HAND_SLOT_MAX_X - 1;
             rect.bottom = rect.top + 61 - 1;
         }
         windowRefreshRect(gInventoryWindow, &rect);
@@ -3233,10 +3241,13 @@ static void inventoryExamineItem(Object* critter, Object* item)
     unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
 
     inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, INVENTORY_SUMMARY_X - 5,
-        INVENTORY_SUMMARY_Y - 5, 162, 198);
+        INVENTORY_SUMMARY_Y - 5, 205, 350);
 
     // Reset item description lines counter.
-    _inven_display_msg_line = 0;
+    const int fid = itemGetInventoryFid(item);
+    artRender(fid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X,
+        60, 52, INVENTORY_WINDOW_WIDTH);
+    _inven_display_msg_line = 55 / std::max(1, fontGetLineHeight());
 
     // Render item's name.
     char* itemName = objectGetName(item);
