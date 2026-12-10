@@ -1,3 +1,9 @@
+## Southern Coast runtime and round-trip baseline
+
+With `[Maine] ProfileFrames=1`, the SDL log now reports frame intervals and separate base-layer, world, UI and presentation times. The terrain compositor combines clearing and compositing in one pass and copies fully lit colors directly. The map preflight verifies reciprocal exterior links and a world-map exit at each town entrance across the 18 Southern Coast districts.
+
+For the live regression, start a new character in York and walk past the General Store twice. Talk to a resident, enter and leave turn-based combat, save and reload in York, then travel through all five York exteriors in both directions. Use the same gameplay checks at Kittery, Portland, Biddeford, Wells, Ogunquit and Old Orchard Beach before accepting each town's migration. Static exit checks cover packaged records. Live movement, arrival placement, dialogue, combat and save/load require a game session.
+
 ## Partial redraws in the enhanced display
 
 The Scale2x base layer now updates the union of changed screen rectangles, expanded by one source pixel for the scaler's neighboring samples. Palette changes, full clears and renderer recreation still refresh the entire layer. The preflight regression checks that incremental output matches a full rescale, including edges and padded rows. For a device comparison, enable `[Maine] ProfileFrames=1` and compare frame intervals while walking and scrolling along the same route past the York General Store.

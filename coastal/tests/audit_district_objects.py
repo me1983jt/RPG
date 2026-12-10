@@ -105,3 +105,30 @@ if __name__=='__main__':
   assert len({r[1] for r in added}) == len(added), name
   assert all(r[10] == 0 and r[16:18] == (-1, -1) for r in added), name
  print('Public-space scenery and light values validated across 18 Southern Coast districts')
+
+ # Verify round trips from each town entrance through its exterior districts.
+ town_routes = [
+  ('y1vill', 'y2beach', 'y3rtext', 'y4cape', 'y5out'),
+  ('k1yard', 'k2town', 'k3rtext'),
+  ('p1port', 'p2cong', 'p3west', 'p4east'),
+  ('bid1', 'bid2'),
+  ('wells1',),
+  ('og1',),
+  ('oob1', 'oob2'),
+ ]
+ assert {name for route in town_routes for name in route} == set(NAMES[:18])
+ exits = {}
+ for route in town_routes:
+  for name in route:
+   _, records = parse(f['maps\\' + name + '.map'])
+   exits[name] = {tuple(record[22:26]) for record in records
+                  if 0x5000010 <= record[11] <= 0x5000017}
+  assert (-2, -1, 0, 0) in exits[route[0]], route[0]
+  for origin, destination in zip(route, route[1:]):
+   for source, target in ((origin, destination), (destination, origin)):
+    landing_points = [(tile, elevation, rotation) for map_id, tile, elevation, rotation in exits[source]
+                      if map_id == map_ids[target]]
+    assert landing_points, (source, target)
+    assert all(0 <= tile < 40000 and elevation == 0 and 0 <= rotation < 6
+               for tile, elevation, rotation in landing_points), (source, target, landing_points)
+ print(f'Round-trip exit records validated across {len(exits)} Southern Coast districts')

@@ -599,14 +599,30 @@ static void renderTrueColorWorld(const int* owners) {
             for (int index = 0; index < 256; ++index) fade[index] = fadeFor(index);
             for (int y = 0; y < height; ++y) {
                 auto* row = static_cast<uint8_t*>(pixels) + y * pitch;
-                std::memset(row, 0, static_cast<size_t>(width) * 4);
+                const auto* terrainRow = o.terrain.data() + y * o.width;
+                const auto* screenRow = screen + y * gSdlSurface->pitch;
+                const auto* mapRow = map->buffer + y * map->width;
+                const auto* ownerRow = owners + y * gSdlSurface->w;
+                const bool cursorRow = showMouse && y >= mouse.top && y <= mouse.bottom;
                 for (int x = 0; x < width; ++x) {
-                    const auto& pixel = o.terrain[y * o.width + x];
-                    if (!pixel.rgba[3] || !fade[pixel.expected] || !visible(x, y, pixel.expected)) continue;
-                    for (int channel = 0; channel < 3; ++channel) {
-                        row[x * 4 + channel] = static_cast<uint8_t>(pixel.rgba[channel] * fade[pixel.expected] / 256);
+                    auto* destination = row + x * 4;
+                    const auto& pixel = terrainRow[x];
+                    const int index = pixel.expected;
+                    const int shade = fade[index];
+                    if (pixel.rgba[3] == 0 || shade == 0 || ownerRow[x] != gIsoWindow
+                        || screenRow[x] != index || mapRow[x] != index
+                        || (cursorRow && x >= mouse.left && x <= mouse.right)) {
+                        std::memset(destination, 0, 4);
+                        continue;
                     }
-                    row[x * 4 + 3] = 255;
+                    if (shade == 256) {
+                        std::memcpy(destination, pixel.rgba.data(), 4);
+                    } else {
+                        for (int channel = 0; channel < 3; ++channel) {
+                            destination[channel] = static_cast<uint8_t>(pixel.rgba[channel] * shade / 256);
+                        }
+                    }
+                    destination[3] = 255;
                 }
             }
             SDL_UnlockTexture(terrainTexture);
@@ -756,28 +772,33 @@ void renderPresent()
         windowOwners.resize(static_cast<size_t>(gSdlSurface->w) * gSdlSurface->h);
         windowBuildVisibilityMap(windowOwners.data(), gSdlSurface->w, gSdlSurface->h);
     }
+    const Uint64 worldStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
     renderTrueColorWorld(windowOwners.data());
     const Uint64 uiStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
     renderHdWindows(windowOwners.data());
+    const Uint64 presentStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
     SDL_RenderPresent(gSdlRenderer);
     if (profileFrames) {
         static Uint64 last = 0;
-        static Uint64 intervalTotal = 0, intervalWorst = 0, renderTotal = 0, uiTotal = 0;
+        static Uint64 intervalTotal = 0, intervalWorst = 0;
+        static Uint64 baseTotal = 0, worldTotal = 0, uiTotal = 0, presentTotal = 0;
         static unsigned samples = 0;
         const auto finished = SDL_GetPerformanceCounter();
         if (last != 0) {
             const auto interval = finished - last;
             intervalTotal += interval;
             intervalWorst = std::max(intervalWorst, interval);
-            renderTotal += finished - started;
-            uiTotal += finished - uiStarted;
+            baseTotal += worldStarted - started;
+            worldTotal += uiStarted - worldStarted;
+            uiTotal += presentStarted - uiStarted;
+            presentTotal += finished - presentStarted;
             if (++samples == 300) {
                 const double ms = 1000.0 / SDL_GetPerformanceFrequency();
-                SDL_Log("MFW frame profile: interval avg %.2f ms, worst %.2f ms, render avg %.2f ms, UI/present avg %.2f ms",
-                    intervalTotal * ms / samples, intervalWorst * ms,
-                    renderTotal * ms / samples, uiTotal * ms / samples);
+                SDL_Log("MFW frame profile (ms): interval avg %.2f, worst %.2f; base %.2f, world %.2f, UI %.2f, present %.2f",
+                    intervalTotal * ms / samples, intervalWorst * ms, baseTotal * ms / samples,
+                    worldTotal * ms / samples, uiTotal * ms / samples, presentTotal * ms / samples);
                 samples = 0;
-                intervalTotal = intervalWorst = renderTotal = uiTotal = 0;
+                intervalTotal = intervalWorst = baseTotal = worldTotal = uiTotal = presentTotal = 0;
             }
         }
         last = finished;
