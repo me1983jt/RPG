@@ -68,6 +68,7 @@
 #include "window_manager.h"
 #include "window_manager_private.h"
 #include "worldmap.h"
+#include "xfile.h"
 
 namespace fallout {
 
@@ -132,6 +133,10 @@ int gameInitWithOptions(const char* windowTitle, bool isMapper, int font, int a4
     // Sfall config should be initialized before game config, since it can
     // override it's file name.
     sfallConfigInit(argc, argv);
+
+    int traceAssets = 0;
+    xfileSetAssetTrace(configGetInt(&gSfallConfig, "Maine", "TraceAssetSources", &traceAssets)
+        && traceAssets != 0);
 
     settingsInit(isMapper, argc, argv);
 

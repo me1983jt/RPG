@@ -49,6 +49,7 @@ typedef struct XList {
 } XList;
 
 int xfileClose(XFile* stream);
+void xfileSetAssetTrace(bool enabled);
 XFile* xfileOpen(const char* filename, const char* mode);
 int xfilePrintFormatted(XFile* xfile, const char* format, ...);
 int xfilePrintFormattedArgs(XFile* stream, const char* format, va_list args);

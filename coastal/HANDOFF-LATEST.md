@@ -1,3 +1,9 @@
+## Master archive dependency trace
+
+Set `TraceAssetSources=1` in the existing `[Maine]` section of the active `ddraw.ini` before launching. The SDL log records one line per distinct engine file read and source, with tab-separated fields after `MFW asset source`: source kind, archive or loose file path, and requested asset path. Filter for the configured master archive name to build a replacement list. Keep the missing entries separate because optional probes may fail during normal gameplay. This covers reads through the engine file layer. Direct filesystem reads and unvisited gameplay remain outside the trace.
+
+Use a fresh data directory with the normal original archives installed and no leftover loose overrides. Start a new character and capture startup, the five York districts, conversation and barter, combat, and save/load before attempting a run without the original master archive. The trace defaults to off. Disable it for frame-time comparisons.
+
 ## Southern Coast runtime and round-trip baseline
 
 With `[Maine] ProfileFrames=1`, the SDL log now reports frame intervals and separate base-layer, world, UI and presentation times. The terrain compositor combines clearing and compositing in one pass and copies fully lit colors directly. The map preflight verifies reciprocal exterior links and a world-map exit at each town entrance across the 18 Southern Coast districts.

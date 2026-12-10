@@ -5,6 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <set>
+#include <string>
+#include <tuple>
+
+#include <SDL.h>
+
 #ifdef _WIN32
 #include <direct.h>
 #else
@@ -40,6 +46,22 @@ static XBase* gXbaseHead;
 
 // 0x6B24D4
 static bool gXbaseExitHandlerRegistered;
+
+static bool gAssetTraceEnabled;
+static std::set<std::tuple<std::string, std::string, std::string>> gTracedAssets;
+
+void xfileSetAssetTrace(bool enabled)
+{
+    gAssetTraceEnabled = enabled;
+    gTracedAssets.clear();
+}
+
+static void traceAssetRead(bool trace, const char* kind, const char* source, const char* requested)
+{
+    if (trace && gTracedAssets.emplace(kind, source, requested).second) {
+        SDL_Log("MFW asset source\t%s\t%s\t%s", kind, source, requested);
+    }
+}
 
 // 0x4DED6C
 int xfileClose(XFile* stream)
@@ -85,11 +107,14 @@ XFile* xfileOpen(const char* filePath, const char* mode)
     char dir[COMPAT_MAX_DIR];
     compat_splitpath(filePath, drive, dir, nullptr, nullptr);
 
+    const bool trace = gAssetTraceEnabled && mode[0] == 'r' && strchr(mode, '+') == nullptr;
+    const XBase* resolvedBase = nullptr;
     char path[COMPAT_MAX_PATH];
     if (drive[0] != '\0' || dir[0] == '\\' || dir[0] == '/' || dir[0] == '.') {
         // [filePath] is an absolute path. Attempt to open as plain stream.
         stream->file = compat_fopen(filePath, mode);
         if (stream->file == nullptr) {
+            traceAssetRead(trace, "missing", "-", filePath);
             free(stream);
             return nullptr;
         }
@@ -107,6 +132,7 @@ XFile* xfileOpen(const char* filePath, const char* mode)
                 if (stream->dfile != nullptr) {
                     stream->type = XFILE_TYPE_DFILE;
                     snprintf(path, sizeof(path), "%s", filePath);
+                    resolvedBase = curr;
                     break;
                 }
             } else {
@@ -128,6 +154,7 @@ XFile* xfileOpen(const char* filePath, const char* mode)
             // relative to the current working directory.
             stream->file = compat_fopen(filePath, mode);
             if (stream->file == nullptr) {
+                traceAssetRead(trace, "missing", "-", filePath);
                 free(stream);
                 return nullptr;
             }
@@ -155,6 +182,13 @@ XFile* xfileOpen(const char* filePath, const char* mode)
         }
     }
 
+    if (stream->type == XFILE_TYPE_GZFILE && stream->gzfile == nullptr) {
+        traceAssetRead(trace, "missing", "-", filePath);
+    } else if (resolvedBase && resolvedBase->isDbase) {
+        traceAssetRead(trace, "archive", resolvedBase->path, filePath);
+    } else {
+        traceAssetRead(trace, "loose", path, filePath);
+    }
     return stream;
 }
 
