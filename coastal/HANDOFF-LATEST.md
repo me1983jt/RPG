@@ -1,3 +1,7 @@
+## Partial redraws in the enhanced display
+
+The Scale2x base layer now updates the union of changed screen rectangles, expanded by one source pixel for the scaler's neighboring samples. Palette changes, full clears and renderer recreation still refresh the entire layer. The preflight regression checks that incremental output matches a full rescale, including edges and padded rows. For a device comparison, enable `[Maine] ProfileFrames=1` and compare frame intervals while walking and scrolling along the same route past the York General Store.
+
 ## York General Store roof and awning
 
 The default RGBA renderer paints the General Store roof as rusted metal with two differently lit slopes, a visible ridge, uneven snow and a darker eave. The awning art has a deeper lower lip and shadow. The effect is scoped to the General Store footprint. Roof collision, cutaway masks and the physical building silhouette use the existing assets. Verify street-level appearance on Android.

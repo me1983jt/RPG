@@ -63,7 +63,8 @@ static SDL_Texture* acquireUiTexture(int width, int height)
     }
     return slot.texture;
 }
-static bool enhancedDirty = true;
+static bool enhancedFullRefresh = true;
+static SDL_Rect enhancedDirtyRect{};
 
 // screen rect
 Rect _scr_size;
@@ -333,7 +334,7 @@ void directDrawSetPaletteInRange(unsigned char* palette, int start, int count)
 
         SDL_SetPaletteColors(gSdlSurface->format->palette, colors, start, count);
         SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
-        enhancedDirty = true;
+        enhancedFullRefresh = true;
     }
 }
 
@@ -352,7 +353,7 @@ void directDrawSetPalette(unsigned char* palette)
 
         SDL_SetPaletteColors(gSdlSurface->format->palette, colors, 0, 256);
         SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
-        enhancedDirty = true;
+        enhancedFullRefresh = true;
     }
 }
 
@@ -390,8 +391,16 @@ void _GNW95_ShowRect(unsigned char* src, int srcPitch, int a3, int srcX, int src
     SDL_Rect destRect;
     destRect.x = destX;
     destRect.y = destY;
-    SDL_BlitSurface(gSdlSurface, &srcRect, gSdlTextureSurface, &destRect);
-    enhancedDirty = true;
+    if (SDL_BlitSurface(gSdlSurface, &srcRect, gSdlTextureSurface, &destRect) == 0
+        && enhancedTexture && !enhancedFullRefresh && !SDL_RectEmpty(&destRect)) {
+        // Scale2x also reads the four neighbors of each source pixel.
+        const int left = std::max(0, destRect.x - 1);
+        const int top = std::max(0, destRect.y - 1);
+        const int right = std::min(gSdlTextureSurface->w, destRect.x + destRect.w + 1);
+        const int bottom = std::min(gSdlTextureSurface->h, destRect.y + destRect.h + 1);
+        const SDL_Rect affected{left, top, right - left, bottom - top};
+        SDL_UnionRect(&enhancedDirtyRect, &affected, &enhancedDirtyRect);
+    }
 }
 
 // Clears drawing surface.
@@ -410,7 +419,7 @@ void _GNW95_zero_vid_mem()
     }
 
     SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
-    enhancedDirty = true;
+    enhancedFullRefresh = true;
 }
 
 int screenGetWidth()
@@ -465,7 +474,7 @@ static void freeEnhancedTexture()
 {
     if (enhancedTexture != nullptr) SDL_DestroyTexture(enhancedTexture);
     enhancedTexture = nullptr;
-    enhancedDirty = true;
+    enhancedFullRefresh = true;
 }
 
 static void createEnhancedTexture()
@@ -527,7 +536,7 @@ void handleWindowSizeChanged()
         return;
     }
     if (gSdlSurface) SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
-    enhancedDirty = true;
+    enhancedFullRefresh = true;
 }
 
 // Draw only native-visible player pixels. Native clipping, map ownership,
@@ -710,22 +719,31 @@ void renderPresent()
 {
     if (!gSdlRenderer || !gSdlTextureSurface || !gSdlTexture) return;
     const Uint64 started = profileFrames ? SDL_GetPerformanceCounter() : 0;
-    if (enhancedTexture && enhancedDirty) {
+    if (enhancedTexture && (enhancedFullRefresh || !SDL_RectEmpty(&enhancedDirtyRect))) {
+        const SDL_Rect source = enhancedFullRefresh
+            ? SDL_Rect{0, 0, gSdlTextureSurface->w, gSdlTextureSurface->h}
+            : enhancedDirtyRect;
+        const SDL_Rect destination{source.x * 2, source.y * 2, source.w * 2, source.h * 2};
         void* pixels = nullptr;
         int pitch = 0;
         bool ok = false;
-        if (SDL_LockTexture(enhancedTexture, nullptr, &pixels, &pitch) == 0) {
+        if (SDL_LockTexture(enhancedTexture, &destination, &pixels, &pitch) == 0) {
             if (pitch > 0 && pitch % 4 == 0 && gSdlTextureSurface->pitch % 4 == 0 &&
                 gSdlTextureSurface->format->format == SDL_PIXELFORMAT_RGB888 &&
                 !SDL_MUSTLOCK(gSdlTextureSurface)) {
-                ok = maine::scaleDisplay2x(static_cast<const std::uint32_t*>(gSdlTextureSurface->pixels),
+                ok = maine::scaleDisplayRegion2x(static_cast<const std::uint32_t*>(gSdlTextureSurface->pixels),
                     gSdlTextureSurface->w, gSdlTextureSurface->h, gSdlTextureSurface->pitch/4,
-                    static_cast<std::uint32_t*>(pixels), pitch/4);
+                    static_cast<std::uint32_t*>(pixels), pitch/4,
+                    source.x, source.y, source.x + source.w, source.y + source.h);
             }
             SDL_UnlockTexture(enhancedTexture);
         }
-        if (ok) enhancedDirty = false;
-        else freeEnhancedTexture();
+        if (ok) {
+            enhancedFullRefresh = false;
+            enhancedDirtyRect = {};
+        } else {
+            freeEnhancedTexture();
+        }
     }
     SDL_RenderClear(gSdlRenderer);
     if (!enhancedTexture || SDL_RenderCopy(gSdlRenderer, enhancedTexture, nullptr, nullptr) != 0) {
