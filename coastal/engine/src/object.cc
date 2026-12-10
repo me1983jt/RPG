@@ -2757,9 +2757,9 @@ void _translucent_trans_buf_to_buf(unsigned char* src, int srcWidth, int srcHeig
 }
 
 // 0x48BEFC
-void _dark_trans_buf_to_buf(unsigned char* src, int srcWidth, int srcHeight, int srcPitch, unsigned char* dest, int destX, int destY, int destPitch, int intensity)
+void _dark_trans_buf_to_buf(const unsigned char* src, int srcWidth, int srcHeight, int srcPitch, unsigned char* dest, int destX, int destY, int destPitch, int intensity)
 {
-    unsigned char* sp = src;
+    const unsigned char* sp = src;
     unsigned char* dp = dest + destPitch * destY + destX;
 
     int srcStep = srcPitch - srcWidth;

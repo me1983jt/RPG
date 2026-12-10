@@ -5,6 +5,22 @@
 #include <cstring>
 #include <string_view>
 namespace maine::floor_library {
+// Pixel centers mapped back onto the floor square's two isometric axes.
+constexpr std::array<unsigned char, 80 * 36> makeGroundCoverage()
+{
+    std::array<unsigned char, 80 * 36> coverage{};
+    for (int y = 0; y < 36; ++y) {
+        for (int x = 0; x < 80; ++x) {
+            const int dx = 2 * (x - 48) + 1;
+            const int dy = 2 * y + 1;
+            const int u = 32 * dy - 24 * dx;
+            const int v = 48 * dy + 12 * dx;
+            coverage[y * 80 + x] = u >= 0 && u < 3072 && v >= 0 && v < 3072;
+        }
+    }
+    return coverage;
+}
+inline constexpr auto groundCoverage = makeGroundCoverage();
 inline bool roadMaterial(std::string_view name,int id){return id==18||name.find("road")!=name.npos||name.find("asph")!=name.npos;}
 inline int family(std::string_view name,int id,bool indoor,bool coastal) {
  auto has=[&](std::string_view s){return name.find(s)!=std::string_view::npos;};

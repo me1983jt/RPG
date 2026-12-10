@@ -19,6 +19,7 @@
 #include "interface.h"
 #include "item.h"
 #include "kb.h"
+#include "maine/cursor-art.h"
 #include "mouse.h"
 #include "object.h"
 #include "proto.h"
@@ -58,40 +59,6 @@ static int _gmouse_scrolling_enabled = 1;
 
 // 0x518C0C
 static int gGameMouseCursor = MOUSE_CURSOR_NONE;
-
-// 0x518C10
-static CacheEntry* gGameMouseCursorFrmHandle = INVALID_CACHE_ENTRY;
-
-// 0x518C14
-static const int gGameMouseCursorFrmIds[MOUSE_CURSOR_TYPE_COUNT] = {
-    266,
-    267,
-    268,
-    269,
-    270,
-    271,
-    272,
-    273,
-    274,
-    275,
-    276,
-    277,
-    330,
-    331,
-    329,
-    328,
-    332,
-    334,
-    333,
-    335,
-    279,
-    280,
-    281,
-    293,
-    310,
-    278,
-    295,
-};
 
 // 0x518C80
 static bool gGameMouseObjectsInitialized = false;
@@ -383,11 +350,6 @@ void gameMouseExit()
 
     // NOTE: Uninline.
     gameMouseObjectsFree();
-
-    if (gGameMouseCursorFrmHandle != INVALID_CACHE_ENTRY) {
-        artUnlock(gGameMouseCursorFrmHandle);
-    }
-    gGameMouseCursorFrmHandle = INVALID_CACHE_ENTRY;
 
     _gmouse_enabled = 0;
     gGameMouseInitialized = false;
@@ -1238,69 +1200,56 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
 // 0x44C840
 int gameMouseSetCursor(int cursor)
 {
-    if (!gGameMouseInitialized) {
+    if (!gGameMouseInitialized || cursor < 0 || cursor >= MOUSE_CURSOR_TYPE_COUNT) {
         return -1;
     }
 
-    if (cursor != MOUSE_CURSOR_ARROW && cursor == gGameMouseCursor && (gGameMouseCursor < 25 || gGameMouseCursor >= 27)) {
+    const bool animated = cursor >= FIRST_GAME_MOUSE_ANIMATED_CURSOR;
+    if (cursor == gGameMouseCursor && !animated && cursor != MOUSE_CURSOR_ARROW) {
         return -1;
     }
 
-    CacheEntry* mouseCursorFrmHandle;
-    int fid = buildFid(OBJ_TYPE_INTERFACE, gGameMouseCursorFrmIds[cursor], 0, 0, 0);
-    Art* mouseCursorFrm = artLock(fid, &mouseCursorFrmHandle);
-    if (mouseCursorFrm == nullptr) {
-        return -1;
-    }
-
-    bool shouldUpdate = true;
-    int frame = 0;
-    if (cursor >= FIRST_GAME_MOUSE_ANIMATED_CURSOR) {
-        unsigned int tick = getTicks();
-
-        if ((gGameMouseHexCursor->flags & OBJECT_HIDDEN) == 0) {
+    unsigned frame = 0;
+    unsigned tick = 0;
+    if (animated) {
+        tick = getTicks();
+        if (cursor == gGameMouseCursor
+            && getTicksBetween(tick, gGameMouseAnimatedCursorLastUpdateTimestamp) < 125) {
+            return -1;
+        }
+        if (gGameMouseHexCursor && (gGameMouseHexCursor->flags & OBJECT_HIDDEN) == 0) {
             gameMouseObjectsHide();
         }
-
-        unsigned int delay = 1000 / artGetFramesPerSecond(mouseCursorFrm);
-        if (getTicksBetween(tick, gGameMouseAnimatedCursorLastUpdateTimestamp) < delay) {
-            shouldUpdate = false;
-        } else {
-            if (artGetFrameCount(mouseCursorFrm) <= gGameMouseAnimatedCursorNextFrame) {
-                gGameMouseAnimatedCursorNextFrame = 0;
-            }
-
+        if (cursor == gGameMouseCursor) {
             frame = gGameMouseAnimatedCursorNextFrame;
-            gGameMouseAnimatedCursorLastUpdateTimestamp = tick;
-            gGameMouseAnimatedCursorNextFrame++;
         }
     }
 
-    if (!shouldUpdate) {
+    // The mouse retains the frame pointer. Only write to the inactive buffer.
+    static maine::CursorArt buffers[2];
+    static int currentBuffer = 0;
+    auto& pixels = buffers[1 - currentBuffer];
+    pixels = maine::makeCursorArt(cursor, frame);
+    constexpr int rgb15[]{0, (5 << 10) | (4 << 5) | 3, (23 << 10) | (14 << 5) | 7,
+        (31 << 10) | (28 << 5) | 21, (29 << 10) | (8 << 5) | 5};
+    for (auto& pixel : pixels) {
+        if (pixel != 0) {
+            pixel = std::max<unsigned char>(1, _colorTable[rgb15[pixel]]);
+        }
+    }
+
+    const int hotspot = cursor == MOUSE_CURSOR_ARROW ? 1 : maine::cursorCenter;
+    if (mouseSetFrame(pixels.data(), maine::cursorSize, maine::cursorSize,
+            maine::cursorSize, hotspot, hotspot, 0) != 0) {
         return -1;
     }
 
-    int width = artGetWidth(mouseCursorFrm, frame, 0);
-    int height = artGetHeight(mouseCursorFrm, frame, 0);
-
-    int offsetX;
-    int offsetY;
-    artGetRotationOffsets(mouseCursorFrm, 0, &offsetX, &offsetY);
-
-    offsetX = width / 2 - offsetX;
-    offsetY = height - 1 - offsetY;
-
-    unsigned char* mouseCursorFrmData = artGetFrameData(mouseCursorFrm, frame, 0);
-    if (mouseSetFrame(mouseCursorFrmData, width, height, width, offsetX, offsetY, 0) != 0) {
-        return -1;
-    }
-
-    if (gGameMouseCursorFrmHandle != INVALID_CACHE_ENTRY) {
-        artUnlock(gGameMouseCursorFrmHandle);
-    }
-
+    currentBuffer = 1 - currentBuffer;
     gGameMouseCursor = cursor;
-    gGameMouseCursorFrmHandle = mouseCursorFrmHandle;
+    if (animated) {
+        gGameMouseAnimatedCursorLastUpdateTimestamp = tick;
+        gGameMouseAnimatedCursorNextFrame = (frame + 1) % 8;
+    }
 
     return 0;
 }

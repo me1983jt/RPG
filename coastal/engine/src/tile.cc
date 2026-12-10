@@ -68,7 +68,8 @@ static void roof_fill_push_task_if_in_bounds(std::stack<roof_fill_task>& tasks_s
 static void roof_fill_off_process_task(std::stack<roof_fill_task>& tasks_stack, int elevation, bool on);
 static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light, bool yorkStore, int squareX, int squareY);
 static void _draw_grid(int tile, int elevation, Rect* rect);
-static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile);
+static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
+    std::string_view mapName, bool authoredDistrict);
 static int _tile_make_line(int currentCenterTile, int newCenterTile, int* tiles, int tilesCapacity);
 
 // 0x50E7C7
@@ -1534,6 +1535,16 @@ void tileRenderFloorsInRect(Rect* rect, int elevation)
 
     lightGetAmbientIntensity();
 
+    std::string mapName(gMapHeader.name, strnlen(gMapHeader.name, sizeof(gMapHeader.name)));
+    for (char& c : mapName) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    std::string_view districtName(mapName);
+    if (districtName.size() >= 4 && districtName.substr(districtName.size() - 4) == ".map") {
+        districtName.remove_suffix(4);
+    }
+    const bool authoredDistrict = std::any_of(std::begin(::maine::coastal_streets::districts),
+        std::end(::maine::coastal_streets::districts),
+        [&](const auto& district) { return district.name == districtName; });
+
     int baseSquareTile = gSquareGridWidth * minY;
 
     for (int y = minY; y <= maxY; y++) {
@@ -1545,7 +1556,7 @@ void tileRenderFloorsInRect(Rect* rect, int elevation)
                 int tileScreenY;
                 squareTileToScreenXY(squareTile, &tileScreenX, &tileScreenY, elevation);
                 int fid = buildFid(OBJ_TYPE_TILE, frmId & 0xFFF, 0, 0, 0);
-                tileRenderFloor(fid, tileScreenX, tileScreenY, rect, squareTile);
+                tileRenderFloor(fid, tileScreenX, tileScreenY, rect, squareTile, mapName, authoredDistrict);
             }
         }
         baseSquareTile += gSquareGridWidth;
@@ -1663,19 +1674,18 @@ static void _draw_grid(int tile, int elevation, Rect* rect)
 }
 
 // 0x4B30C4
-static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
+static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
+    std::string_view mapName, bool authoredDistrict)
 {
     if (artIsObjectTypeHidden(FID_TYPE(fid)) != 0) {
         return;
     }
 
-    CacheEntry* cacheEntry;
-    Art* art = artLock(fid, &cacheEntry);
-    if (art == nullptr) {
-        return;
-    }
-
-    int elev = gElevation;
+    CacheEntry* cacheEntry = nullptr;
+    Art* art = nullptr;
+    const int elev = gElevation;
+    const int tileArt = fid & 0xFFF;
+    const bool indoor = ((gTileSquares[elev]->field_0[squareTile] >> 16) & 0xFFF) > 1;
     int left = rect->left;
     int top = rect->top;
     int width = rect->right - rect->left + 1;
@@ -1689,7 +1699,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
     int v79;
 
     unsigned char replacement[2880];
-    unsigned char* floorPixels = nullptr;
+    const unsigned char* floorPixels = nullptr;
     bool replaced = false;
     ::maine::floor_library::Blend replacementBlend{-1, -1, 0};
     std::array<uint16_t, 2880> yorkColors;
@@ -1739,18 +1749,27 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
 
     if (x >= gTileWindowWidth || x > rect->right || y >= gTileWindowHeight || y > rect->bottom) goto out;
 
-    frameWidth = artGetWidth(art, 0, 0);
-    frameHeight = artGetHeight(art, 0, 0);
+    {
+        const bool useMaineGround = authoredDistrict && !indoor && (tileArt == 18 || tileArt == 2289);
+        if (useMaineGround) {
+            frameWidth = 80;
+            frameHeight = 36;
+            floorPixels = ::maine::floor_library::groundCoverage.data();
+        } else {
+            art = artLock(fid, &cacheEntry);
+            if (!art) return;
+            frameWidth = artGetWidth(art, 0, 0);
+            frameHeight = artGetHeight(art, 0, 0);
+            floorPixels = artGetFrameData(art, 0, 0);
+            if (!floorPixels) goto out;
+        }
 
-    floorPixels = artGetFrameData(art, 0, 0);
-    if (frameWidth == 80 && frameHeight == 36 && floorPixels) {
+        if (frameWidth != 80 || frameHeight != 36) goto drawFloor;
         char name[13] = {};
-        artCopyFileName(OBJ_TYPE_TILE, fid & 0xFFF, name);
-        for (char& c : name) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-        const bool indoor = ((gTileSquares[elev]->field_0[squareTile] >> 16) & 0xFFF) > 1;
-        std::string normalizedMap(gMapHeader.name, strnlen(gMapHeader.name, sizeof(gMapHeader.name)));
-        for (char& c : normalizedMap) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-        const std::string_view mapName(normalizedMap);
+        if (!useMaineGround) {
+            artCopyFileName(OBJ_TYPE_TILE, tileArt, name);
+            for (char& c : name) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        }
         const bool coastal = ::maine::floor_library::coastalMap(mapName);
         int family = ::maine::floor_library::family(name, fid & 0xFFF, indoor, coastal);
         const int gx = squareTile % gSquareGridWidth;
@@ -1776,7 +1795,6 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
             blend = ::maine::floor_library::coastalPavement(blend, mapName, family, fid & 0xFFF, gx, gy, seed);
         }
         const auto authored = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
-        const int tileArt = fid & 0xFFF;
         const bool cropBed = ::maine::coastal_streets::isCropBed(mapName, elev, indoor, tileArt, gx, gy);
         yorkTerrain = !indoor && (mapName == "y1vill.map" || mapName == "y1vill")
             && (tileArt == 2289 || tileArt == 18) && authored.first >= 0 && authored.first < 600;
@@ -1845,9 +1863,12 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         if (replaced) {
             replacementBlend = blend;
             floorPixels = replacement;
+        } else if (useMaineGround) {
+            return;
         }
     }
 
+drawFloor:
     if (left < x) {
         v79 = 0;
         int v12 = left + width;
@@ -1895,7 +1916,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         }
 
         if (v23 == 9) {
-            unsigned char* buf = floorPixels;
+            const unsigned char* buf = floorPixels;
             _dark_trans_buf_to_buf(buf + frameWidth * v78 + v79, v77, v76, frameWidth, gTileWindowBuffer, x, y, gTileWindowPitch, _verticies[0].intensity);
             // Only uniform lighting: retain native gradient lighting otherwise.
             auto& overlay = ::maine::hd_character::overlay;
@@ -2027,7 +2048,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
         }
 
         unsigned char* v66 = gTileWindowBuffer + gTileWindowPitch * y + x;
-        unsigned char* v67 = floorPixels + frameWidth * v78 + v79;
+        const unsigned char* v67 = floorPixels + frameWidth * v78 + v79;
         int* v68 = &(_intensity_map[160 + 80 * v78]) + v79;
         int v86 = frameWidth - v77;
         int v85 = gTileWindowPitch - v77;
@@ -2064,7 +2085,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile)
 
 out:
 
-    artUnlock(cacheEntry);
+    if (art) artUnlock(cacheEntry);
 }
 
 // 0x4B372C

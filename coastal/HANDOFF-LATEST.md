@@ -1,3 +1,9 @@
+## Original cursor and district ground art
+
+The 27 software cursor states now use Maine-drawn pixel shapes with bronze, ivory, iron, and warning-red colors, mapped through the currently loaded palette. The game no longer loads the old interface FRMs for those states. Inventory and world action art still uses its existing specialized paths.
+
+Across the 37 authored exterior surface districts, common road and grass floor IDs 18 and 2289 now use Maine's terrain colors and a projected tile footprint without opening their legacy floor frames. Existing roof, indoor, specialized floor, and map data paths remain in use. The mapper lists and palette still load through the original data paths. Verify cursor alignment, movement targeting, scrolling, and York frontage transitions on Android before expanding the replacement to more assets.
+
 ## Master archive dependency trace
 
 Set `TraceAssetSources=1` in the existing `[Maine]` section of the active `ddraw.ini` before launching. The SDL log records one line per distinct engine file read and source, with tab-separated fields after `MFW asset source`: source kind, archive or loose file path, and requested asset path. Filter for the configured master archive name to build a replacement list. Keep the missing entries separate because optional probes may fail during normal gameplay. This covers reads through the engine file layer. Direct filesystem reads and unvisited gameplay remain outside the trace.
