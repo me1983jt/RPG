@@ -189,7 +189,9 @@ public class ImportActivity extends Activity {
                 for (DocumentFile file : tree.listFiles()) {
                     if (!file.isFile() || file.getName() == null) continue;
                     String name = file.getName().toLowerCase(Locale.ROOT);
-                    if (name.equals("f2_res.dat") && inputs.put(name, file) != null) throw new IOException("Duplicate input: " + name);
+                    for (String optional : MaineData.OPTIONAL_ARCHIVES) if (optional.equals(name)) {
+                        if (inputs.put(name, file) != null) throw new IOException("Duplicate input: " + name);
+                    }
                     for (String required : MaineData.FILES) if (required.equals(name)) {
                         if (inputs.put(name, file) != null) throw new IOException("Duplicate input: " + name);
                     }
@@ -198,7 +200,9 @@ public class ImportActivity extends Activity {
                 stage = File.createTempFile("maine-import-", ".tmp", root);
                 if (!stage.delete() || !stage.mkdir()) throw new IOException("Cannot create import folder.");
                 java.util.List<String> copyNames = new java.util.ArrayList<>(java.util.Arrays.asList(MaineData.FILES));
-                if (inputs.containsKey("f2_res.dat")) copyNames.add("f2_res.dat");
+                for (String optional : MaineData.OPTIONAL_ARCHIVES) {
+                    if (inputs.containsKey(optional)) copyNames.add(optional);
+                }
                 for (String name : copyNames) {
                     try (InputStream in = getContentResolver().openInputStream(inputs.get(name).getUri());
                          FileOutputStream out = new FileOutputStream(new File(stage, name))) {
@@ -216,6 +220,7 @@ public class ImportActivity extends Activity {
                 // Only remove our own staging files, never the active folder or unrelated files.
                 if (stage != null && stage.exists()) {
                     for (String name : MaineData.FILES) new File(stage, name).delete();
+                    for (String name : MaineData.OPTIONAL_ARCHIVES) new File(stage, name).delete();
                     stage.delete();
                 }
             }

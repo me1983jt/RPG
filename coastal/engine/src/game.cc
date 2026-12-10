@@ -1346,6 +1346,12 @@ static int gameDbInit()
     int patch_index;
     char filename[COMPAT_MAX_PATH];
 
+    // The index pack is lowest priority so base data and mods retain their IDs.
+    const char* startupIndexes = "maine-indexes.dat";
+    if (compat_access(startupIndexes, 0) == 0) {
+        dbOpen(startupIndexes, 0, nullptr, 1);
+    }
+
     main_file_name = nullptr;
     patch_file_name = nullptr;
 

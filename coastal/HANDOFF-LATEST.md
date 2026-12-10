@@ -1,3 +1,9 @@
+## Standalone startup index pack
+
+Run `python3 tools/build_startup_indexes.py /path/to/master.dat /path/to/critter.dat /path/to/patch000.dat` from `coastal` to create `maine-indexes.dat`. The tool copies only the startup list entries missing from the Coastal patch, using the source archives in their listed priority order. It preserves each list byte for byte, including blank rows, comments and art aliases, so map and save IDs retain their original positions. It verifies the output before publishing it.
+
+Place the index pack beside the game archives or include it in a fresh Android import. The engine mounts it at lowest priority, followed by the existing archives and overrides. Together with Coastal's three lists, the pack supplies all 18 audited startup indexes. The pack contains no art frames or prototype records. The original archives are still required by current startup and for assets referenced by the indexes.
+
 ## Startup font and palette fallbacks
 
 The native FON and AAF font managers now use bundled DejaVu Sans Condensed bitmap glyphs when their font files are missing. If the default `color.pal` is missing, the engine generates an indexed palette and RGB15 lookup, then rebuilds lighting and blending tables. Indexed legacy art can change color with this fallback. The normal asset paths still take priority when the files are present.
