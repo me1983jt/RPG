@@ -1,3 +1,9 @@
+## Startup font and palette fallbacks
+
+The native FON and AAF font managers now use bundled DejaVu Sans Condensed bitmap glyphs when their font files are missing. If the default `color.pal` is missing, the engine generates an indexed palette and RGB15 lookup, then rebuilds lighting and blending tables. Indexed legacy art can change color with this fallback. The normal asset paths still take priority when the files are present.
+
+Run `python3 tests/audit_bootstrap_indexes.py` from `coastal` to list the startup indexes still supplied externally. The current patch includes the item, critter and script indexes. It supplies none of the eleven art lists or four remaining prototype lists. Keep entry order and numeric IDs stable when building replacements. The fallback font and palette do not make the current APK boot without the original archives.
+
 ## Android direct touch
 
 Android starts with the software pointer suppressed. Finger taps are delivered at their logical viewport coordinates through the existing window buttons, and a physical mouse restores the cursor. World taps walk or interact with the item, character or usable scenery under the finger. A hold over an object opens the existing context menu, with slide and release to choose. Map drags move the camera in native scroll increments; drags elsewhere feed wheel-aware lists. During combat, choose attack mode with the equipment control, tap a target, then tap the equipment control to confirm. Target selection shows the AP cost and expires after ten seconds. The combat engine still checks range, ammo and available AP.

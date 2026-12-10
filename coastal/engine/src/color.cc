@@ -7,6 +7,7 @@
 
 #include "db.h"
 #include "memory.h"
+#include "maine/fallback-palette.h"
 #include "svga.h"
 
 namespace fallout {
@@ -293,14 +294,28 @@ static void _setMixTableColor(int a1)
 // 0x4C78E4
 bool colorPaletteLoad(const char* path)
 {
+    const bool defaultPalette = compat_stricmp(path, "color.pal") == 0;
     if (gColorFileNameMangler != nullptr) {
         path = gColorFileNameMangler(path);
     }
 
     File* stream = fileOpen(path, "rb");
     if (stream == nullptr) {
-        _errorStr = _aColor_cColorTa;
-        return false;
+        if (!defaultPalette) {
+            _errorStr = _aColor_cColorTa;
+            return false;
+        }
+        static const auto fallback = maine::makeFallbackPalette();
+        memcpy(_cmap, fallback.colors.data(), fallback.colors.size());
+        memcpy(_colorTable, fallback.lookup.data(), fallback.lookup.size());
+        memset(_mappedColor, 0, sizeof(_mappedColor));
+        memset(_mappedColor, 1, maine::FallbackPalette::colorLimit);
+        _setIntensityTables();
+        for (int index = 0; index < 256; ++index) {
+            _setMixTableColor(index);
+        }
+        _rebuildColorBlendTables();
+        return true;
     }
 
     for (int index = 0; index < 256; index++) {

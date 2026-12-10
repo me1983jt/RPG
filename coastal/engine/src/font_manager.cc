@@ -6,6 +6,7 @@
 #include "color.h"
 #include "db.h"
 #include "memory_manager.h"
+#include "maine/fallback-font.h"
 
 // The maximum number of interface fonts.
 #define INTERFACE_FONT_MAX (16)
@@ -113,6 +114,35 @@ void interfaceFontsExit()
     }
 }
 
+static int interfaceFontLoadFallback(InterfaceFontDescriptor& font)
+{
+    constexpr int height = maine::fallbackFontHeight;
+    int size = 0;
+    for (const auto& glyph : maine::fallbackGlyphs) {
+        size += glyph.width * height;
+    }
+    font.data = static_cast<unsigned char*>(internal_malloc_safe(size, __FILE__, __LINE__));
+    if (!font.data) {
+        return -1;
+    }
+
+    font.maxHeight = height;
+    font.letterSpacing = 1;
+    font.wordSpacing = maine::fallbackGlyphs[' '].width;
+    font.lineSpacing = 1;
+    int offset = 0;
+    for (int index = 0; index < 256; ++index) {
+        const auto& source = maine::fallbackGlyphs[index];
+        font.glyphs[index] = {source.width, height, offset};
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < source.width; ++x) {
+                font.data[offset++] = (source.rows[y] & (1u << x)) ? 7 : 0;
+            }
+        }
+    }
+    return 0;
+}
+
 // 0x441D20
 static int interfaceFontLoad(int font_index)
 {
@@ -123,7 +153,7 @@ static int interfaceFontLoad(int font_index)
 
     File* stream = fileOpen(path, "rb");
     if (stream == nullptr) {
-        return -1;
+        return interfaceFontLoadFallback(*fontDescriptor);
     }
 
     int fileSize = fileGetSize(stream);

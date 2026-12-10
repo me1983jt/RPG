@@ -6,6 +6,7 @@
 #include "color.h"
 #include "db.h"
 #include "memory.h"
+#include "maine/fallback-font.h"
 #include "platform_compat.h"
 
 namespace fallout {
@@ -146,6 +147,44 @@ void textFontsExit()
     }
 }
 
+static int textFontLoadFallback(TextFontDescriptor& font)
+{
+    constexpr int glyphCount = 256;
+    constexpr int height = maine::fallbackFontHeight;
+    int size = 0;
+    for (const auto& glyph : maine::fallbackGlyphs) {
+        size += ((glyph.width + 7) / 8) * height;
+    }
+    font.glyphs = static_cast<TextFontGlyph*>(internal_malloc(glyphCount * sizeof(TextFontGlyph)));
+    font.data = static_cast<unsigned char*>(internal_malloc(size));
+    if (!font.glyphs || !font.data) {
+        if (font.glyphs) internal_free(font.glyphs);
+        if (font.data) internal_free(font.data);
+        font = {};
+        return -1;
+    }
+
+    font.glyphCount = glyphCount;
+    font.lineHeight = height;
+    font.letterSpacing = 1;
+    memset(font.data, 0, size);
+    int offset = 0;
+    for (int index = 0; index < glyphCount; ++index) {
+        const auto& source = maine::fallbackGlyphs[index];
+        const int stride = (source.width + 7) / 8;
+        font.glyphs[index] = {source.width, offset};
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < source.width; ++x) {
+                if (source.rows[y] & (1u << x)) {
+                    font.data[offset + y * stride + x / 8] |= 0x80 >> (x % 8);
+                }
+            }
+        }
+        offset += stride * height;
+    }
+    return 0;
+}
+
 // 0x4D55FC
 int textFontLoad(int font)
 {
@@ -163,7 +202,7 @@ int textFontLoad(int font)
     File* stream = fileOpen(path, "rb");
     int dataSize;
     if (stream == nullptr) {
-        goto out;
+        return textFontLoadFallback(*textFontDescriptor);
     }
 
     // NOTE: Original code reads entire descriptor in one go. This does not work
