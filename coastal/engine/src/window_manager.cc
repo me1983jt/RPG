@@ -944,7 +944,7 @@ void _GNW_win_refresh(Window* window, Rect* rect, unsigned char* a3)
                 v23 = v24;
             }
 
-            if (!_doing_refresh_all && a3 == nullptr && cursorIsHidden() == 0) {
+            if (!_doing_refresh_all && a3 == nullptr && mouseCursorIsDrawn()) {
                 if (_mouse_in(rect->left, rect->top, rect->right, rect->bottom)) {
                     mouseShowCursor();
                 }
@@ -985,7 +985,7 @@ void _win_clip(Window* window, RectListNode** rectListNodePtr, unsigned char* a3
     }
 
     if (a3 == _screen_buffer || a3 == nullptr) {
-        if (cursorIsHidden() == 0) {
+        if (mouseCursorIsDrawn()) {
             Rect rect;
             mouseGetRect(&rect);
             _rect_clip_list(rectListNodePtr, &rect);
@@ -1099,7 +1099,7 @@ void _refresh_all(Rect* rect, unsigned char* a2)
     _doing_refresh_all = 0;
 
     if (a2 == nullptr) {
-        if (!cursorIsHidden()) {
+        if (mouseCursorIsDrawn()) {
             if (_mouse_in(rect->left, rect->top, rect->right, rect->bottom)) {
                 mouseShowCursor();
             }

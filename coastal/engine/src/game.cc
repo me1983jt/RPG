@@ -499,7 +499,7 @@ int gameHandleKey(int eventCode, bool isInCombatMode)
     }
 
     if (eventCode == -1) {
-        if ((mouseGetEvent() & MOUSE_EVENT_WHEEL) != 0) {
+        if (!mouseIsDirectTouch() && (mouseGetEvent() & MOUSE_EVENT_WHEEL) != 0) {
             int wheelX;
             int wheelY;
             mouseGetWheel(&wheelX, &wheelY);
@@ -566,7 +566,7 @@ int gameHandleKey(int eventCode, bool isInCombatMode)
         interfaceOpenCompanionInventory(eventCode - kMaineFirstCompanionInventoryEvent);
         break;
     case -20:
-        if (interfaceBarEnabled()) {
+        if (interfaceBarEnabled() && !gameMouseConfirmTouchAttack()) {
             _intface_use_item();
         }
         break;

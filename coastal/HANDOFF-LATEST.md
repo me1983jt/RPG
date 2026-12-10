@@ -1,3 +1,9 @@
+## Android direct touch
+
+Android starts with the software pointer suppressed. Finger taps are delivered at their logical viewport coordinates through the existing window buttons, and a physical mouse restores the cursor. World taps walk or interact with the item, character or usable scenery under the finger. A hold over an object opens the existing context menu, with slide and release to choose. Map drags move the camera in native scroll increments; drags elsewhere feed wheel-aware lists. During combat, choose attack mode with the equipment control, tap a target, then tap the equipment control to confirm. Target selection shows the AP cost and expires after ten seconds. The combat engine still checks range, ammo and available AP.
+
+Host gesture smoke coverage checks exact tap coordinates, clamped viewport edge rejection, pan origin, and release/cancel handling. Android playtesting should cover Begin Journey, York walking and conversation, backpack scrolling and item drag, and touch combat selection and confirmation.
+
 ## Original cursor and district ground art
 
 The 27 software cursor states now use Maine-drawn pixel shapes with bronze, ivory, iron, and warning-red colors, mapped through the currently loaded palette. The game no longer loads the old interface FRMs for those states. Inventory and world action art still uses its existing specialized paths.

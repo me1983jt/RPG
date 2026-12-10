@@ -3,10 +3,13 @@
 #include "color.h"
 #include "dinput.h"
 #include "input.h"
+#include "game_mouse.h"
+#include "map.h"
 #include "kb.h"
 #include "memory.h"
 #include "svga.h"
 #include "touch.h"
+#include "window_manager.h"
 
 namespace fallout {
 
@@ -58,6 +61,7 @@ static int last_buttons = 0;
 
 // 0x6AC790
 static bool gCursorIsHidden;
+static bool directTouch;
 
 // 0x6AC794
 static int _raw_x;
@@ -129,6 +133,9 @@ int mouseInit()
     _mouse_disabled = 0;
 
     gCursorIsHidden = true;
+#if defined(__ANDROID__)
+    directTouch = true;
+#endif
 
     mousePrepareDefaultCursor();
 
@@ -291,6 +298,12 @@ void mouseShowCursor()
     unsigned char v6;
     int v3;
 
+    if (directTouch) {
+        if (gMouseInitialized) {
+            gCursorIsHidden = false;
+        }
+        return;
+    }
     v2 = gMouseCursorData;
     if (gMouseInitialized) {
         if (!_mouse_blit_trans || !gCursorIsHidden) {
@@ -390,6 +403,54 @@ void _mouse_info()
 
     Gesture gesture;
     if (touch_get_gesture(&gesture)) {
+#if defined(__ANDROID__)
+        if (!directTouch) {
+            Rect oldCursor;
+            mouseGetRect(&oldCursor);
+            directTouch = true;
+            windowRefreshAll(&oldCursor);
+        }
+
+        if (gesture.type == kPan) {
+            static int anchorX;
+            static int anchorY;
+            static bool worldPan;
+            if (gesture.state == kBegan) {
+                anchorX = gesture.startX;
+                anchorY = gesture.startY;
+                worldPan = gesture.numberOfTouches == 1 && gIsoWindow > 0
+                    && windowGetVisibleAtPoint(anchorX, anchorY) == gIsoWindow
+                    && gmouse_scrolling_is_enabled();
+            }
+            if (gesture.state == kEnded) {
+                _mouse_simulate_input(0, 0, 0);
+                return;
+            }
+            if (gesture.numberOfTouches == 1 || gesture.numberOfTouches == 2) {
+                if (worldPan) {
+                    const int dx = (anchorX - gesture.x) / 32;
+                    const int dy = (anchorY - gesture.y) / 24;
+                    if ((dx || dy) && mapScroll(dx, dy) != -2) {
+                        anchorX -= dx * 32;
+                        anchorY -= dy * 24;
+                    }
+                    _mouse_simulate_input(0, 0, 0);
+                } else {
+                    int x, y;
+                    mouseGetPosition(&x, &y);
+                    _mouse_simulate_input(gesture.x - x, gesture.y - y, 0);
+                    gMouseWheelX = 0;
+                    gMouseWheelY = (gesture.y - anchorY) / 20;
+                    if (gMouseWheelY != 0) {
+                        anchorY += gMouseWheelY * 20;
+                        gMouseEvent |= MOUSE_EVENT_WHEEL;
+                        _raw_buttons |= MOUSE_EVENT_WHEEL;
+                    }
+                }
+            }
+            return;
+        }
+#endif
         static int prevx;
         static int prevy;
 
@@ -458,8 +519,8 @@ void _mouse_info()
     int y;
     int buttons = 0;
 
-    MouseData mouseData;
-    if (mouseDeviceGetData(&mouseData)) {
+    MouseData mouseData{};
+    if (!directTouch && mouseDeviceGetData(&mouseData)) {
         x = mouseData.x;
         y = mouseData.y;
 
@@ -662,6 +723,26 @@ int mouseGetEvent()
 bool cursorIsHidden()
 {
     return gCursorIsHidden;
+}
+
+bool mouseCursorIsDrawn()
+{
+    return !gCursorIsHidden && !directTouch;
+}
+
+bool mouseIsDirectTouch()
+{
+    return directTouch;
+}
+
+void mouseUsePhysicalInput()
+{
+    if (directTouch) {
+        directTouch = false;
+        if (!gCursorIsHidden) {
+            mouseShowCursor();
+        }
+    }
 }
 
 // 0x4CAB5C

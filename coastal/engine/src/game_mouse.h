@@ -84,6 +84,7 @@ bool gmouse_scrolling_is_enabled();
 int _gmouse_is_scrolling();
 void gameMouseRefresh();
 void _gmouse_handle_event(int mouseX, int mouseY, int mouseState);
+bool gameMouseConfirmTouchAttack();
 int gameMouseSetCursor(int cursor);
 int gameMouseGetCursor();
 void gmouse_set_mapper_mode(int mode);

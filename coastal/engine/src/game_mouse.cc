@@ -12,6 +12,7 @@
 #include "color.h"
 #include "combat.h"
 #include "critter.h"
+#include "display_monitor.h"
 #include "draw.h"
 #include "game.h"
 #include "game_sound.h"
@@ -20,6 +21,7 @@
 #include "item.h"
 #include "kb.h"
 #include "maine/cursor-art.h"
+#include "map.h"
 #include "mouse.h"
 #include "object.h"
 #include "proto.h"
@@ -204,6 +206,11 @@ static int _gmouse_3d_modes_enabled = 1;
 
 // 0x518D38
 static int gGameMouseMode = GAME_MOUSE_MODE_MOVE;
+static Object* touchTarget = nullptr;
+static int touchTargetId = -1;
+static int touchTargetMap = -1;
+static int touchTargetElevation = -1;
+static unsigned touchTargetSelectedAt = 0;
 
 // 0x518D3C
 static int gGameMouseModeFrmIds[GAME_MOUSE_MODE_COUNT] = {
@@ -316,6 +323,7 @@ int gameMouseInit()
 // 0x44B2E8
 int gameMouseReset()
 {
+    touchTarget = nullptr;
     if (!gGameMouseInitialized) {
         return -1;
     }
@@ -837,6 +845,22 @@ void gameMouseRefresh()
     }
 }
 
+bool gameMouseConfirmTouchAttack()
+{
+    if (!mouseIsDirectTouch() || !isInCombat()
+        || gGameMouseMode != GAME_MOUSE_MODE_CROSSHAIR || !touchTarget) {
+        return false;
+    }
+    Object* selected = touchTarget;
+    touchTarget = nullptr;
+    if (touchTargetMap == mapGetCurrentMap() && touchTargetElevation == gElevation
+        && getTicksSince(touchTargetSelectedAt) < 10000
+        && objectFindById(touchTargetId) == selected) {
+        _combat_attack_this(selected);
+    }
+    return true;
+}
+
 // 0x44BFA8
 void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
 {
@@ -869,8 +893,15 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
         return;
     }
 
+    const bool touchExplore = mouseIsDirectTouch() && !isInCombat()
+        && gGameMouseMode == GAME_MOUSE_MODE_MOVE;
     if ((mouseState & MOUSE_EVENT_LEFT_BUTTON_UP) != 0) {
-        if (gGameMouseMode == GAME_MOUSE_MODE_MOVE) {
+        Object* touchObject = touchExplore ? gameMouseGetObjectUnderCursor(-1, true, gElevation) : nullptr;
+        const bool touchInteract = touchObject && touchObject != gDude
+            && (FID_TYPE(touchObject->fid) == OBJ_TYPE_ITEM || FID_TYPE(touchObject->fid) == OBJ_TYPE_CRITTER
+                || (FID_TYPE(touchObject->fid) == OBJ_TYPE_SCENERY && _obj_action_can_use(touchObject)));
+
+        if (gGameMouseMode == GAME_MOUSE_MODE_MOVE && !touchInteract) {
             int actionPoints;
             if (isInCombat()) {
                 actionPoints = _combat_free_move + gDude->data.critter.combat.ap;
@@ -894,8 +925,8 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
             return;
         }
 
-        if (gGameMouseMode == GAME_MOUSE_MODE_ARROW) {
-            Object* targetObj = gameMouseGetObjectUnderCursor(-1, true, gElevation);
+        if (gGameMouseMode == GAME_MOUSE_MODE_ARROW || touchInteract) {
+            Object* targetObj = touchInteract ? touchObject : gameMouseGetObjectUnderCursor(-1, true, gElevation);
             if (targetObj != nullptr) {
                 switch (FID_TYPE(targetObj->fid)) {
                 case OBJ_TYPE_ITEM:
@@ -946,13 +977,34 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
             Object* targetObj = gameMouseGetObjectUnderCursor(OBJ_TYPE_CRITTER, false, gElevation);
             if (targetObj == nullptr) {
                 targetObj = gameMouseGetObjectUnderCursor(-1, false, gElevation);
-                if (!objectIsDoor(targetObj)) {
+                if (!targetObj || !objectIsDoor(targetObj)) {
                     targetObj = nullptr;
                 }
             }
 
+            if (mouseIsDirectTouch()) {
+                touchTarget = targetObj;
+                if (targetObj) {
+                    touchTargetId = targetObj->id;
+                    touchTargetMap = mapGetCurrentMap();
+                    touchTargetElevation = gElevation;
+                    touchTargetSelectedAt = getTicks();
+                    char message[80];
+                    int hitMode;
+                    bool aiming;
+                    if (interfaceGetCurrentHitMode(&hitMode, &aiming) == 0) {
+                        snprintf(message, sizeof(message), "Target selected (%d AP). Tap the equipped attack to confirm.",
+                            weaponGetActionPointCost(gDude, hitMode, aiming));
+                    } else {
+                        snprintf(message, sizeof(message), "Target selected. Tap the equipped attack to confirm.");
+                    }
+                    displayMonitorAddMessage(message);
+                }
+            }
             if (targetObj != nullptr) {
-                _combat_attack_this(targetObj);
+                if (!mouseIsDirectTouch()) {
+                    _combat_attack_this(targetObj);
+                }
                 _gmouse_3d_hover_test = true;
                 gGameMouseLastY = mouseY;
                 gGameMouseLastX = mouseX;
@@ -1009,7 +1061,7 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
         }
     }
 
-    if ((mouseState & MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT) == MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT && gGameMouseMode == GAME_MOUSE_MODE_ARROW) {
+    if ((mouseState & MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT) == MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT && (gGameMouseMode == GAME_MOUSE_MODE_ARROW || touchExplore)) {
         Object* targetObj = gameMouseGetObjectUnderCursor(-1, true, gElevation);
         if (targetObj != nullptr) {
             int actionMenuItemsCount = 0;
@@ -1329,6 +1381,7 @@ void gameMouseSetMode(int mode)
     }
 
     gGameMouseMode = mode;
+    touchTarget = nullptr;
     _gmouse_3d_hover_test = false;
     _gmouse_3d_last_move_time = getTicks();
 
@@ -2265,7 +2318,7 @@ int _gmouse_3d_move_to(int x, int y, int elevation, Rect* rect)
 // 0x44E42C
 int gameMouseHandleScrolling(int x, int y, int cursor)
 {
-    if (!_gmouse_scrolling_enabled) {
+    if (!_gmouse_scrolling_enabled || mouseIsDirectTouch()) {
         return -1;
     }
 

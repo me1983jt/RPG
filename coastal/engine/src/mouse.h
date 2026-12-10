@@ -45,6 +45,9 @@ void mouseGetPosition(int* out_x, int* out_y);
 void _mouse_set_position(int x, int y);
 int mouseGetEvent();
 bool cursorIsHidden();
+bool mouseCursorIsDrawn();
+bool mouseIsDirectTouch();
+void mouseUsePhysicalInput();
 void _mouse_get_raw_state(int* out_x, int* out_y, int* out_buttons);
 void mouseSetSensitivity(double value);
 

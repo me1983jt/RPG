@@ -915,7 +915,16 @@ void _GNW95_process_message()
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
         case SDL_MOUSEWHEEL:
-            handleMouseEvent(&e);
+            {
+                const Uint32 device = e.type == SDL_MOUSEMOTION ? e.motion.which
+                    : e.type == SDL_MOUSEWHEEL ? e.wheel.which : e.button.which;
+                if (device != SDL_TOUCH_MOUSEID) {
+                    if (e.type != SDL_MOUSEMOTION || e.motion.xrel != 0 || e.motion.yrel != 0) {
+                        mouseUsePhysicalInput();
+                    }
+                    handleMouseEvent(&e);
+                }
+            }
             break;
         case SDL_FINGERDOWN:
             touch_handle_start(&(e.tfinger));
@@ -948,6 +957,7 @@ void _GNW95_process_message()
                 audioEngineResume();
                 break;
             case SDL_WINDOWEVENT_FOCUS_LOST:
+                touch_cancel();
                 gProgramIsActive = false;
                 audioEnginePause();
                 break;

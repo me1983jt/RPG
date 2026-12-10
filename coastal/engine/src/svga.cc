@@ -548,7 +548,7 @@ static void renderTrueColorWorld(const int* owners) {
     if (!allowWorldArtwork || !gSdlSurface || (o.cells.empty() && o.terrain.empty()) || SDL_MUSTLOCK(gSdlSurface)) return;
     Window* map=windowGetWindow(gIsoWindow);
     if (!map || map->buffer!=o.buffer || (map->flags & WINDOW_HIDDEN) || map->rect.left!=0 || map->rect.top!=0) return;
-    Rect mouse;mouseGetRect(&mouse);bool showMouse=!cursorIsHidden();
+    Rect mouse;mouseGetRect(&mouse);bool showMouse=mouseCursorIsDrawn();
     const auto* pal=gSdlSurface->format->palette;if(!pal||pal->ncolors<256)return;
     const auto* screen=static_cast<const unsigned char*>(gSdlSurface->pixels);
     int brightest=0, reference=0;
@@ -693,7 +693,7 @@ static void renderHdWindows(const int* owners) {
         const int after = current.r + current.g + current.b;
         paletteFade[k] = before ? std::clamp(after * 256 / before, 0, 256) : blackFade;
     }
-    const bool showCursor = !cursorIsHidden();
+    const bool showCursor = mouseCursorIsDrawn();
     for (const auto& entry : ::maine::hd_ui::layers) {
         int owner=entry.first; const auto& layer=entry.second;
         Window* win=windowGetWindow(owner);

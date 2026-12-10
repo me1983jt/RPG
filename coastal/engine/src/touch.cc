@@ -97,6 +97,12 @@ static TouchLocation touch_get_current_location_centroid(int* indexes, int lengt
 
 void touch_handle_start(SDL_TouchFingerEvent* event)
 {
+#if defined(__ANDROID__)
+    // SDL already converts to logical viewport coordinates and clamps bars to its edge.
+    if (!(event->x > 0.0f && event->x < 1.0f && event->y > 0.0f && event->y < 1.0f)) {
+        return;
+    }
+#endif
     // On iOS `fingerId` is an address of underlying `UITouch` object. When
     // `touchesBegan` is called this object might be reused, but with
     // incresed `tapCount` (which is ignored in this implementation).
@@ -275,6 +281,8 @@ void touch_process_gesture()
             // Disambiguate between pan and long press.
             if (abs(currentCentroid.x - startCentroid.x) >= PAN_MINIMUM_MOVEMENT
                 || abs(currentCentroid.y - startCentroid.y) >= PAN_MINIMUM_MOVEMENT) {
+                currentGesture.startX = startCentroid.x;
+                currentGesture.startY = startCentroid.y;
                 currentGesture.type = kPan;
                 currentGesture.state = kBegan;
                 currentGesture.numberOfTouches = activeCount;
@@ -291,6 +299,19 @@ void touch_process_gesture()
             }
         }
     }
+}
+
+void touch_cancel()
+{
+    for (auto& touch : touches) {
+        touch.used = false;
+    }
+    gestureEventsQueue = {};
+    if (currentGesture.type == kLongPress && currentGesture.state != kEnded) {
+        currentGesture.state = kEnded;
+        gestureEventsQueue.push(currentGesture);
+    }
+    currentGesture = {};
 }
 
 bool touch_get_gesture(Gesture* gesture)

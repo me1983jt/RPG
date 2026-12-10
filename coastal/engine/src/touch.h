@@ -25,12 +25,15 @@ struct Gesture {
     int numberOfTouches;
     int x;
     int y;
+    int startX;
+    int startY;
 };
 
 void touch_handle_start(SDL_TouchFingerEvent* event);
 void touch_handle_move(SDL_TouchFingerEvent* event);
 void touch_handle_end(SDL_TouchFingerEvent* event);
 void touch_process_gesture();
+void touch_cancel();
 bool touch_get_gesture(Gesture* gesture);
 
 } // namespace fallout
