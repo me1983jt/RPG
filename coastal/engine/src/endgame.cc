@@ -1008,7 +1008,8 @@ int endgameDeathEndingInit()
 
     stream = fileOpen("data\\enddeath.txt", "rt");
     if (stream == nullptr) {
-        return -1;
+        gEndgameDeathEndingFileName[0] = '\0';
+        return 0;
     }
 
     while (fileReadString(str, 256, stream)) {
@@ -1118,7 +1119,6 @@ int endgameDeathEndingExit()
 void endgameSetupDeathEnding(int reason)
 {
     if (!gEndgameDeathEndingsLength) {
-        debugPrint("\nError: endgameSetupDeathEnding: No endgame death info!");
         return;
     }
 
@@ -1220,8 +1220,7 @@ static int endgameDeathEndingValidate(int* percentage)
 char* endgameDeathEndingGetFileName()
 {
     if (gEndgameDeathEndingsLength == 0) {
-        debugPrint("\nError: endgameSetupDeathEnding: No endgame death info!");
-        strcpy(gEndgameDeathEndingFileName, "narrator\\nar_4");
+        return gEndgameDeathEndingFileName;
     }
 
     debugPrint("\nendgameSetupDeathEnding: Death Filename: %s", gEndgameDeathEndingFileName);

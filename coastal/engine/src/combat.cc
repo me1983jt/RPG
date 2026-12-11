@@ -23,6 +23,7 @@
 #include "item.h"
 #include "kb.h"
 #include "loadsave.h"
+#include "maine/combat-text.h"
 #include "map.h"
 #include "memory.h"
 #include "message.h"
@@ -125,7 +126,7 @@ static void combatCopyDamageAmountDescription(char* dest, size_t size, Object* c
 static void combatAddDamageFlagsDescription(char* a1, int flags, Object* a3);
 static void _combat_standup(Object* a1);
 static void _print_tohit(unsigned char* dest, int dest_pitch, int a3);
-static char* hitLocationGetName(Object* critter, int hitLocation);
+static const char* hitLocationGetName(Object* critter, int hitLocation);
 static void _draw_loc_off(int a1, int a2);
 static void _draw_loc_on_(int a1, int a2);
 static void _draw_loc_(int eventCode, int color);
@@ -1913,6 +1914,7 @@ static Attack _main_ctd;
 //
 // 0x56D368
 static MessageList gCombatMessageList;
+static bool gFallbackCombatText;
 
 // 0x56D370
 static Object* gCalledShotCritter;
@@ -1987,6 +1989,25 @@ static int gDamageCalculationType;
 static bool gBonusHthDamageFix;
 static bool gDisplayBonusDamage;
 
+static bool loadDefaultCombatMessages()
+{
+    constexpr const char* messages[]{
+        "This attack needs %d AP.",
+        "No ammunition left.",
+        "The target is beyond reach.",
+        "There are still enemies in the fight.",
+        "Something blocks your line of attack.",
+        "Your injured arms prevent you from using this weapon.",
+        "This weapon needs two usable arms.",
+        "You lack the strength to handle this weapon well.",
+        " and ",
+    };
+    for (int id = 0; id < static_cast<int>(sizeof(messages) / sizeof(messages[0])); ++id) {
+        if (!messageListAddText(&gCombatMessageList, 100 + id, messages[id])) return false;
+    }
+    return true;
+}
+
 // combat_init
 // 0x420CC0
 int combatInit()
@@ -2021,8 +2042,13 @@ int combatInit()
 
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "combat.msg");
 
-    if (!messageListLoad(&gCombatMessageList, path)) {
-        return -1;
+    gFallbackCombatText = !messageListLoad(&gCombatMessageList, path);
+    if (gFallbackCombatText) {
+        messageListFree(&gCombatMessageList);
+        if (!loadDefaultCombatMessages()) {
+            messageListFree(&gCombatMessageList);
+            return -1;
+        }
     }
 
     messageListRepositorySetStandardMessageList(STANDARD_MESSAGE_LIST_COMBAT, &gCombatMessageList);
@@ -4882,6 +4908,45 @@ static void _damage_object(Object* a1, int damage, bool animated, int a4, Object
     }
 }
 
+static const char* fallbackCombatName(Object* object)
+{
+    const char* name = object == gDude ? "You" : objectGetName(object);
+    return name != nullptr && *name != '\0' ? name : "Unknown";
+}
+
+static void displayFallbackCombatDamage(Object* target, int damage, int flags, int location, bool critical)
+{
+    if (target == nullptr || (FID_TYPE(target->fid) == OBJ_TYPE_CRITTER
+            && (target->data.critter.combat.results & DAM_DEAD) != 0)) return;
+    char text[160];
+    maine::formatFallbackCombatDamage(text, sizeof(text), fallbackCombatName(target),
+        damage, flags, location, critical);
+    displayMonitorAddMessage(text);
+}
+
+static void displayFallbackAttack(Attack* attack)
+{
+    const bool hit = (attack->attackerFlags & DAM_HIT) != 0;
+    const bool critical = (attack->attackerFlags & DAM_CRITICAL) != 0;
+    if (hit) {
+        displayFallbackCombatDamage(attack->defender, attack->defenderDamage,
+            attack->defenderFlags, attack->defenderHitLocation, critical);
+    } else if (attack->attacker) {
+        char text[160];
+        snprintf(text, sizeof(text), "%s: %s.", fallbackCombatName(attack->attacker),
+            critical ? "critical miss" : "miss");
+        displayMonitorAddMessage(text);
+    }
+    if (attack->attackerDamage > 0 || (attack->attackerFlags & DAM_CRIP) != 0) {
+        displayFallbackCombatDamage(attack->attacker, attack->attackerDamage,
+            attack->attackerFlags, HIT_LOCATION_UNCALLED, false);
+    }
+    for (int index = 0; index < attack->extrasLength; ++index) {
+        displayFallbackCombatDamage(attack->extras[index], attack->extrasDamage[index],
+            attack->extrasFlags[index], HIT_LOCATION_UNCALLED, false);
+    }
+}
+
 // Print attack description to monitor.
 //
 // 0x425170
@@ -4906,6 +4971,11 @@ void _combat_display(Attack* attack)
                 }
             }
         }
+    }
+
+    if (gFallbackCombatText) {
+        displayFallbackAttack(attack);
+        return;
     }
 
     Object* mainCritter;
@@ -5434,8 +5504,11 @@ static void _print_tohit(unsigned char* dest, int destPitch, int accuracy)
 }
 
 // 0x42612C
-static char* hitLocationGetName(Object* critter, int hitLocation)
+static const char* hitLocationGetName(Object* critter, int hitLocation)
 {
+    if (gFallbackCombatText) {
+        return maine::fallbackHitLocation(hitLocation);
+    }
     MessageListItem messageListItem;
     messageListItem.num = 1000 + 10 * _art_alias_num(critter->fid & 0xFFF) + hitLocation;
     if (messageListGetItem(&gCombatMessageList, &messageListItem)) {
@@ -5463,11 +5536,11 @@ static void _draw_loc_(int eventCode, int color)
     color |= 0x3000000;
 
     if (eventCode >= 4) {
-        char* name = hitLocationGetName(gCalledShotCritter, _hit_loc_right[eventCode - 4]);
+        const char* name = hitLocationGetName(gCalledShotCritter, _hit_loc_right[eventCode - 4]);
         int width = fontGetStringWidth(name);
         windowDrawText(gCalledShotWindow, name, 0, 431 - width, _call_ty[eventCode - 4] - 86, color);
     } else {
-        char* name = hitLocationGetName(gCalledShotCritter, _hit_loc_left[eventCode]);
+        const char* name = hitLocationGetName(gCalledShotCritter, _hit_loc_left[eventCode]);
         windowDrawText(gCalledShotWindow, name, 0, 74, _call_ty[eventCode] - 86, color);
     }
 }

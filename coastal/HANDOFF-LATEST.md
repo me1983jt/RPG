@@ -1,3 +1,11 @@
+## Archive-absent combat, death notice, and main menu
+
+If `combat.msg` is absent, the engine uses original combat notices, readable target locations, and a typed formatter for hits, misses, damage, and major conditions. Normal localized combat text still takes priority. The fallback uses concise hit summaries in place of individual critical-hit descriptions. The portable test covers literal percent characters in actor names and bounded output.
+
+Missing `enddeath.txt` no longer blocks startup. If the death art or narration configuration is absent, the regular death-screen window shows a Maine notice and returns to the menu on input or timeout. The original ending still runs when its configuration and art are available.
+
+With `master.dat` physically absent, the Linux smoke initialized the game and main menu, then attempted to enter York. The Coastal map opened, but object loading stopped on `proto/scenery/00000317.pro` (tree art ID 262). Next, supply York's referenced scenery and wall prototype records while preserving their collision and object behavior. No archive-absent combat, death, or playable York session has been verified.
+
 ## Built-in perk, prototype, and atlas startup data
 
 When the original tables are missing, the engine now supplies a text label for every perk ID, authored descriptions for selected perks and level/rank summaries for the rest, prototype category labels, and the three script diagnostic messages. Game rules and installed localized tables keep their existing paths. The archive-absent world map now builds its 20 slots from the existing Maine atlas data. This fallback uses two terrain speeds, no legacy random encounters, and no legacy high-detail tile lookup.

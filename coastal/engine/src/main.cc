@@ -387,6 +387,32 @@ static void mainLoop()
     }
 }
 
+static void showMaineDeathNotice(int window)
+{
+    constexpr char title[] = "Your journey has ended";
+    const int width = windowGetWidth(window);
+    const int height = windowGetHeight(window);
+    const int bronze = _colorTable[(22 << 10) | (14 << 5) | 8];
+    const int background = _colorTable[(5 << 10) | (5 << 5) | 4];
+    windowFill(window, 0, 0, width, height, bronze);
+    windowFill(window, 3, 3, width - 6, height - 6, background);
+    const int textWidth = fontGetStringWidth(title);
+    windowDrawText(window, title, 0, (width - textWidth) / 2,
+        (height - fontGetLineHeight()) / 2, _colorTable[32767]);
+    keyboardReset();
+    inputEventQueueReset();
+    windowRefresh(window);
+    paletteFadeTo(_cmap);
+    const unsigned int started = getTicks();
+    while (getTicksSince(started) < 3000) {
+        sharedFpsLimiter.mark();
+        if (inputGetInput() != -1) break;
+        renderPresent();
+        sharedFpsLimiter.throttle();
+    }
+    paletteFadeTo(gPaletteBlack);
+}
+
 // 0x48118C
 static void showDeath()
 {
@@ -414,10 +440,12 @@ static void showDeath()
                 break;
             }
 
+            const char* deathFileName = endgameDeathEndingGetFileName();
             // DEATH.FRM
             FrmImage backgroundFrmImage;
             int fid = buildFid(OBJ_TYPE_INTERFACE, 309, 0, 0, 0);
-            if (!backgroundFrmImage.lock(fid)) {
+            if (*deathFileName == '\0' || !backgroundFrmImage.lock(fid)) {
+                showMaineDeathNotice(win);
                 break;
             }
 
@@ -435,8 +463,6 @@ static void showDeath()
 
             blitBufferToBuffer(backgroundFrmImage.getData(), 640, 480, 640, windowBuffer, 640);
             backgroundFrmImage.unlock();
-
-            const char* deathFileName = endgameDeathEndingGetFileName();
 
             if (settings.preferences.subtitles) {
                 char text[512];
