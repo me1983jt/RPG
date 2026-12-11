@@ -1,3 +1,9 @@
+## York storefront native render smoke
+
+A Linux SDL software-render harness loaded York Village (181), locked all six spruce/storefront frames, and centered the camera on tile 18125 with both standard data and with master.dat physically absent. The latter used the index and prototype packs, critter.dat, patch000.dat, and patch001.dat. The wall runs and jambs drew around the opening, with the existing storefront overlay still visibly painting over the new siding. The roof rendered black, and character colors and UI text showed corruption with the fallback palette.
+
+The door use call returned success in both setups, but the animated door changed state from closed to open only with standard data. The trace identifies the missing wdoor3.frm (seven frames, 9 FPS, shared +7/+12 offsets) and door sound SODOORSC.ACM. Missing tile requests include grof025.frm, grof026.frm and grof033.frm (all 80×36). The run logged 71 unique missing art paths, including requests satisfied by built-in fallbacks. Replace the actual door animation and roof tile pieces next and rerun the state-change and render checks. Android remains untested.
+
 ## Approved York spruce and General Store frame set
 
 The approved York sheet now supplies the spruce, wide and narrow siding, corner and both doorway jambs in the art-cache fallback. The spruce trunk is centered at its original ground anchor. The wall textures are fitted to their existing frame footprints and preserve the transparent cutouts. Installed FRMs still take priority. The native fallback renders through the active indexed palette and the York storefront overlay remains active.
