@@ -44,7 +44,7 @@ def read_indexes(path, wanted):
                 raise ValueError(f"{path.name}: invalid entry length")
             name = exact(stream, length).lower().replace(b"/", b"\\").decode("latin-1")
             compressed, raw_size, stored_size, offset = RECORD.unpack(exact(stream, RECORD.size))
-            if name not in wanted:
+            if wanted is not None and name not in wanted:
                 continue
             if name in selected or compressed not in (0, 1) or not (
                     0 < raw_size <= MAX_INDEX_SIZE and 0 < stored_size <= MAX_INDEX_SIZE

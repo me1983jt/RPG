@@ -1,3 +1,17 @@
+## Stocking the York market without master.dat
+
+Upgrade a private York prototype pack using the installed source archives. From the Coastal directory:
+
+```sh
+python3 tools/build_york_prototypes.py --extend /path/to/old/maine-york-prototypes.dat \
+  --include-market --archive /path/to/master.dat --archive /path/to/patch000.dat \
+  --output /path/to/new/maine-york-prototypes.dat
+```
+
+Use the upgraded pack in the game folder. The builder preserves prior entries and adds only the five market records (healing powder, stimpack, currency, and both flare states), validates the item IDs and checks the written archive. It does not package art. The source archives are only needed to build the compatibility pack.
+
+The Linux archive-absent smoke used a 53-record upgraded pack. Jordan stocked four powders, four flares, two stimpacks and 80 caps. The native inventory routine transferred one stimpack, and a repeat market check preserved the remaining stock. The lit flare prototype also resolved. The test seeded delivery completion and exercised market hours. The full barter UI, inventory art, and Android remain unverified.
+
 ## York evening market
 
 After Overdue Delivery is complete, Jordan trades from 08:00 to 18:00. Repairing the public well's streetlamp extends service to 21:00. His talk and ambient lines reflect the same schedule and explain the lamp repair when he closes at dusk. Delivery dialogue still runs outside shop hours. Stock still uses the existing one-time shipment flag.

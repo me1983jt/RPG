@@ -6,7 +6,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from build_startup_indexes import encode_indexes, read_indexes
-from build_york_prototypes import build_pack
+from build_york_prototypes import YORK_MARKET_ITEMS, build_pack
 
 
 def main():
@@ -36,6 +36,28 @@ def main():
             assert "category" in str(error)
         else:
             raise AssertionError("incorrectly accepted a wall as scenery")
+        assert output.read_bytes() == before
+
+        market = {path: pid.to_bytes(4, "big") + bytes(8) for path, pid in YORK_MARKET_ITEMS.items()}
+        base.write_bytes(encode_indexes({scenery: original, unobserved: b"unused", **market}))
+        patch.write_bytes(encode_indexes({scenery: override}))
+        assert build_pack([trace], [base, patch], output, include_market=True) == 6
+        assert read_indexes(output, {scenery, unobserved, *market}) == {scenery: override, **market}
+
+        before = output.read_bytes()
+        existing = root / "existing.dat"
+        existing.write_bytes(encode_indexes({scenery: override}))
+        assert build_pack([], [base], output, include_market=True, extend=existing) == 6
+        assert read_indexes(output, None) == {scenery: override, **market}
+
+        first = next(iter(market))
+        patch.write_bytes(encode_indexes({first: (999).to_bytes(4, "big") + bytes(8)}))
+        try:
+            build_pack([trace], [base, patch], output, include_market=True)
+        except ValueError as error:
+            assert "item ID" in str(error)
+        else:
+            raise AssertionError("incorrectly accepted a different market item ID")
         assert output.read_bytes() == before
 
 
