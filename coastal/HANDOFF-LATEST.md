@@ -1,3 +1,11 @@
+## York master archive trace
+
+With the installed source archives, a Linux SDL dummy-driver smoke harness initialized the engine, initialized the main menu, loaded York map 181 directly, rendered it, and called the backpack screen with a queued Escape. The trace observed 155 distinct files served by `master.dat`: 51 at initialization, 101 first seen during York entry, and four first seen during the backpack call. The larger categories were scenery art and prototypes (27/26), wall art and prototypes (25/12), interface art and indexes (10), and tile art and indexes (12). These counts include some files with fallbacks or index-pack replacements. The trace did not cover character creation, other districts, combat, or save/load. Loose music was omitted from the fixture.
+
+A separate run with `master.dat` physically absent and the index pack, Coastal patch, official patch, and critter archive present got past font loading. The first observed fatal stop was the missing `data/party.txt` during party initialization. Missing `data/badwords.txt`, `skill.msg`, and `stat.msg` were also logged before that stop. Prioritize Maine-owned party configuration, then repeat the archive-absent run to expose the next boot dependency.
+
+Run `python3 tools/audit_asset_trace.py path/to/game.log` from `coastal` to see the distinct files, categories, and first-read phases for `master.dat`. Pass `--archive` to inspect a different archive. Missing probes are counted separately.
+
 ## Standalone startup index pack
 
 Run `python3 tools/build_startup_indexes.py /path/to/master.dat /path/to/critter.dat /path/to/patch000.dat` from `coastal` to create `maine-indexes.dat`. The tool copies only the startup list entries missing from the Coastal patch, using the source archives in their listed priority order. It preserves each list byte for byte, including blank rows, comments and art aliases, so map and save IDs retain their original positions. It verifies the output before publishing it.
