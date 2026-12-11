@@ -1,3 +1,9 @@
+## Five York districts load without the master archive
+
+Build an optional prototype compatibility pack from a user's local source archives with `python3 tools/build_york_prototypes.py york-*.log --archive /path/to/master.dat --archive /path/to/patch000.dat`. Supply archives in ascending load priority. The tool selects only actually observed prototype paths, excludes artwork, checks record types and verifies the output bytes before publishing. The app imports it alongside the other optional archives, and the engine mounts it below the existing game data so installed overrides retain priority.
+
+A private pack of 48 records was verified in a separate SDL smoke run for each of York maps 181 through 185 with `master.dat` absent. All five map loads returned success. The original data remains needed for visible scenery, walls, and specialized tiles until Maine supplies replacements. In the archive-absent run the backpack call returned early on missing `inventry.msg`. Character creation, live navigation, conversation, combat, and save/load are still unverified.
+
 ## Archive-absent combat, death notice, and main menu
 
 If `combat.msg` is absent, the engine uses original combat notices, readable target locations, and a typed formatter for hits, misses, damage, and major conditions. Normal localized combat text still takes priority. The fallback uses concise hit summaries in place of individual critical-hit descriptions. The portable test covers literal percent characters in actor names and bounded output.
