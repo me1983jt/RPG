@@ -1,3 +1,11 @@
+## Archive-absent party and HUD startup
+
+When `data/party.txt` is missing, the engine uses a player-only roster for bootstrap diagnostics. Existing party configuration takes priority. Save and load entry points reject the bootstrap roster because the legacy save stream contains level data in roster order. Missing `intrface.msg` no longer blocks the condition HUD, which uses built-in English labels where localized text is unavailable.
+
+Fixed rewinding and repositioning uncompressed DAT entries. Previously the engine tried to reset a decoder on an uncompressed entry, so the second pass through the startup art indexes could produce empty filenames even though the rows were present. A native test read the first index row, consumed the entry, rewound, verified the same row, and verified a nonzero seek.
+
+The Linux smoke run with the full data installed still reached York and returned from the backpack. With the master archive absent, startup now reaches game mouse initialization. The first observed fatal missing asset is `art/intrface/actmenu.frm`. The original archives remain required by Android setup.
+
 ## York master archive trace
 
 With the installed source archives, a Linux SDL dummy-driver smoke harness initialized the engine, initialized the main menu, loaded York map 181 directly, rendered it, and called the backpack screen with a queued Escape. The trace observed 155 distinct files served by `master.dat`: 51 at initialization, 101 first seen during York entry, and four first seen during the backpack call. The larger categories were scenery art and prototypes (27/26), wall art and prototypes (25/12), interface art and indexes (10), and tile art and indexes (12). These counts include some files with fallbacks or index-pack replacements. The trace did not cover character creation, other districts, combat, or save/load. Loose music was omitted from the fixture.

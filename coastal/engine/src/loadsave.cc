@@ -367,6 +367,12 @@ void _ResetLoadSave()
 // 0x47B88C
 int lsgSaveGame(int mode)
 {
+    // Party level data in legacy saves is indexed by the full roster.
+    if (partyMembersUsingBootstrapConfig()) {
+        debugPrint("Maine: save/load requires the full party configuration.\n");
+        return -1;
+    }
+
     ScopedGameMode gm(GameMode::kSaveGame);
 
     MessageListItem messageListItem;
@@ -879,6 +885,12 @@ static int _QuickSnapShot()
 // 0x47C640
 int lsgLoadGame(int mode)
 {
+    // Party level data in legacy saves is indexed by the full roster.
+    if (partyMembersUsingBootstrapConfig()) {
+        debugPrint("Maine: save/load requires the full party configuration.\n");
+        return -1;
+    }
+
     ScopedGameMode gm(GameMode::kLoadGame);
 
     MessageListItem messageListItem;

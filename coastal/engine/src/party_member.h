@@ -13,6 +13,7 @@ extern int gPartyMemberDescriptionsLength;
 extern int* gPartyMemberPids;
 
 int partyMembersInit();
+bool partyMembersUsingBootstrapConfig();
 void partyMembersReset();
 void partyMembersExit();
 int partyMemberAdd(Object* object);

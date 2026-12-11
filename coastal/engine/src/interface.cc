@@ -2016,25 +2016,17 @@ static int indicatorBarInit()
     }
 
     MessageList messageList;
-    MessageListItem messageListItem;
-    int rc = 0;
     if (!messageListInit(&messageList)) {
-        rc = -1;
+        return -1;
     }
 
     char path[COMPAT_MAX_PATH];
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "intrface.msg");
-
-    if (rc != -1) {
-        if (!messageListLoad(&messageList, path)) {
-            rc = -1;
-        }
-    }
-
-    if (rc == -1) {
-        debugPrint("\nINTRFACE: Error indicator box messages! **\n");
-        return -1;
-    }
+    const bool localized = messageListLoad(&messageList, path);
+    constexpr const char* defaultLabels[]{
+        "Addicted", "Sneaking", "Level Up", "Poisoned", "Radiated",
+    };
+    static_assert(sizeof(defaultLabels) / sizeof(defaultLabels[0]) == INDICATOR_COUNT);
 
     static const auto panel = [] {
         std::vector<uint8_t> pixels(160 * 104 * 4);
@@ -2067,8 +2059,10 @@ static int indicatorBarInit()
     for (int index = 0; index < INDICATOR_COUNT; index++) {
         IndicatorDescription* indicator = &(gIndicatorDescriptions[index]);
 
-        char text[1024];
-        strcpy(text, getmsg(&messageList, &messageListItem, indicator->title));
+        MessageListItem message{};
+        message.num = indicator->title;
+        const char* text = localized && messageListGetItem(&messageList, &message)
+            ? message.text : defaultLabels[index];
 
         const int color = _colorTable[indicator->isBad ? ((29 << 10) | (20 << 5) | 11) : ((28 << 10) | (29 << 5) | 20)];
         bufferFill(indicator->data, kConditionWidth, kConditionHeight, kConditionWidth, _colorTable[(5 << 10) | (4 << 5) | 3]);

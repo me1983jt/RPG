@@ -102,6 +102,7 @@ PartyMemberListItem* gPartyMembers = nullptr;
 //
 // 0x519DAC
 static int gPartyMembersLength = 0;
+static bool gUsingBootstrapPartyConfig = false;
 
 // 0x519DB0
 static int _partyMemberItemCount = 20000;
@@ -130,8 +131,14 @@ int partyMembersInit()
         return -1;
     }
 
-    if (!configRead(&config, "data\\party.txt", true)) {
-        goto err;
+    gUsingBootstrapPartyConfig = !configRead(&config, "data\\party.txt", true);
+    if (gUsingBootstrapPartyConfig) {
+        // A fresh Maine bootstrap starts with just the player.
+        constexpr int playerPid = 0x01000000;
+        if (!configSetInt(&config, "Party Member 0", "party_member_pid", playerPid)) {
+            goto err;
+        }
+        debugPrint("Maine: using player-only bootstrap party configuration.\n");
     }
 
     char section[50];
@@ -269,6 +276,11 @@ err:
     configFree(&config);
 
     return -1;
+}
+
+bool partyMembersUsingBootstrapConfig()
+{
+    return gUsingBootstrapPartyConfig;
 }
 
 // 0x4940E4

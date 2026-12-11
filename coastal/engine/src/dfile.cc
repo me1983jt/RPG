@@ -518,41 +518,38 @@ int dfileSeek(DFile* stream, long offset, int origin)
         return 1;
     }
 
-    if (offsetFromBeginning >= stream->entry->uncompressedSize) {
+    if (offsetFromBeginning < 0 || offsetFromBeginning >= stream->entry->uncompressedSize) {
         return 1;
     }
 
-    long pos = stream->position;
-    if (offsetFromBeginning == pos) {
+    if (stream->entry->compressed == 0) {
+        const long absoluteOffset = static_cast<long>(stream->dbase->dataOffset)
+            + stream->entry->dataOffset + offsetFromBeginning;
+        if (fseek(stream->stream, absoluteOffset, SEEK_SET) != 0) {
+            stream->flags |= DFILE_ERROR;
+            return 1;
+        }
+        stream->position = offsetFromBeginning;
+        stream->flags &= ~(DFILE_HAS_UNGETC | DFILE_EOF);
+        return 0;
+    }
+
+    const long position = stream->position;
+    if (offsetFromBeginning == position) {
         stream->flags &= ~(DFILE_HAS_UNGETC | DFILE_EOF);
         return 0;
     }
 
     if (offsetFromBeginning != 0) {
-        if (stream->entry->compressed == 1) {
-            if (offsetFromBeginning < pos) {
-                // We cannot go backwards in compressed stream, so the only way
-                // is to start from the beginning.
-                dfileRewind(stream);
-            }
-
-            // Consume characters one by one until we reach specified offset.
-            while (offsetFromBeginning > stream->position) {
-                if (dfileReadCharInternal(stream) == -1) {
-                    return 1;
-                }
-            }
-        } else {
-            if (fseek(stream->stream, offsetFromBeginning - pos, SEEK_CUR) != 0) {
-                stream->flags |= DFILE_ERROR;
+        // Compressed streams can only seek forward from the current decoder state.
+        if (offsetFromBeginning < position) {
+            dfileRewind(stream);
+        }
+        while (offsetFromBeginning > stream->position) {
+            if (dfileReadCharInternal(stream) == -1) {
                 return 1;
             }
-
-            // FIXME: I'm not sure what this assignment means. This field is
-            // only meaningful when reading compressed streams.
-            stream->compressedBytesRead = offsetFromBeginning;
         }
-
         stream->flags &= ~(DFILE_HAS_UNGETC | DFILE_EOF);
         return 0;
     }
