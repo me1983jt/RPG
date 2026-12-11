@@ -1280,6 +1280,41 @@ static int wmWorldMapLoadTempData()
 }
 
 // 0x4BD6F0
+static bool wmInitMaineAtlasTiles()
+{
+    constexpr int columns = 5;
+    constexpr int tileCount = 20;
+    auto* tiles = static_cast<TileInfo*>(internal_malloc(sizeof(TileInfo) * tileCount));
+    auto* terrains = static_cast<Terrain*>(internal_malloc(sizeof(Terrain) * 2));
+    if (!tiles || !terrains) {
+        if (tiles) internal_free(tiles);
+        if (terrains) internal_free(terrains);
+        return false;
+    }
+
+    memset(tiles, 0, sizeof(TileInfo) * tileCount);
+    memset(terrains, 0, sizeof(Terrain) * 2);
+    strcpy(terrains[0].lookupName, "Desert");
+    terrains[0].difficulty = 1;
+    strcpy(terrains[1].lookupName, "Mountain");
+    terrains[1].difficulty = 3;
+    for (int id = 0; id < tileCount; ++id) {
+        wmTileSlotInit(&tiles[id]);
+        for (auto& row : tiles[id].subtiles) {
+            for (auto& subtile : row) {
+                subtile.encounterType = -1;
+            }
+        }
+    }
+
+    wmNumHorizontalTiles = columns;
+    wmMaxTileNum = tileCount;
+    wmTileInfoList = tiles;
+    wmTerrainTypeList = terrains;
+    wmMaxTerrainTypes = 2;
+    return true;
+}
+
 static int wmConfigInit()
 {
     if (wmAreaInit() == -1) {
@@ -1375,6 +1410,9 @@ static int wmConfigInit()
                 }
             }
         }
+    } else if (!wmInitMaineAtlasTiles()) {
+        configFree(&config);
+        return -1;
     }
 
     configFree(&config);
@@ -5361,7 +5399,7 @@ static int wmInterfaceRefresh()
                 wmBkWinBuf + WM_WINDOW_WIDTH * (y + WM_VIEW_Y) + WM_VIEW_X + x,
                 WM_WINDOW_WIDTH);
             FrmImage hdTile;
-            if (hdTile.lock(tileInfo->fid)) {
+            if (tileInfo->fid != -1 && hdTile.lock(tileInfo->fid)) {
                 ::maine::hd_ui::region(wmBkWin, hdTile, WM_VIEW_X+x, WM_VIEW_Y+y,
                     srcX % WM_TILE_WIDTH, srcX / WM_TILE_WIDTH, width, height, false);
             }

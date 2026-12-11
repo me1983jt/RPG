@@ -1,5 +1,6 @@
 #include "game.h"
 #include "maine/native.h"
+#include "maine/patch-scan.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1394,7 +1395,13 @@ static int gameDbInit()
         path_file_name_template = "patch%03d.dat";
     }
 
-    for (patch_index = 0; patch_index < 1000; patch_index++) {
+    std::array<bool, maine::numberedPatchCount> patchPresent;
+    const bool enumerated = strcmp(path_file_name_template, "patch%03d.dat") == 0
+        && maine::findDefaultPatches(".", patchPresent);
+    for (patch_index = 0; patch_index < maine::numberedPatchCount; ++patch_index) {
+        if (enumerated && !patchPresent[patch_index]) {
+            continue;
+        }
         snprintf(filename, sizeof(filename), path_file_name_template, patch_index);
 
         if (compat_access(filename, 0) == 0) {

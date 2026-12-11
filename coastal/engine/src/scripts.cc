@@ -1587,8 +1587,13 @@ int _scr_game_init()
 
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "script.msg");
     if (!messageListLoad(&gScrMessageList, path)) {
-        debugPrint("\nError loading script message file!");
-        return -1;
+        messageListFree(&gScrMessageList);
+        if (!messageListAddText(&gScrMessageList, 20, "Script check")
+            || !messageListAddText(&gScrMessageList, 21, "Checking the connection.")
+            || !messageListAddText(&gScrMessageList, 22, "Message received.")) {
+            messageListFree(&gScrMessageList);
+            return -1;
+        }
     }
 
     gScriptsEnabled = true;

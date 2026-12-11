@@ -1,3 +1,11 @@
+## Built-in perk, prototype, and atlas startup data
+
+When the original tables are missing, the engine now supplies a text label for every perk ID, authored descriptions for selected perks and level/rank summaries for the rest, prototype category labels, and the three script diagnostic messages. Game rules and installed localized tables keep their existing paths. The archive-absent world map now builds its 20 slots from the existing Maine atlas data. This fallback uses two terrain speeds, no legacy random encounters, and no legacy high-detail tile lookup.
+
+With the original master archive physically absent, the Linux smoke now passed prototype, script, atlas, character-editor, Pip-Boy, save-system and dialogue initialization. It stopped when the combat message table could not be opened. Combat messages include formatted hit, miss, and status strings. Supply compatible text and test that formatting before advancing through this blocker. Imported Android installs still require the original archives.
+
+Startup now enumerates standard numbered patch names once and checks only matching entries, preserving ascending load order. Custom naming patterns and directory enumeration errors still use the previous probing path. The standard two-patch fixture needs two numbered archive existence checks instead of 1,000. The patch discovery preflight covers case-insensitive matching, numeric bounds, unrelated names, and enumeration failure.
+
 ## Built-in player setup and York prototype text
 
 When the default `premade/player.gcd` cannot be loaded, the engine uses the existing character reset defaults, including unallocated character points. Named preset failures still report an error. For a missing scenery message table, Maine supplies authored names and inspect descriptions for the 25 scenery prototypes recorded in the York entry trace. Empty optional wall, tile, and misc text lists allow bootstrap to continue, without substituting the prototype records themselves. Built-in stat names, descriptions, and ratings cover the current stat IDs when `stat.msg` is unavailable. Installed message files take priority.

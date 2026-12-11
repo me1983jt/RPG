@@ -1,4 +1,5 @@
 #include "perk.h"
+#include "maine/perk-text.h"
 
 #include <stdio.h>
 
@@ -209,7 +210,23 @@ int perksInit()
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "perk.msg");
 
     if (!messageListLoad(&gPerksMessageList, path)) {
-        return -1;
+        messageListFree(&gPerksMessageList);
+        for (int id = 0; id < PERK_COUNT; ++id) {
+            const auto& text = maine::fallbackPerks[id];
+            const auto& rule = gPerkDescriptions[id];
+            char summary[112];
+            if (rule.maxRank > 0) {
+                snprintf(summary, sizeof(summary), "Available from level %d. Maximum rank: %d.",
+                    rule.minLevel, rule.maxRank);
+            } else {
+                snprintf(summary, sizeof(summary), "Granted by equipment, a condition, or a game event.");
+            }
+            if (!messageListAddText(&gPerksMessageList, 101 + id, text.name)
+                || !messageListAddText(&gPerksMessageList, 1101 + id, text.description ? text.description : summary)) {
+                messageListFree(&gPerksMessageList);
+                return -1;
+            }
+        }
     }
 
     for (int perk = 0; perk < PERK_COUNT; perk++) {

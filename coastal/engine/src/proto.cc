@@ -1344,6 +1344,39 @@ int protoGetDataMember(int pid, int member, ProtoDataMemberValue* value)
 
 // proto_init
 // 0x4A0390
+static bool loadDefaultPrototypeMessages()
+{
+    constexpr const char* materials[]{"Glass", "Metal", "Plastic", "Wood", "Soil", "Stone", "Concrete", "Leather"};
+    constexpr const char* items[]{"Armor", "Container", "Medicine", "Weapon", "Ammunition", "Miscellaneous", "Key"};
+    constexpr const char* scenery[]{"Door", "Stairs", "Elevator", "Ladder up", "Ladder down", "Scenery"};
+    constexpr const char* damage[]{"Physical", "Laser", "Fire", "Plasma", "Electrical", "EMP", "Blast"};
+    constexpr const char* calibers[]{
+        "None", "Rocket", "Fuel", "Small energy cell", "Large energy cell", ".223",
+        "5 mm", ".40", "10 mm", ".44", "14 mm", "12 gauge", "9 mm", "BB",
+        ".45", "2 mm", "4.7 mm caseless", "Needler cartridge", "7.62 mm",
+    };
+    constexpr const char* races[]{"Caucasian", "African"};
+    constexpr const char* bodies[]{"Biped", "Quadruped", "Robotic"};
+
+    static_assert(sizeof(materials) / sizeof(materials[0]) == MATERIAL_TYPE_COUNT);
+    static_assert(sizeof(items) / sizeof(items[0]) == ITEM_TYPE_COUNT);
+    static_assert(sizeof(scenery) / sizeof(scenery[0]) == SCENERY_TYPE_COUNT);
+    static_assert(sizeof(damage) / sizeof(damage[0]) == DAMAGE_TYPE_COUNT);
+    static_assert(sizeof(calibers) / sizeof(calibers[0]) == CALIBER_TYPE_COUNT);
+    static_assert(sizeof(races) / sizeof(races[0]) == RACE_TYPE_COUNT);
+    static_assert(sizeof(bodies) / sizeof(bodies[0]) == BODY_TYPE_COUNT);
+
+    const auto add = [](int first, const auto& labels) {
+        for (const char* label : labels) {
+            if (!messageListAddText(&gProtoMessageList, first++, label)) return false;
+        }
+        return true;
+    };
+    return messageListAddText(&gProtoMessageList, 10, "None")
+        && add(100, materials) && add(150, items) && add(200, scenery)
+        && add(250, damage) && add(300, calibers) && add(350, races) && add(400, bodies);
+}
+
 int protoInit()
 {
     size_t len;
@@ -1446,8 +1479,11 @@ int protoInit()
     snprintf(path, sizeof(path), "%sproto.msg", asc_5186C8);
 
     if (!messageListLoad(&gProtoMessageList, path)) {
-        debugPrint("\nError: Loading main proto message file!");
-        return -1;
+        messageListFree(&gProtoMessageList);
+        if (!loadDefaultPrototypeMessages()) {
+            messageListFree(&gProtoMessageList);
+            return -1;
+        }
     }
 
     _proto_none_str = getmsg(&gProtoMessageList, &messageListItem, 10);
