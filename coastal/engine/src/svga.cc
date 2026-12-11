@@ -65,6 +65,12 @@ static SDL_Texture* acquireUiTexture(int width, int height)
 }
 static bool enhancedFullRefresh = true;
 static SDL_Rect enhancedDirtyRect{};
+static SDL_Rect baseDirtyRect{};
+
+static void invalidateBaseTexture()
+{
+    baseDirtyRect = {0, 0, gSdlTextureSurface->w, gSdlTextureSurface->h};
+}
 
 // screen rect
 Rect _scr_size;
@@ -334,6 +340,7 @@ void directDrawSetPaletteInRange(unsigned char* palette, int start, int count)
 
         SDL_SetPaletteColors(gSdlSurface->format->palette, colors, start, count);
         SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
+        invalidateBaseTexture();
         enhancedFullRefresh = true;
     }
 }
@@ -353,6 +360,7 @@ void directDrawSetPalette(unsigned char* palette)
 
         SDL_SetPaletteColors(gSdlSurface->format->palette, colors, 0, 256);
         SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
+        invalidateBaseTexture();
         enhancedFullRefresh = true;
     }
 }
@@ -391,8 +399,13 @@ void _GNW95_ShowRect(unsigned char* src, int srcPitch, int a3, int srcX, int src
     SDL_Rect destRect;
     destRect.x = destX;
     destRect.y = destY;
-    if (SDL_BlitSurface(gSdlSurface, &srcRect, gSdlTextureSurface, &destRect) == 0
-        && enhancedTexture && !enhancedFullRefresh && !SDL_RectEmpty(&destRect)) {
+    if (SDL_BlitSurface(gSdlSurface, &srcRect, gSdlTextureSurface, &destRect) != 0
+        || SDL_RectEmpty(&destRect)) {
+        return;
+    }
+
+    SDL_UnionRect(&baseDirtyRect, &destRect, &baseDirtyRect);
+    if (enhancedTexture && !enhancedFullRefresh) {
         // Scale2x also reads the four neighbors of each source pixel.
         const int left = std::max(0, destRect.x - 1);
         const int top = std::max(0, destRect.y - 1);
@@ -419,6 +432,7 @@ void _GNW95_zero_vid_mem()
     }
 
     SDL_BlitSurface(gSdlSurface, nullptr, gSdlTextureSurface, nullptr);
+    invalidateBaseTexture();
     enhancedFullRefresh = true;
 }
 
@@ -466,6 +480,7 @@ static bool createRenderer(int width, int height)
     }
 
     SDL_SetTextureScaleMode(gSdlTexture, SDL_ScaleModeNearest);
+    invalidateBaseTexture();
     createEnhancedTexture();
     return true;
 }
@@ -761,32 +776,44 @@ void renderPresent()
             freeEnhancedTexture();
         }
     }
+    int uploadedBasePixels = 0;
     SDL_RenderClear(gSdlRenderer);
     if (!enhancedTexture || SDL_RenderCopy(gSdlRenderer, enhancedTexture, nullptr, nullptr) != 0) {
         if (enhancedTexture) freeEnhancedTexture();
-        if (SDL_UpdateTexture(gSdlTexture, nullptr, gSdlTextureSurface->pixels, gSdlTextureSurface->pitch) == 0)
-            SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
+        if (!SDL_RectEmpty(&baseDirtyRect)) {
+            const auto* source = static_cast<const unsigned char*>(gSdlTextureSurface->pixels)
+                + baseDirtyRect.y * gSdlTextureSurface->pitch
+                + baseDirtyRect.x * gSdlTextureSurface->format->BytesPerPixel;
+            if (SDL_UpdateTexture(gSdlTexture, &baseDirtyRect, source, gSdlTextureSurface->pitch) == 0) {
+                uploadedBasePixels = baseDirtyRect.w * baseDirtyRect.h;
+                baseDirtyRect = {};
+            }
+        }
+        if (SDL_RectEmpty(&baseDirtyRect)) SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
     }
-    static std::vector<int> windowOwners;
+    const int* windowOwners = nullptr;
     if (gSdlSurface && !SDL_MUSTLOCK(gSdlSurface)) {
-        windowOwners.resize(static_cast<size_t>(gSdlSurface->w) * gSdlSurface->h);
-        windowBuildVisibilityMap(windowOwners.data(), gSdlSurface->w, gSdlSurface->h);
+        windowOwners = windowVisibilityMap(gSdlSurface->w, gSdlSurface->h);
     }
     const Uint64 worldStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
-    renderTrueColorWorld(windowOwners.data());
+    renderTrueColorWorld(windowOwners);
     const Uint64 uiStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
-    renderHdWindows(windowOwners.data());
+    renderHdWindows(windowOwners);
     const Uint64 presentStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
     SDL_RenderPresent(gSdlRenderer);
     if (profileFrames) {
         static Uint64 last = 0;
         static Uint64 intervalTotal = 0, intervalWorst = 0;
         static Uint64 baseTotal = 0, worldTotal = 0, uiTotal = 0, presentTotal = 0;
-        static unsigned samples = 0;
+        static unsigned samples = 0, slowFrames = 0, baseUploads = 0;
+        static Uint64 basePixels = 0;
         const auto finished = SDL_GetPerformanceCounter();
         if (last != 0) {
             const auto interval = finished - last;
             intervalTotal += interval;
+            slowFrames += interval > SDL_GetPerformanceFrequency() / 40;
+            baseUploads += uploadedBasePixels > 0;
+            basePixels += uploadedBasePixels;
             intervalWorst = std::max(intervalWorst, interval);
             baseTotal += worldStarted - started;
             worldTotal += uiStarted - worldStarted;
@@ -794,10 +821,12 @@ void renderPresent()
             presentTotal += finished - presentStarted;
             if (++samples == 300) {
                 const double ms = 1000.0 / SDL_GetPerformanceFrequency();
-                SDL_Log("MFW frame profile (ms): interval avg %.2f, worst %.2f; base %.2f, world %.2f, UI %.2f, present %.2f",
+                SDL_Log("MFW frame profile (ms): interval avg %.2f, worst %.2f; base %.2f, world %.2f, UI %.2f, present %.2f; >25 ms %u/%u; base uploads %u, %.2f MP",
                     intervalTotal * ms / samples, intervalWorst * ms, baseTotal * ms / samples,
-                    worldTotal * ms / samples, uiTotal * ms / samples, presentTotal * ms / samples);
-                samples = 0;
+                    worldTotal * ms / samples, uiTotal * ms / samples, presentTotal * ms / samples,
+                    slowFrames, samples, baseUploads, basePixels / 1000000.0);
+                samples = slowFrames = baseUploads = 0;
+                basePixels = 0;
                 intervalTotal = intervalWorst = baseTotal = worldTotal = uiTotal = presentTotal = 0;
             }
         }

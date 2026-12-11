@@ -1,3 +1,9 @@
+## Native render performance first pass
+
+The base framebuffer texture uploads only changed rectangles. A palette change, clear, or new renderer still forces a full update. The enhanced 2× renderer keeps its own dirty state. Window visibility reuses the previous ownership map while screen size, visible bounds and window order match. The existing `[Maine] ProfileFrames=1` report now includes the number of intervals over 25 ms and base texture upload work per 300-frame sample.
+
+A Linux SDL software harness rendered York with ten scripted camera steps. Before/after final screenshots matched byte for byte in both normal and enhanced display modes. A separate harness verified visibility ownership during overlapping window creation, hide, show and destruction. In the final 300-frame normal-display sample, the new renderer uploaded four rectangles totaling 1.23 million pixels versus 92.16 million pixels required by the old full-upload path at 640×480. Base work averaged 1.13 ms before and 0.90 ms after in that sample. Overall timings varied and camera-scroll spikes remained. These are synthetic desktop samples, with no Android frame-time measurement or gameplay-input benchmark yet.
+
 ## Stocking the York market without master.dat
 
 Upgrade a private York prototype pack using the installed source archives. From the Coastal directory:

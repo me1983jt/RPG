@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include <algorithm>
+#include <array>
+#include <vector>
 
 #include <SDL.h>
 
@@ -1140,22 +1142,50 @@ unsigned char* windowGetBuffer(int win)
 }
 
 // 0x4D78CC
-void windowBuildVisibilityMap(int* owners, int width, int height)
+const int* windowVisibilityMap(int width, int height)
 {
-    std::fill_n(owners, static_cast<size_t>(width) * height, -1);
-    // Draw in window order so the topmost visible window wins at each pixel.
+    struct Footprint {
+        int id;
+        Rect rect;
+        bool operator==(const Footprint& other) const
+        {
+            return id == other.id && rect.left == other.rect.left && rect.top == other.rect.top
+                && rect.right == other.rect.right && rect.bottom == other.rect.bottom;
+        }
+    };
+
+    static std::vector<int> owners;
+    static std::array<Footprint, MAX_WINDOW_COUNT> previous{};
+    static int previousCount = 0, previousWidth = 0, previousHeight = 0;
+    std::array<Footprint, MAX_WINDOW_COUNT> visible{};
+    int count = 0;
     for (int index = 0; index < gWindowsLength; ++index) {
         const auto* window = gWindows[index];
-        if (window->flags & WINDOW_HIDDEN) continue;
-        const int left = std::max(0, window->rect.left);
-        const int right = std::min(width - 1, window->rect.right);
+        if (!(window->flags & WINDOW_HIDDEN)) visible[count++] = {window->id, window->rect};
+    }
+    if (width == previousWidth && height == previousHeight && count == previousCount
+        && std::equal(visible.begin(), visible.begin() + count, previous.begin())) {
+        return owners.data();
+    }
+
+    owners.assign(static_cast<size_t>(width) * height, -1);
+    for (int index = 0; index < count; ++index) {
+        const auto& window = visible[index];
+        const int left = std::max(0, window.rect.left);
+        const int right = std::min(width - 1, window.rect.right);
         if (left > right) continue;
-        const int bottom = std::min(height - 1, window->rect.bottom);
-        for (int y = std::max(0, window->rect.top); y <= bottom; ++y) {
-            std::fill_n(owners + static_cast<size_t>(y) * width + left,
-                right - left + 1, window->id);
+        const int bottom = std::min(height - 1, window.rect.bottom);
+        for (int y = std::max(0, window.rect.top); y <= bottom; ++y) {
+            std::fill_n(owners.data() + static_cast<size_t>(y) * width + left,
+                right - left + 1, window.id);
         }
     }
+
+    previous = visible;
+    previousCount = count;
+    previousWidth = width;
+    previousHeight = height;
+    return owners.data();
 }
 
 int windowGetVisibleAtPoint(int x, int y)
