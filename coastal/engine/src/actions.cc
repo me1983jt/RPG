@@ -1888,6 +1888,19 @@ int _can_talk_to(Object* a1, Object* a2)
 int _talk_to(Object* a1, Object* a2)
 {
     if (a2 != nullptr && a2->sid == -1 && !isInCombat() && critterIsActive(a2)) {
+        if (maineYorkWellRepaired() && mapGetCurrentMap() == 181 && a2->elevation == 0
+            && tileDistanceBetween(a2->tile, yorkWellTile) == 1) {
+            if (a2->pid == 16777707) {
+                char line[] = "Casey Ames: First full bucket in days. I'll bring some to the clinic.";
+                displayMonitorAddMessage(line);
+                return 0;
+            }
+            if (a2->pid == 16777708) {
+                char line[] = "Robin Ames: The crank turns smooth again. Thanks for fixing it.";
+                displayMonitorAddMessage(line);
+                return 0;
+            }
+        }
         if (const char* greeting = ::maine::population::greeting(a2->pid)) {
             char line[256];
             snprintf(line, sizeof(line), "%s", greeting);

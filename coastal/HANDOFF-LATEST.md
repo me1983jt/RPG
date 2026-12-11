@@ -1,3 +1,9 @@
+## York well recovery loop
+
+Examine the existing public well at tile 20702 in York Village for the repair hint. Use it beside the well outside combat to reseat the chain and tighten the crank. The repair takes 20 in-game minutes once. Casey and Robin approach the repaired well through regular civilian movement when the player is nearby. They face the well and have new dialogue while standing next to it. The well uses the existing Maine well art if the original FRM is missing.
+
+The repair flag is stored in an unused bit of the existing Maine travel-save payload, so earlier Maine saves default to an unrepaired well. The Linux smoke invoked the normal object Use action, observed both residents walking to neighboring hexes, serialized and reopened the save extension, and traveled to York Beach and back. The smoke passed with normal data and with master.dat absent plus the existing compatibility packs. Android touch and the full save-slot UI were not exercised.
+
 ## York roof and animated General Store door without master.dat
 
 The art cache now supplies original roof pixels for tile IDs 837, 838 and 845, and a seven-frame wooden door for scenery ID 408. The door preserves the original frame dimensions, movement offsets and 9 FPS timing. Installed art takes precedence.

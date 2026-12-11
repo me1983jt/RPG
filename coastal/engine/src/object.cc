@@ -1,4 +1,5 @@
 #include "maine/york-storefront.h"
+#include "maine/native.h"
 #include "object.h"
 #include "maine/hd-character.h"
 #include "maine/hd-environment.h"
@@ -2040,6 +2041,7 @@ int _obj_inven_free(Inventory* inventory)
 // 0x48B24C
 bool _obj_action_can_use(Object* obj)
 {
+    if (maineIsYorkWell(obj)) return true;
     int pid = obj->pid;
     // SFALL
     if (pid != PROTO_ID_LIT_FLARE && !explosiveIsActiveExplosive(pid)) {

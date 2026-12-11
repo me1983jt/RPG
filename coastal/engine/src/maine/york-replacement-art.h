@@ -5,6 +5,7 @@
 
 #include "maine/york-replacement-pixels.h"
 #include "maine/york-roof-door-pixels.h"
+#include "maine/original-scenery-data.h"
 
 namespace fallout::maine {
 
@@ -42,6 +43,9 @@ inline YorkReplacement yorkReplacement(int fid)
     const auto id = fid & 0xFFF;
     if (FID_TYPE(fid) == OBJ_TYPE_SCENERY && id == 262) {
         return yorkFrame<52, 81>(-5, 6, 10, york_tree_colors, york_tree_pixels);
+    }
+    if (FID_TYPE(fid) == OBJ_TYPE_SCENERY && id == 460) {
+        return yorkFrame<91, 99>(-35, 21, 1, ::maine::original_scenery::colors, ::maine::original_scenery::sprite18);
     }
     if (FID_TYPE(fid) == OBJ_TYPE_TILE) {
         switch (id) {

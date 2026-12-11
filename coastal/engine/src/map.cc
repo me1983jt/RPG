@@ -3,6 +3,7 @@
 #include "maine/hd-character.h"
 #include "maine/atlas-travel.h"
 #include "maine/population-placement.h"
+#include "maine/native.h"
 #include "maine/town-life.h"
 
 #include <stdio.h>
@@ -336,14 +337,40 @@ static void coastalResidentWander()
     const unsigned int interval = gMapHeader.index == 181 ? 1800U : 3500U;
     if (now - lastTick < interval) return;
     lastTick = now;
+    const bool visitWell = gMapHeader.index == 181 && gElevation == 0 && maineYorkWellRepaired()
+        && tileDistanceBetween(gDude->tile, yorkWellTile) <= ::maine::town_life::wanderRadius;
     std::vector<Object*> candidates;
+    std::array<Object*, 2> wellVisitors{};
     for (Object* obj = objectFindFirstAtElevation(gElevation); obj != nullptr; obj = objectFindNextAtElevation()) {
         if (obj == gDude || !::maine::town_life::find(obj->pid)
             || obj->sid != -1 || objectIsPartyMember(obj) || (obj->flags & (OBJECT_HIDDEN | OBJECT_NO_SAVE))
             || obj->tile < 0 || obj->tile >= 40000 || !critterIsActive(obj)
-            || FID_ANIM_TYPE(obj->fid) != ANIM_STAND || animationIsBusy(obj)
-            || tileDistanceBetween(obj->tile, gDude->tile) > ::maine::town_life::wanderRadius) continue;
-        candidates.push_back(obj);
+            || FID_ANIM_TYPE(obj->fid) != ANIM_STAND || animationIsBusy(obj)) continue;
+        if (visitWell && (obj->pid == 16777707 || obj->pid == 16777708)) {
+            wellVisitors[obj->pid - 16777707] = obj;
+        } else if (tileDistanceBetween(obj->tile, gDude->tile) <= ::maine::town_life::wanderRadius) {
+            candidates.push_back(obj);
+        }
+    }
+    for (std::size_t i = 0; i < wellVisitors.size(); ++i) {
+        auto* resident = wellVisitors[i];
+        if (!resident) continue;
+        if (tileDistanceBetween(resident->tile, yorkWellTile) == 1) {
+            const int facing = tileGetRotationTo(resident->tile, yorkWellTile);
+            if (resident->rotation != facing) {
+                Rect dirty;
+                if (objectSetRotation(resident, facing, &dirty) == 0) tileWindowRefreshRect(&dirty, 0);
+            }
+            continue;
+        }
+        for (int offset = 0; offset < 6; ++offset) {
+            const int destination = tileGetTileInDirection(yorkWellTile, (i * 3 + offset) % 6, 1);
+            if (objectFindFirstAtLocation(0, destination) || _obj_blocking_at(resident, destination, 0)
+                || _make_path(resident, resident->tile, destination, nullptr, 1) <= 0) continue;
+            if (reg_anim_begin(ANIMATION_REQUEST_UNRESERVED | ANIMATION_REQUEST_INSIGNIFICANT) != 0) break;
+            if (animationRegisterMoveToTile(resident, destination, 0, -1, 0) == 0) reg_anim_end();
+            break;
+        }
     }
     if (candidates.empty()) return;
     Object* obj = candidates[randomBetween(0, static_cast<int>(candidates.size()) - 1)];

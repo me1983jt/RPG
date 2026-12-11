@@ -9,3 +9,10 @@ namespace fallout { void maineSetCompanionFollow(Object* actor, bool follow); co
 namespace fallout { const char* maineCompanionTravelBadge(const Object* actor); }
 
 namespace fallout { bool maineInspectDeliveryProp(Object* target, void (*notify)(char*)); }
+
+namespace fallout {
+inline constexpr int yorkWellTile = 20702;
+bool maineIsYorkWell(Object* object);
+bool maineYorkWellRepaired();
+bool maineUseYorkWell(Object* user, Object* target);
+}

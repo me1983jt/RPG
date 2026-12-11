@@ -152,6 +152,40 @@ static void setDelivery(Delivery state)
 constexpr unsigned recoverCrate = 1u << 27;
 constexpr unsigned broughtFuel = 1u << 28;
 constexpr unsigned broughtMedicine = 1u << 29;
+constexpr unsigned yorkWellRepaired = 1u << 30;
+
+bool maineIsYorkWell(Object* object)
+{
+    return object && mapGetCurrentMap() == 181 && object->elevation == 0
+        && object->tile == yorkWellTile && object->pid == 0x020001C2;
+}
+
+bool maineYorkWellRepaired()
+{
+    return (travelFlags & yorkWellRepaired) != 0;
+}
+
+bool maineUseYorkWell(Object* user, Object* target)
+{
+    if (!user || user != gDude || !maineIsYorkWell(target)) return false;
+    const char* message;
+    if (isInCombat() || objectGetDistanceBetween(user, target) > 1 || user->elevation != target->elevation) {
+        message = "Stand beside the well outside combat to work on it.";
+    } else if (maineYorkWellRepaired()) {
+        message = "The repaired well draws clean water.";
+    } else if (!session || clockError) {
+        message = "York's recovery progress is unavailable in this save.";
+    } else {
+        travelFlags |= yorkWellRepaired;
+        gameTimeAddSeconds(20 * 60);
+        message = "You reseat the chain and tighten the crank. York's well works again.";
+    }
+    char line[112];
+    snprintf(line, sizeof(line), "%s", message);
+    displayMonitorAddMessage(line);
+    return true;
+}
+
 struct DeliveryProp { int pid, tile; };
 constexpr DeliveryProp deliveryProps[] = {{33554800, 19318}, {33554833, 19316}, {33554834, 19518}};
 
