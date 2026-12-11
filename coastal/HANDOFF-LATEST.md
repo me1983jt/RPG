@@ -1,3 +1,9 @@
+## York roof and animated General Store door without master.dat
+
+The art cache now supplies original roof pixels for tile IDs 837, 838 and 845, and a seven-frame wooden door for scenery ID 408. The door preserves the original frame dimensions, movement offsets and 9 FPS timing. Installed art takes precedence.
+
+The Linux software-render smoke loaded York 181 without master.dat, rendered the roof and closed door, and verified door state 0 → 1 → 0 through the normal door-use routine. The standard-data smoke also reached York and opened the door. The archive-absent screenshot still has a dark eave gap and visible palette artifacts, and the existing shop overlay still covers the authored siding. Opening and closing sounds and map music remain absent. No Android verification was performed.
+
 ## York storefront native render smoke
 
 A Linux SDL software-render harness loaded York Village (181), locked all six spruce/storefront frames, and centered the camera on tile 18125 with both standard data and with master.dat physically absent. The latter used the index and prototype packs, critter.dat, patch000.dat, and patch001.dat. The wall runs and jambs drew around the opening, with the existing storefront overlay still visibly painting over the new siding. The roof rendered black, and character colors and UI text showed corruption with the fallback palette.

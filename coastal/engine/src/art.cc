@@ -875,7 +875,7 @@ bool artExists(int fid)
         }
     }
 
-    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr;
+    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr || fid == maine::yorkStoreDoorFid;
 }
 
 // NOTE: Exactly the same implementation as `artExists`.
@@ -893,7 +893,7 @@ bool _art_fid_valid(int fid)
         }
     }
 
-    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr;
+    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr || fid == maine::yorkStoreDoorFid;
 }
 
 // 0x419998
@@ -970,6 +970,11 @@ static int artCacheGetFileSizeImpl(int fid, int* sizePtr)
             }
             fileClose(stream);
         }
+    }
+
+    if (result == -1 && fid == maine::yorkStoreDoorFid) {
+        *sizePtr = maine::yorkDoorArtSize();
+        return 0;
     }
 
     if (result == -1) {
@@ -1097,6 +1102,12 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
             }
             result = 0;
         }
+    }
+
+    if (result == -1 && fid == maine::yorkStoreDoorFid && *sizePtr >= maine::yorkDoorArtSize()) {
+        maine::writeYorkDoorArt(data, _colorTable);
+        *sizePtr = maine::yorkDoorArtSize();
+        return 0;
     }
 
     if (result == -1) {
