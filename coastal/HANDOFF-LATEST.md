@@ -1,3 +1,9 @@
+## Built-in player setup and York prototype text
+
+When the default `premade/player.gcd` cannot be loaded, the engine uses the existing character reset defaults, including unallocated character points. Named preset failures still report an error. For a missing scenery message table, Maine supplies authored names and inspect descriptions for the 25 scenery prototypes recorded in the York entry trace. Empty optional wall, tile, and misc text lists allow bootstrap to continue, without substituting the prototype records themselves. Built-in stat names, descriptions, and ratings cover the current stat IDs when `stat.msg` is unavailable. Installed message files take priority.
+
+The Linux smoke run with the original master archive absent reached the perk-name validation in prototype initialization. The missing `perk.msg` is the next observed blocker. The current fallback is for bootstrapping. Other districts and actual character creation without the original archive are still unverified.
+
 ## Built-in action menu and world cursor art
 
 The art cache now supplies original fallback frames for the action-menu canvas, inspect and hit overlays, normal and selected action rows, and the isometric hover cursors. The fallbacks preserve the frame sizes and anchors expected by the existing menu layout. Installed compatible artwork keeps priority. The portable test checks frame bounds, palette use and distinct normal and selected rows.

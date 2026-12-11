@@ -98,6 +98,81 @@ static char* gStatValueDescriptions[PRIMARY_STAT_RANGE];
 // 0x6681AC
 static int gPcStatValues[PC_STAT_COUNT];
 
+static bool loadDefaultStatMessages()
+{
+    struct StatText {
+        const char* name;
+        const char* description;
+    };
+    constexpr StatText stats[]{
+        {"Strength", "Physical power for lifting, carrying, and using heavy equipment."},
+        {"Perception", "How readily you notice details and spot trouble at a distance."},
+        {"Endurance", "How much exertion, injury, and exposure you can withstand."},
+        {"Charisma", "How well you make an impression and deal with other people."},
+        {"Intelligence", "Your ability to learn, reason, and work through problems."},
+        {"Agility", "Speed and coordination, especially when time is short."},
+        {"Luck", "How often an uncertain outcome turns in your favor."},
+        {"Maximum HP", "The most health you can have."},
+        {"Maximum AP", "The action points available at the start of a turn."},
+        {"Armor Class", "How difficult it is for an attack to hit you."},
+        {"Unarmed Damage", "Damage you deal when fighting empty-handed."},
+        {"Melee Damage", "Additional damage dealt in close combat."},
+        {"Carry Weight", "How much gear you can carry."},
+        {"Sequence", "How quickly your turn comes up in combat."},
+        {"Healing Rate", "How quickly you regain health naturally."},
+        {"Critical Chance", "The chance that a successful attack becomes critical."},
+        {"Critical Modifier", "An adjustment to the severity of critical hits."},
+        {"Physical Threshold", "Flat protection against ordinary damage."},
+        {"Laser Threshold", "Flat protection against laser damage."},
+        {"Fire Threshold", "Flat protection against fire damage."},
+        {"Plasma Threshold", "Flat protection against plasma damage."},
+        {"Electrical Threshold", "Flat protection against electrical damage."},
+        {"EMP Threshold", "Flat protection against EMP damage."},
+        {"Blast Threshold", "Flat protection against explosive damage."},
+        {"Physical Resistance", "Percentage protection against ordinary damage."},
+        {"Laser Resistance", "Percentage protection against laser damage."},
+        {"Fire Resistance", "Percentage protection against fire damage."},
+        {"Plasma Resistance", "Percentage protection against plasma damage."},
+        {"Electrical Resistance", "Percentage protection against electrical damage."},
+        {"EMP Resistance", "Percentage protection against EMP damage."},
+        {"Blast Resistance", "Percentage protection against explosive damage."},
+        {"Radiation Resistance", "How well you resist radiation exposure."},
+        {"Poison Resistance", "How well you resist poisoning."},
+        {"Age", "Your character's age in years."},
+        {"Gender", "Your character's selected gender."},
+        {"Current HP", "The health you have right now."},
+        {"Current Poison", "The poison currently affecting you."},
+        {"Current Radiation", "Your accumulated radiation exposure."},
+    };
+    constexpr StatText playerStats[]{
+        {"Skill Points", "Unspent points available for improving skills."},
+        {"Level", "Your current character level."},
+        {"Experience", "Progress earned toward gaining levels."},
+        {"Reputation", "How people regard your actions."},
+        {"Karma", "The standing your choices have earned."},
+    };
+    constexpr const char* ratings[]{
+        "Minimal", "Very low", "Low", "Below average", "Average",
+        "Above average", "High", "Very high", "Exceptional", "Maximum",
+    };
+    static_assert(sizeof(stats) / sizeof(stats[0]) == STAT_COUNT);
+    static_assert(sizeof(playerStats) / sizeof(playerStats[0]) == PC_STAT_COUNT);
+    static_assert(sizeof(ratings) / sizeof(ratings[0]) == PRIMARY_STAT_RANGE);
+
+    for (int id = 0; id < STAT_COUNT; ++id) {
+        if (!messageListAddText(&gStatsMessageList, 100 + id, stats[id].name)
+            || !messageListAddText(&gStatsMessageList, 200 + id, stats[id].description)) return false;
+    }
+    for (int id = 0; id < PC_STAT_COUNT; ++id) {
+        if (!messageListAddText(&gStatsMessageList, 400 + id, playerStats[id].name)
+            || !messageListAddText(&gStatsMessageList, 500 + id, playerStats[id].description)) return false;
+    }
+    for (int id = 0; id < PRIMARY_STAT_RANGE; ++id) {
+        if (!messageListAddText(&gStatsMessageList, 301 + id, ratings[id])) return false;
+    }
+    return true;
+}
+
 // 0x4AED70
 int statsInit()
 {
@@ -114,7 +189,11 @@ int statsInit()
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "stat.msg");
 
     if (!messageListLoad(&gStatsMessageList, path)) {
-        return -1;
+        messageListFree(&gStatsMessageList);
+        if (!loadDefaultStatMessages()) {
+            messageListFree(&gStatsMessageList);
+            return -1;
+        }
     }
 
     for (int stat = 0; stat < STAT_COUNT; stat++) {

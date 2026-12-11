@@ -13,6 +13,8 @@
 #include "game.h"
 #include "game_movie.h"
 #include "interface.h"
+#include "maine/scenery-messages.h"
+#include "message.h"
 #include "map.h"
 #include "memory.h"
 #include "object.h"
@@ -116,7 +118,6 @@ static char* _proto_path_base = _aProto_0;
 static int _init_true = 0;
 
 // 0x51C53C
-static int _retval = 0;
 
 // 0x66452C
 static char* _mp_perk_code_None;
@@ -913,8 +914,11 @@ int _proto_dude_init(const char* path)
     gDude->data.critter.combat.team = 0;
     _ResetPlayer();
 
-    if (gcdLoad(path) == -1) {
-        _retval = -1;
+    const bool loadedCharacter = gcdLoad(path) == 0;
+    const bool useDefault = !loadedCharacter && compat_stricmp(path, "premade\\player.gcd") == 0;
+    if (useDefault) {
+        _ResetPlayer();
+        debugPrint("Maine: using built-in default player setup.\n");
     }
 
     proto->critter.data.baseStats[STAT_DAMAGE_RESISTANCE_EMP] = 100;
@@ -937,8 +941,9 @@ int _proto_dude_init(const char* path)
     critterUpdateDerivedStats(gDude);
     critterAdjustHitPoints(gDude, 10000);
 
-    if (_retval) {
+    if (!loadedCharacter && !useDefault) {
         debugPrint("\n ** Error in proto_dude_init()! **\n");
+        return -1;
     }
 
     return 0;
@@ -1386,10 +1391,26 @@ int protoInit()
     for (i = 0; i < 6; i++) {
         snprintf(path, sizeof(path), "%spro_%.4s%s", asc_5186C8, artGetObjectTypeName(i), ".msg");
 
-        if (!messageListLoad(&(_proto_msg_files[i]), path)) {
-            debugPrint("\nError: Loading proto message files!");
-            return -1;
+        if (messageListLoad(&_proto_msg_files[i], path)) {
+            continue;
         }
+        if (i == OBJ_TYPE_SCENERY) {
+            messageListFree(&_proto_msg_files[i]);
+            for (const auto& entry : maine::yorkSceneryMessages) {
+                if (!messageListAddText(&_proto_msg_files[i], entry.id, entry.name)
+                    || !messageListAddText(&_proto_msg_files[i], entry.id + 1, entry.description)) {
+                    return -1;
+                }
+            }
+            continue;
+        }
+        if (i == OBJ_TYPE_WALL || i == OBJ_TYPE_TILE || i == OBJ_TYPE_MISC) {
+            // These lists supply inspect text, not the actual prototype records.
+            messageListFree(&_proto_msg_files[i]);
+            continue;
+        }
+        debugPrint("\nError: Loading prototype messages from %s.\n", path);
+        return -1;
     }
 
     for (i = 0; i < 6; i++) {

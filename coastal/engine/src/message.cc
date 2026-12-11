@@ -200,6 +200,13 @@ bool messageListFree(MessageList* messageList)
     return true;
 }
 
+bool messageListAddText(MessageList* messageList, int id, const char* text)
+{
+    char audio[] = "";
+    MessageListItem entry{id, 0, audio, const_cast<char*>(text)};
+    return _message_add(messageList, &entry);
+}
+
 // message_load
 // 0x484AA4
 bool messageListLoad(MessageList* messageList, const char* path)
