@@ -119,6 +119,40 @@ static int gTaggedSkills[NUM_TAGGED_SKILLS];
 static MessageList gSkillsMessageList;
 
 // 0x4AA318
+static bool loadDefaultSkillMessages()
+{
+    struct SkillText { const char* name; const char* detail; const char* attributes; };
+    constexpr SkillText skills[]{
+        {"Small Guns", "Use pistols, rifles, and other light firearms.", "Agility"},
+        {"Big Guns", "Handle heavy firearms.", "Agility"},
+        {"Energy Weapons", "Use equipment that fires concentrated energy.", "Agility"},
+        {"Unarmed", "Fight with strikes and other empty-handed techniques.", "Strength, Agility"},
+        {"Melee Weapons", "Fight with tools and weapons at close range.", "Strength, Agility"},
+        {"Throwing", "Throw objects accurately.", "Agility"},
+        {"First Aid", "Treat minor injuries in the field.", "Perception, Intelligence"},
+        {"Doctor", "Treat serious injuries and medical conditions.", "Perception, Intelligence"},
+        {"Sneak", "Move quietly and avoid attracting attention.", "Agility"},
+        {"Lockpick", "Open mechanical and electronic locks.", "Perception, Agility"},
+        {"Steal", "Take or place items without drawing attention.", "Agility"},
+        {"Traps", "Spot, disarm, or set traps.", "Perception, Agility"},
+        {"Science", "Understand technical information and operate computers.", "Intelligence"},
+        {"Repair", "Restore and maintain equipment.", "Intelligence"},
+        {"Speech", "Persuade people through conversation.", "Charisma"},
+        {"Barter", "Negotiate better trades.", "Charisma"},
+        {"Gambling", "Read odds and play games of chance.", "Luck"},
+        {"Outdoorsman", "Travel and find your way in the wilderness.", "Endurance, Intelligence"},
+    };
+    static_assert(sizeof(skills) / sizeof(skills[0]) == SKILL_COUNT);
+    for (int id = 0; id < SKILL_COUNT; ++id) {
+        if (!messageListAddText(&gSkillsMessageList, 100 + id, skills[id].name)
+            || !messageListAddText(&gSkillsMessageList, 200 + id, skills[id].detail)
+            || !messageListAddText(&gSkillsMessageList, 300 + id, skills[id].attributes)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int skillsInit()
 {
     if (!messageListInit(&gSkillsMessageList)) {
@@ -129,7 +163,11 @@ int skillsInit()
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "skill.msg");
 
     if (!messageListLoad(&gSkillsMessageList, path)) {
-        return -1;
+        messageListFree(&gSkillsMessageList);
+        if (!loadDefaultSkillMessages()) {
+            messageListFree(&gSkillsMessageList);
+            return -1;
+        }
     }
 
     for (int skill = 0; skill < SKILL_COUNT; skill++) {

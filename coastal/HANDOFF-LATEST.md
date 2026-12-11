@@ -1,3 +1,9 @@
+## Begin Journey reaches York without the master archive
+
+The preset selector supplies original Maine characters when installed preset data is missing. Skill names, descriptions, and attribute labels are available when the skill message table is absent. York can use the atlas town center without loading the legacy world-map sphere art.
+
+A Linux SDL smoke drove the main menu, selected the first preset, confirmed a background and profession, and loaded York map 181 in both the standard data setup and with `master.dat` physically absent. The archive-absent run used the index and prototype packs, `critter.dat`, and `patch000.dat`. Map music did not start in either run. Custom character editing, Android touch, and save/load still need verification. Android import still requires the master archive, and York still needs replacement scenery, walls, and specialized tiles.
+
 ## Backpack opens without the master archive
 
 The inventory loader supplies built-in labels and trade/transfer notices when `inventry.msg` is unavailable. The native art cache also supplies an original gloved cursor and transparent blank frame for inventory controls. Existing language files and cursor frames take priority. The item-inspect weight line now has a safe default when its prototype text entry is missing.

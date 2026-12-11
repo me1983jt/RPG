@@ -6796,30 +6796,18 @@ int wmMatchAreaContainingMapIdx(int mapIdx, int* areaIdxPtr)
 // 0x4C5A1C
 int wmTeleportToArea(int areaIdx)
 {
-    if (!cityIsValid(areaIdx) || maineTownIndex(areaIdx)<0) {
-        return -1;
-    }
+    if (!cityIsValid(areaIdx)) return -1;
+    const int town = maineTownIndex(areaIdx);
+    if (town < 0) return -1;
 
-    CityInfo* city = &(wmAreaInfoList[areaIdx]);
-    if (city->size < 0 || city->size >= CITY_SIZE_COUNT) return -1;
-    CitySizeDescription* citySizeDescription = &(wmSphereData[city->size]);
-    bool wasLocked = citySizeDescription->frmImage.isLocked();
-    if (!wasLocked && !citySizeDescription->frmImage.lock(citySizeDescription->fid)) {
-        debugPrint("Maine: could not load world map location marker.\n");
-        return -1;
-    }
     maineRoute.clear();maineRouteStep=0;
     wmGenData.currentAreaId = areaIdx;
     wmGenData.walkDestinationX = 0;
     wmGenData.walkDestinationY = 0;
     wmGenData.isWalking = false;
 
-    wmGenData.worldPosX = city->x + citySizeDescription->frmImage.getWidth() / 2 - WM_VIEW_X;
-    wmGenData.worldPosY = city->y + citySizeDescription->frmImage.getHeight() / 2 - WM_VIEW_Y;
-
-    if (!wasLocked) {
-        citySizeDescription->frmImage.unlock();
-    }
+    wmGenData.worldPosX = live::centers[town][0];
+    wmGenData.worldPosY = live::centers[town][1];
 
     return 0;
 }

@@ -122,6 +122,41 @@ static int gCharacterSelectorWindowCreateButton = -1;
 static int gCharacterSelectorWindowBackButton = -1;
 
 
+static bool gUsingMainePreset;
+struct MainePreset {
+    const char* name;
+    const char* role;
+    std::array<int, PRIMARY_STAT_COUNT> stats;
+    std::array<int, DEFAULT_TAGGED_SKILLS> skills;
+};
+static constexpr MainePreset mainePresets[]{
+    {"Rowan", "Trail guard", {7, 6, 7, 4, 5, 6, 5}, {SKILL_SMALL_GUNS, SKILL_OUTDOORSMAN, SKILL_FIRST_AID}},
+    {"Ellis", "Road scout", {5, 7, 5, 4, 5, 9, 5}, {SKILL_SNEAK, SKILL_LOCKPICK, SKILL_OUTDOORSMAN}},
+    {"Morgan", "Camp medic", {4, 5, 5, 8, 8, 5, 5}, {SKILL_DOCTOR, SKILL_SPEECH, SKILL_BARTER}},
+};
+
+static const MainePreset& currentMainePreset()
+{
+    return mainePresets[gCurrentPremadeCharacter % std::size(mainePresets)];
+}
+
+static bool useMainePreset()
+{
+    if (_proto_dude_init("premade\\player.gcd") == -1) return false;
+    _ResetPlayer();
+    const auto& preset = currentMainePreset();
+    for (int index = 0; index < PRIMARY_STAT_COUNT; ++index) {
+        if (critterSetBaseStat(gDude, index, preset.stats[index]) == -1) return false;
+    }
+    auto skills = preset.skills;
+    skillsSetTagged(skills.data(), skills.size());
+    dudeSetName(preset.name);
+    gCharacterEditorRemainingCharacterPoints = 0;
+    critterUpdateDerivedStats(gDude);
+    critterAdjustHitPoints(gDude, 10000);
+    return true;
+}
+
 static std::vector<PremadeCharacterDescription> gCustomPremadeCharacterDescriptions;
 
 // 0x4A71D0
@@ -363,8 +398,8 @@ static bool characterSelectorWindowRefresh()
     snprintf(path, sizeof(path), "%s.gcd", gCustomPremadeCharacterDescriptions[gCurrentPremadeCharacter].fileName);
     premadeCharactersLocalizePath(path);
 
-    if (_proto_dude_init(path) == -1) {
-        debugPrint("\n ** Error in dude init! **\n");
+    gUsingMainePreset = _proto_dude_init(path) == -1;
+    if (gUsingMainePreset && !useMainePreset()) {
         return false;
     }
 
@@ -390,8 +425,14 @@ static bool characterSelectorWindowRefresh()
 // 0x4A7E08
 static bool characterSelectorWindowRenderFace()
 {
-    bool success = false;
-
+    if (gUsingMainePreset) {
+        const int oldFont = fontGetCurrent();
+        fontSetCurrent(103);
+        windowDrawText(gCharacterSelectorWindow, currentMainePreset().role,
+            170, 54, 111, _colorTable[(29 << 10) | (27 << 5) | 21]);
+        fontSetCurrent(oldFont);
+        return true;
+    }
     FrmImage faceFrmImage;
     int faceFid = buildFid(OBJ_TYPE_INTERFACE, gCustomPremadeCharacterDescriptions[gCurrentPremadeCharacter].face, 0, 0, 0);
     if (faceFrmImage.lock(faceFid)) {
@@ -400,12 +441,12 @@ static bool characterSelectorWindowRenderFace()
             int width = faceFrmImage.getWidth();
             int height = faceFrmImage.getHeight();
             blitBufferToBufferTrans(data, width, height, width, (gCharacterSelectorWindowBuffer + CS_WINDOW_WIDTH * 23 + 27), CS_WINDOW_WIDTH);
-            success = true;
         }
         faceFrmImage.unlock();
     }
 
-    return success;
+    // Installed presets can still be selected if their portrait is unavailable.
+    return true;
 }
 
 // 0x4A7EA8
@@ -629,7 +670,8 @@ static bool characterSelectorWindowRenderStats()
         y += vh;
 
         str = skillGetName(skills[index]);
-        strcpy(text, str);
+        if (!str) continue;
+        snprintf(text, sizeof(text), "%s", str);
 
         length = fontGetStringWidth(text);
         fontDrawText(gCharacterSelectorWindowBuffer + CS_WINDOW_WIDTH * y + CS_WINDOW_SECONDARY_STAT_MID_X - length, text, length, CS_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
@@ -649,7 +691,8 @@ static bool characterSelectorWindowRenderStats()
         y += vh;
 
         str = traitGetName(traits[index]);
-        strcpy(text, str);
+        if (!str) continue;
+        snprintf(text, sizeof(text), "%s", str);
 
         length = fontGetStringWidth(text);
         fontDrawText(gCharacterSelectorWindowBuffer + CS_WINDOW_WIDTH * y + CS_WINDOW_SECONDARY_STAT_MID_X - length, text, length, CS_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
@@ -663,6 +706,8 @@ static bool characterSelectorWindowRenderStats()
 // 0x4A8AE4
 static bool characterSelectorWindowRenderBio()
 {
+    if (gUsingMainePreset) return true;
+
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
 
