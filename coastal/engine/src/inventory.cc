@@ -537,6 +537,29 @@ void _inven_reset_dude()
     _inven_pid = 0x1000000;
 }
 
+static bool loadDefaultInventoryMessages()
+{
+    constexpr const char* summary[]{
+        "STR", "PER", "END", "CHA", "INT", "AGI", "LCK",
+        "Health", "Armor", "Physical", "Laser", "Fire", "Plasma", "Blast",
+        "Empty", "Damage:", "Range:", "Ammo:", "Unequipped",
+        "You need more action points to open the backpack.",
+        "Load:", "Move items", "All", "Set timer", "Unarmed:",
+        "That would exceed your carry limit.",
+        "There's no room for that item.",
+        "We have a deal.",
+        "I can't accept that offer.",
+        "Successful theft earned %d XP.",
+        "Weight",
+        "You can't carry that load.",
+        "That load is too heavy.",
+    };
+    for (int id = 0; id < static_cast<int>(sizeof(summary) / sizeof(summary[0])); ++id) {
+        if (!messageListAddText(&gInventoryMessageList, id, summary[id])) return false;
+    }
+    return messageListAddText(&gInventoryMessageList, 50, "There's nothing here to take.");
+}
+
 // inventory_msg_init
 // 0x46E73C
 static int inventoryMessageListInit()
@@ -547,8 +570,13 @@ static int inventoryMessageListInit()
         return -1;
 
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "inventry.msg");
-    if (!messageListLoad(&gInventoryMessageList, path))
-        return -1;
+    if (!messageListLoad(&gInventoryMessageList, path)) {
+        messageListFree(&gInventoryMessageList);
+        if (!loadDefaultInventoryMessages()) {
+            messageListFree(&gInventoryMessageList);
+            return -1;
+        }
+    }
 
     return 0;
 }
@@ -1755,7 +1783,7 @@ static int inventoryCommonInit()
     }
 
     if (index != INVENTORY_WINDOW_CURSOR_COUNT) {
-        for (; index >= 0; index--) {
+        while (--index >= 0) {
             artUnlock(gInventoryCursorData[index].frmHandle);
         }
 
@@ -3281,12 +3309,11 @@ static void inventoryExamineItem(Object* critter, Object* item)
             messageListItem.num = 541;
         }
 
-        if (!messageListGetItem(&gProtoMessageList, &messageListItem)) {
-            debugPrint("\nError: Couldn't find message!");
-        }
+        const char* weightFormat = messageListGetItem(&gProtoMessageList, &messageListItem)
+            ? messageListItem.text : "Weight: %d";
 
         char formattedText[40];
-        snprintf(formattedText, sizeof(formattedText), messageListItem.text, weight);
+        snprintf(formattedText, sizeof(formattedText), weightFormat, weight);
         inventoryRenderItemDescription(formattedText);
     }
 

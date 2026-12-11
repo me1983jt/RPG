@@ -25,7 +25,8 @@ inline ActionFrame actionFrame(int fid)
     if (FID_TYPE(fid) != OBJ_TYPE_INTERFACE) return {};
     const int id = fid & 0xFFF;
     switch (id) {
-    case 0: return {1, 1};
+    case 0:
+    case 266: return {1, 1};
     case 1:
     case 249: return {32, 16, 0, 7};
     case 250: return {29, 23, 14, 22};
@@ -35,6 +36,7 @@ inline ActionFrame actionFrame(int fid)
     case 283: return {69, 262};
     case 284: return {50, 21, 15, 10};
     case 285: return {29, 23};
+    case 286: return {31, 18, 15, 17};
     }
     constexpr int normalIds[]{253, 255, 257, 259, 261, 263, 265, 302, 304, 435};
     constexpr std::string_view labels[]{
@@ -96,6 +98,15 @@ inline void paintActionFrame(int id, const ActionFrame& frame, unsigned char* pi
             } else if (id == 250 || id == 285) {
                 const int tip = id == 285 ? frame.width - 1 - x : x;
                 if (tip < 14 && std::abs(y - 10) <= tip / 2) pixels[y * frame.width + x] = ink;
+            } else if (id == 286) {
+                // A gloved pointing hand. Keep the pointer tip beside the native hotspot.
+                const bool finger = x >= 1 && x < 18 && y >= 1 && y <= 5;
+                const bool glove = x >= 10 && x <= 26 && y >= 5 && y <= 13
+                    && (x >= 15 || y <= 10) && (x <= 22 || y >= 7);
+                const bool cuff = x >= 24 && x <= 29 && y >= 8 && y <= 15;
+                if (finger || glove || cuff) {
+                    pixels[y * frame.width + x] = cuff ? rim : y <= 3 || (glove && y <= 8) ? ink : shade;
+                }
             } else if (id == 251 || id == 293) {
                 const int dx = std::abs(x - 10);
                 const int dy = std::abs(y - 10);

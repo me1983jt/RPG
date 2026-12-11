@@ -14,7 +14,7 @@ int main()
 
     assert(actionFrame(283).width == 0);
     assert(actionFrame(fid(500)).width == 0);
-    for (int id : {0, 1, 249, 250, 251, 252, 253, 262, 263, 282, 283, 284, 285, 293, 301, 302, 434, 435}) {
+    for (int id : {0, 1, 249, 250, 251, 252, 253, 262, 263, 266, 282, 283, 284, 285, 286, 293, 301, 302, 434, 435}) {
         const auto frame = actionFrame(fid(id));
         assert(frame.width > 0 && frame.height > 0);
         std::vector<unsigned char> data(actionFrameSize(frame) + 2, 0xFF);
@@ -33,6 +33,16 @@ int main()
             assert(std::count(begin, data.end() - 1, 0) < pixels.size / 2);
         }
     }
+    const auto hand = actionFrame(fid(286));
+    assert(hand.width == 31 && hand.height == 18);
+    std::array<unsigned char, 31 * 18> glove{};
+    paintActionFrame(286, hand, glove.data(), palette.data());
+    assert(glove[0] == 0 && glove[31 + 1] != 0);
+    const auto blank = actionFrame(fid(266));
+    unsigned char clearPixel = 255;
+    paintActionFrame(266, blank, &clearPixel, palette.data());
+    assert(clearPixel == 0);
+
     const auto normal = actionFrame(fid(263));
     const auto selected = actionFrame(fid(262));
     std::array<unsigned char, 40 * 40> original{}, highlighted{};

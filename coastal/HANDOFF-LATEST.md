@@ -1,3 +1,9 @@
+## Backpack opens without the master archive
+
+The inventory loader supplies built-in labels and trade/transfer notices when `inventry.msg` is unavailable. The native art cache also supplies an original gloved cursor and transparent blank frame for inventory controls. Existing language files and cursor frames take priority. The item-inspect weight line now has a safe default when its prototype text entry is missing.
+
+The Linux smoke loaded York map 181, opened and drew a 640x480 backpack window, then closed it with a queued Escape. This passed both with normal data and with the master archive absent plus the index and prototype packs. The test did not exercise equipping, transfer, barter, or frontend character creation. Continue with the normal Begin Journey path, York art integration, gameplay tests, and save compatibility before changing Android's required import files.
+
 ## Five York districts load without the master archive
 
 Build an optional prototype compatibility pack from a user's local source archives with `python3 tools/build_york_prototypes.py york-*.log --archive /path/to/master.dat --archive /path/to/patch000.dat`. Supply archives in ascending load priority. The tool selects only actually observed prototype paths, excludes artwork, checks record types and verifies the output bytes before publishing. The app imports it alongside the other optional archives, and the engine mounts it below the existing game data so installed overrides retain priority.
