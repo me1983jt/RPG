@@ -7,6 +7,7 @@
 #include "animation.h"
 #include "color.h"
 #include "maine/action-art.h"
+#include "maine/york-replacement-art.h"
 #include "maine/legacy-skin.h"
 #include "maine/snow-terrain.h"
 #include "maine/original-floor.h"
@@ -874,7 +875,7 @@ bool artExists(int fid)
         }
     }
 
-    return result || maine::actionFrame(fid).width != 0;
+    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr;
 }
 
 // NOTE: Exactly the same implementation as `artExists`.
@@ -892,7 +893,7 @@ bool _art_fid_valid(int fid)
         }
     }
 
-    return result || maine::actionFrame(fid).width != 0;
+    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr;
 }
 
 // 0x419998
@@ -968,6 +969,14 @@ static int artCacheGetFileSizeImpl(int fid, int* sizePtr)
                 result = 0;
             }
             fileClose(stream);
+        }
+    }
+
+    if (result == -1) {
+        const auto replacement = maine::yorkReplacement(fid);
+        if (replacement.pixels != nullptr) {
+            *sizePtr = maine::actionFrameSize(replacement.dimensions);
+            return 0;
         }
     }
 
@@ -1087,6 +1096,15 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
                 }
             }
             result = 0;
+        }
+    }
+
+    if (result == -1) {
+        const auto replacement = maine::yorkReplacement(fid);
+        if (replacement.pixels != nullptr && *sizePtr >= maine::actionFrameSize(replacement.dimensions)) {
+            maine::writeYorkReplacement(replacement, data, _colorTable);
+            *sizePtr = maine::actionFrameSize(replacement.dimensions);
+            return 0;
         }
     }
 

@@ -1,3 +1,9 @@
+## York tree and straight-wall art without the master archive
+
+The art cache supplies the authored tree (scenery 262, 52×81, offset −5/+6) and wide straight wall (wall 395, 32×120, offset 0/+12) when their installed FRMs are absent. The engine maps the original PNG colors into the active palette and keeps the existing one-frame geometry, transparencies and anchors. Installed art takes priority. The York storefront painter still runs at draw time.
+
+The portable frame test passed with undefined-behavior checks, including all direction offsets and the transparency mask with the fallback palette. In-game alignment, storefront appearance and door interaction still need a render smoke test. The local source frames confirmed the remaining art sizes: wall 396 is 16×120, corner 248 is 32×125, and the doorway jambs 393 and 394 are 57×111 and 24×102. The supplied corner and doorway images are 32×120, so matching frames are needed before adding those replacements.
+
 ## Begin Journey reaches York without the master archive
 
 The preset selector supplies original Maine characters when installed preset data is missing. Skill names, descriptions, and attribute labels are available when the skill message table is absent. York can use the atlas town center without loading the legacy world-map sphere art.
