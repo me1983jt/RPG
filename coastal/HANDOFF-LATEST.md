@@ -1,3 +1,9 @@
+## Built-in action menu and world cursor art
+
+The art cache now supplies original fallback frames for the action-menu canvas, inspect and hit overlays, normal and selected action rows, and the isometric hover cursors. The fallbacks preserve the frame sizes and anchors expected by the existing menu layout. Installed compatible artwork keeps priority. The portable test checks frame bounds, palette use and distinct normal and selected rows.
+
+The Linux archive-absent smoke reached `gmouse_init` and opened all six prototype indexes before stopping at the missing `text/english/game/pro_scen.msg`. The missing `premade/player.gcd` also logged a player initialization error ahead of that stop. Together those are the next startup dependencies. A run with the full game data still reached York map 181 and returned from the backpack. The fallback art has not been visually checked in live play because the archive-absent run stopped before reaching the game.
+
 ## Archive-absent party and HUD startup
 
 When `data/party.txt` is missing, the engine uses a player-only roster for bootstrap diagnostics. Existing party configuration takes priority. Save and load entry points reject the bootstrap roster because the legacy save stream contains level data in roster order. Missing `intrface.msg` no longer blocks the condition HUD, which uses built-in English labels where localized text is unavailable.

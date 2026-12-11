@@ -6,6 +6,7 @@
 
 #include "animation.h"
 #include "color.h"
+#include "maine/action-art.h"
 #include "maine/legacy-skin.h"
 #include "maine/snow-terrain.h"
 #include "maine/original-floor.h"
@@ -873,7 +874,7 @@ bool artExists(int fid)
         }
     }
 
-    return result;
+    return result || maine::actionFrame(fid).width != 0;
 }
 
 // NOTE: Exactly the same implementation as `artExists`.
@@ -891,7 +892,7 @@ bool _art_fid_valid(int fid)
         }
     }
 
-    return result;
+    return result || maine::actionFrame(fid).width != 0;
 }
 
 // 0x419998
@@ -970,6 +971,12 @@ static int artCacheGetFileSizeImpl(int fid, int* sizePtr)
         }
     }
 
+    const auto fallback = maine::actionFrame(fid);
+    if (result == -1 && fallback.width != 0) {
+        *sizePtr = maine::actionFrameSize(fallback);
+        return 0;
+    }
+
     return result;
 }
 
@@ -1007,50 +1014,50 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
             // once on cache load. All subsequent restores use the same pixels.
             const int id = fid & 0xFFF;
             Art* art = reinterpret_cast<Art*>(data);
-            const bool skinInterface = FID_TYPE(fid) == OBJ_TYPE_INTERFACE && maine::legacy_skin::supports(id);
-            auto ground = maine::snow_terrain::Ground::none;
-            auto winter = maine::winter_scenery::Surface::none;
-            auto wall = maine::architecture::Wall::none;
+            const bool skinInterface = FID_TYPE(fid) == OBJ_TYPE_INTERFACE && ::maine::legacy_skin::supports(id);
+            auto ground = ::maine::snow_terrain::Ground::none;
+            auto winter = ::maine::winter_scenery::Surface::none;
+            auto wall = ::maine::architecture::Wall::none;
             const int objectType = FID_TYPE(fid);
             char name[13] = {};
             if (objectType == OBJ_TYPE_TILE || objectType == OBJ_TYPE_SCENERY || objectType == OBJ_TYPE_WALL) {
                 if (artCopyFileName(objectType, id, name) == 0) {
                     for (char& c : name) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-                    if (objectType == OBJ_TYPE_TILE) ground = maine::snow_terrain::classify(name);
-                    if (objectType == OBJ_TYPE_WALL) wall = maine::architecture::classify(name);
-                    else winter = maine::winter_scenery::classify(objectType == OBJ_TYPE_TILE, name);
+                    if (objectType == OBJ_TYPE_TILE) ground = ::maine::snow_terrain::classify(name);
+                    if (objectType == OBJ_TYPE_WALL) wall = ::maine::architecture::classify(name);
+                    else winter = ::maine::winter_scenery::classify(objectType == OBJ_TYPE_TILE, name);
                 }
             }
             bool sharedFrame = true;
             for (int direction = 1; direction < 6; ++direction)
                 if (art->dataOffsets[direction] != art->dataOffsets[0]) sharedFrame = false;
-            const auto buildingFinish = (objectType == OBJ_TYPE_TILE || objectType == OBJ_TYPE_SCENERY) ? maine::building_finish::classify(objectType == OBJ_TYPE_TILE, name) : maine::building_finish::Finish::none;
-            const bool originalScenery = objectType == OBJ_TYPE_SCENERY && sharedFrame && maine::original_scenery::supports(name);
-            if ((originalScenery || skinInterface || ground != maine::snow_terrain::Ground::none || (sharedFrame && (winter != maine::winter_scenery::Surface::none || wall != maine::architecture::Wall::none))) && art->frameCount == 1) {
+            const auto buildingFinish = (objectType == OBJ_TYPE_TILE || objectType == OBJ_TYPE_SCENERY) ? ::maine::building_finish::classify(objectType == OBJ_TYPE_TILE, name) : ::maine::building_finish::Finish::none;
+            const bool originalScenery = objectType == OBJ_TYPE_SCENERY && sharedFrame && ::maine::original_scenery::supports(name);
+            if ((originalScenery || skinInterface || ground != ::maine::snow_terrain::Ground::none || (sharedFrame && (winter != ::maine::winter_scenery::Surface::none || wall != ::maine::architecture::Wall::none))) && art->frameCount == 1) {
                 const long long offset = static_cast<long long>(sizeof(Art)) + art->dataOffsets[0] + art->padding[0];
                 if (offset >= static_cast<long long>(sizeof(Art)) && offset + static_cast<long long>(sizeof(ArtFrame)) <= *sizePtr) {
                     auto* frame = reinterpret_cast<ArtFrame*>(data + offset);
                     if (frame->size >= 0 && offset + static_cast<long long>(sizeof(ArtFrame)) + frame->size <= *sizePtr) {
                         auto* pixels = data + offset + sizeof(ArtFrame);
                         const auto size = static_cast<std::size_t>(frame->size);
-                        if (originalScenery && maine::original_scenery::apply(name, pixels, size, frame->width, frame->height, _cmap, _mappedColor)) {}
-                        else if (skinInterface) maine::legacy_skin::apply(id, pixels, size, frame->width, frame->height, _cmap);
-                        else if (ground != maine::snow_terrain::Ground::none && sharedFrame && maine::original_floor::apply(name, pixels, size, frame->width, frame->height, _cmap, _mappedColor)) {}
-                        else if (ground != maine::snow_terrain::Ground::none) maine::snow_terrain::apply(ground, pixels, size, frame->width, frame->height, _cmap, _mappedColor);
-                        else if (wall != maine::architecture::Wall::none) maine::architecture::apply(wall, pixels, size, frame->width, frame->height, _cmap, _mappedColor);
-                        else if (buildingFinish == maine::building_finish::Finish::roof && maine::building_finish::apply(buildingFinish, pixels, size, frame->width, frame->height, _cmap, _mappedColor)) {}
-                        else maine::winter_scenery::apply(winter, pixels, size, frame->width, frame->height, _cmap, _mappedColor);
+                        if (originalScenery && ::maine::original_scenery::apply(name, pixels, size, frame->width, frame->height, _cmap, _mappedColor)) {}
+                        else if (skinInterface) ::maine::legacy_skin::apply(id, pixels, size, frame->width, frame->height, _cmap);
+                        else if (ground != ::maine::snow_terrain::Ground::none && sharedFrame && ::maine::original_floor::apply(name, pixels, size, frame->width, frame->height, _cmap, _mappedColor)) {}
+                        else if (ground != ::maine::snow_terrain::Ground::none) ::maine::snow_terrain::apply(ground, pixels, size, frame->width, frame->height, _cmap, _mappedColor);
+                        else if (wall != ::maine::architecture::Wall::none) ::maine::architecture::apply(wall, pixels, size, frame->width, frame->height, _cmap, _mappedColor);
+                        else if (buildingFinish == ::maine::building_finish::Finish::roof && ::maine::building_finish::apply(buildingFinish, pixels, size, frame->width, frame->height, _cmap, _mappedColor)) {}
+                        else ::maine::winter_scenery::apply(winter, pixels, size, frame->width, frame->height, _cmap, _mappedColor);
                     }
                 }
             }
             // Animated wooden doors: preserve each frame's geometry and all transparent pixels.
-            if (buildingFinish == maine::building_finish::Finish::woodDoor && sharedFrame && art->frameCount > 0 && art->frameCount <= 128) {
+            if (buildingFinish == ::maine::building_finish::Finish::woodDoor && sharedFrame && art->frameCount > 0 && art->frameCount <= 128) {
                 long long offset = static_cast<long long>(sizeof(Art)) + art->dataOffsets[0] + art->padding[0];
                 for (int frameIndex = 0; frameIndex < art->frameCount; ++frameIndex) {
                     if (offset < static_cast<long long>(sizeof(Art)) || offset + static_cast<long long>(sizeof(ArtFrame)) > *sizePtr) break;
                     auto* frame = reinterpret_cast<ArtFrame*>(data + offset);
                     if (frame->size < 0 || offset + static_cast<long long>(sizeof(ArtFrame)) + frame->size > *sizePtr) break;
-                    maine::building_finish::apply(buildingFinish, data + offset + sizeof(ArtFrame), static_cast<std::size_t>(frame->size), frame->width, frame->height, _cmap, _mappedColor);
+                    ::maine::building_finish::apply(buildingFinish, data + offset + sizeof(ArtFrame), static_cast<std::size_t>(frame->size), frame->width, frame->height, _cmap, _mappedColor);
                     offset += sizeof(ArtFrame) + frame->size + paddingForSize(frame->size);
                 }
             }
@@ -1059,8 +1066,8 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
                 const char* filename = strrchr(artFileName, '\\');
                 if (filename == nullptr) filename = strrchr(artFileName, '/');
                 filename = filename == nullptr ? artFileName : filename + 1;
-                const bool originalReplacement = maine::custom_art::replace(filename, data, static_cast<std::size_t>(*sizePtr));
-                if (!originalReplacement && maine::civilian_clothing::supports(filename)) {
+                const bool originalReplacement = ::maine::custom_art::replace(filename, data, static_cast<std::size_t>(*sizePtr));
+                if (!originalReplacement && ::maine::civilian_clothing::supports(filename)) {
                     long long visited[6] = {};
                     int visitedCount = 0;
                     for (int direction = 0; direction < 6; ++direction) {
@@ -1073,7 +1080,7 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
                             if (offset < static_cast<long long>(sizeof(Art)) || offset + static_cast<long long>(sizeof(ArtFrame)) > *sizePtr) break;
                             auto* frame = reinterpret_cast<ArtFrame*>(data + offset);
                             if (frame->size < 0 || offset + static_cast<long long>(sizeof(ArtFrame)) + frame->size > *sizePtr) break;
-                            maine::civilian_clothing::apply(data + offset + sizeof(ArtFrame), static_cast<std::size_t>(frame->size), frame->width, frame->height, _cmap, _mappedColor);
+                            ::maine::civilian_clothing::apply(data + offset + sizeof(ArtFrame), static_cast<std::size_t>(frame->size), frame->width, frame->height, _cmap, _mappedColor);
                             offset += sizeof(ArtFrame) + frame->size + paddingForSize(frame->size);
                         }
                     }
@@ -1081,6 +1088,13 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
             }
             result = 0;
         }
+    }
+
+    const auto fallback = maine::actionFrame(fid);
+    if (result == -1 && fallback.width != 0 && *sizePtr >= maine::actionFrameSize(fallback)) {
+        maine::writeActionArt(fid, fallback, data, _colorTable);
+        *sizePtr = maine::actionFrameSize(fallback);
+        return 0;
     }
 
     return result;
