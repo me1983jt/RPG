@@ -243,12 +243,13 @@ int _obj_examine(Object* a1, Object* a2)
 // 0x49AD88
 int _obj_examine_func(Object* critter, Object* target, void (*fn)(char* string))
 {
-    if (critter && critter == gDude && maineIsYorkWell(target) && fn) {
-        char text[128];
-        snprintf(text, sizeof(text), "%s", maineYorkWellRepaired() ? "York's repaired well draws clean water."
-            : "The crank is loose and the chain has slipped. Use the well to spend twenty minutes repairing it.");
-        fn(text);
-        return 0;
+    if (critter && critter == gDude && fn) {
+        if (const char* description = maineYorkRecoveryDescription(target)) {
+            char text[128];
+            snprintf(text, sizeof(text), "%s", description);
+            fn(text);
+            return 0;
+        }
     }
     if (critter == gDude && maineInspectDeliveryProp(target, fn)) return 0;
     if (critterIsDead(critter)) {
@@ -1442,7 +1443,7 @@ int _check_scenery_ap_cost(Object* obj, Object* a2)
 // 0x49C740
 int _obj_use(Object* user, Object* targetObj)
 {
-    if (maineUseYorkWell(user, targetObj)) return 0;
+    if (maineUseYorkRecovery(user, targetObj)) return 0;
     int type = FID_TYPE(targetObj->fid);
     if (user == gDude) {
         if (type != OBJ_TYPE_SCENERY) {

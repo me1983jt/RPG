@@ -14,5 +14,7 @@ namespace fallout {
 inline constexpr int yorkWellTile = 20702;
 bool maineIsYorkWell(Object* object);
 bool maineYorkWellRepaired();
-bool maineUseYorkWell(Object* user, Object* target);
+bool maineIsYorkStreetlamp(Object* object);
+const char* maineYorkRecoveryDescription(Object* object);
+bool maineUseYorkRecovery(Object* user, Object* target);
 }

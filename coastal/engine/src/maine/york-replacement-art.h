@@ -1,6 +1,7 @@
 #pragma once
 
 #include "maine/action-art.h"
+#include <array>
 #include <iterator>
 
 #include "maine/york-replacement-pixels.h"
@@ -38,6 +39,31 @@ inline constexpr YorkReplacement yorkDoorFrames[]{
     yorkFrame<11, 75>(3, 0, 9, york_door_6_colors, york_door_6_pixels),
 };
 
+inline constexpr unsigned char yorkLampColors[][3] = {
+    {0, 0, 0}, {43, 45, 43}, {76, 79, 75}, {104, 104, 92},
+    {111, 88, 58}, {141, 142, 132},
+};
+
+inline constexpr auto yorkLampPixels = [] {
+    std::array<unsigned char, 29 * 79> pixels{};
+    for (int y = 0; y < 79; ++y) {
+        for (int x = 0; x < 29; ++x) {
+            const int distance = x > 14 ? x - 14 : 14 - x;
+            unsigned char color = 0;
+            if (y >= 3 && y <= 15 && distance <= 13 - (y > 8 ? y - 8 : 8 - y)) {
+                color = y < 7 && distance < 8 ? 5 : y < 12 ? 2 : 1;
+            } else if (y > 15 && y < 72 && distance < 3) {
+                color = x == 13 ? 3 : x < 13 ? 2 : 1;
+            } else if (y >= 72 && y <= 77 && distance <= 7) {
+                color = y == 72 ? 5 : 2;
+            }
+            if (y >= 15 && y <= 19 && distance <= 6) color = distance >= 5 ? 1 : 4;
+            pixels[y * 29 + x] = color;
+        }
+    }
+    return pixels;
+}();
+
 inline YorkReplacement yorkReplacement(int fid)
 {
     const auto id = fid & 0xFFF;
@@ -46,6 +72,9 @@ inline YorkReplacement yorkReplacement(int fid)
     }
     if (FID_TYPE(fid) == OBJ_TYPE_SCENERY && id == 460) {
         return yorkFrame<91, 99>(-35, 21, 1, ::maine::original_scenery::colors, ::maine::original_scenery::sprite18);
+    }
+    if (FID_TYPE(fid) == OBJ_TYPE_SCENERY && id == 121) {
+        return {{29, 79, 0, 5}, 10, yorkLampColors, yorkLampPixels.data(), std::size(yorkLampColors)};
     }
     if (FID_TYPE(fid) == OBJ_TYPE_TILE) {
         switch (id) {
@@ -86,6 +115,10 @@ inline void writeYorkReplacement(const YorkReplacement& replacement, unsigned ch
     art.frameCount = 1;
     std::fill_n(art.xOffsets, 6, dimensions.x);
     std::fill_n(art.yOffsets, 6, dimensions.y);
+    if (replacement.pixels == yorkLampPixels.data()) {
+        std::fill_n(art.xOffsets + 1, 5, -178);
+        std::fill_n(art.yOffsets + 1, 5, 32);
+    }
     const ArtFrame frame{dimensions.width, dimensions.height, dimensions.width * dimensions.height, 0, 0};
     art.dataSize = sizeof(frame) + frame.size;
     std::memcpy(data, &art, sizeof(art));

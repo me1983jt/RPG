@@ -165,20 +165,73 @@ bool maineYorkWellRepaired()
     return (travelFlags & yorkWellRepaired) != 0;
 }
 
-bool maineUseYorkWell(Object* user, Object* target)
+constexpr unsigned yorkStreetlampRepaired = 1u << 31;
+constexpr int yorkStreetlampTile = 20508;
+constexpr int streetlampPid = 0x020000F8;
+
+bool maineIsYorkStreetlamp(Object* object)
 {
-    if (!user || user != gDude || !maineIsYorkWell(target)) return false;
+    return object && mapGetCurrentMap() == 181 && object->elevation == 0
+        && object->tile == yorkStreetlampTile && object->pid == streetlampPid;
+}
+
+static bool yorkStreetlampIsLit()
+{
+    const int time = gameTimeGetHour();
+    return (travelFlags & yorkStreetlampRepaired) && (time >= 1800 || time < 600);
+}
+
+static void updateYorkStreetlamp()
+{
+    if (mapGetCurrentMap() != 181 || !gDude || gDude->elevation != 0) return;
+    for (auto* obj = objectFindFirstAtLocation(0, yorkStreetlampTile); obj; obj = objectFindNextAtLocation()) {
+        if (!maineIsYorkStreetlamp(obj)) continue;
+        const bool lit = yorkStreetlampIsLit();
+        const int radius = lit ? 8 : 0;
+        const int intensity = lit ? 65536 : 0;
+        if (obj->lightDistance != radius || obj->lightIntensity != intensity) {
+            objectSetLight(obj, radius, intensity, nullptr);
+            tileWindowRefresh();
+        }
+        break;
+    }
+}
+
+const char* maineYorkRecoveryDescription(Object* object)
+{
+    if (maineIsYorkWell(object)) {
+        return maineYorkWellRepaired() ? "York's repaired well draws clean water."
+            : "The crank is loose and the chain has slipped. Use the well to spend twenty minutes repairing it.";
+    }
+    if (maineIsYorkStreetlamp(object)) {
+        if (!(travelFlags & yorkStreetlampRepaired)) {
+            return "The lantern by the well is out. Use it to spend fifteen minutes repairing it.";
+        }
+        return yorkStreetlampIsLit() ? "The repaired streetlamp lights the lane by the well."
+            : "The streetlamp is repaired. It comes on at dusk.";
+    }
+    return nullptr;
+}
+
+bool maineUseYorkRecovery(Object* user, Object* target)
+{
+    if (!user || user != gDude) return false;
+    const bool well = maineIsYorkWell(target);
+    if (!well && !maineIsYorkStreetlamp(target)) return false;
+    const unsigned repaired = well ? yorkWellRepaired : yorkStreetlampRepaired;
     const char* message;
     if (isInCombat() || objectGetDistanceBetween(user, target) > 1 || user->elevation != target->elevation) {
-        message = "Stand beside the well outside combat to work on it.";
-    } else if (maineYorkWellRepaired()) {
-        message = "The repaired well draws clean water.";
+        message = "Stand beside it outside combat to make the repair.";
+    } else if (travelFlags & repaired) {
+        message = maineYorkRecoveryDescription(target);
     } else if (!session || clockError) {
         message = "York's recovery progress is unavailable in this save.";
     } else {
-        travelFlags |= yorkWellRepaired;
-        gameTimeAddSeconds(20 * 60);
-        message = "You reseat the chain and tighten the crank. York's well works again.";
+        travelFlags |= repaired;
+        gameTimeAddSeconds((well ? 20 : 15) * 60);
+        if (!well) updateYorkStreetlamp();
+        message = well ? "You reseat the chain and tighten the crank. York's well works again."
+            : "You fix the lantern by the well. It will light the lane from dusk to dawn.";
     }
     char line[112];
     snprintf(line, sizeof(line), "%s", message);
@@ -211,7 +264,7 @@ static void updateDeliveryScenery()
         const int radius = dark ? 8 : 5;
         const int intensity = dark ? 65536 : 32768;
         for (auto* obj = objectFindFirstAtElevation(0); obj; obj = objectFindNextAtElevation()) {
-            if (obj->pid != 33554680 || obj->lightDistance == radius) continue;
+            if (obj->pid != streetlampPid || maineIsYorkStreetlamp(obj) || obj->lightDistance == radius) continue;
             Rect rect;
             if (objectSetLight(obj, radius, intensity, &rect) == 0) tileWindowRefreshRect(&rect, 0);
         }
@@ -570,7 +623,7 @@ bool maineChooseOrigin(){
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
 void maineReset(){companionFollowOrders.clear();companionOrderMap=-1;trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
 void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());}}
-void maineUpdate(){trackTravel();updateDeliveryScenery();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
+void maineUpdate(){trackTravel();updateDeliveryScenery();updateYorkStreetlamp();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.
 bool maineWriteSave(File* stream)
 {

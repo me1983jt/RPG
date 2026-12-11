@@ -1,3 +1,9 @@
+## York streetlamp recovery
+
+Use the broken streetlamp beside the well in York Village (tile 20508) to repair it in 15 in-game minutes. The repaired lamp lights the lane from 18:00 to 06:00. The repair is one-time and stored in the next unused bit of the existing Maine travel-save payload. York's other lamp still responds to the existing delivery quest. A built-in lamp sprite supplies the missing scenery FRM during archive-absent play.
+
+The Linux smoke tested ordinary object Use, daytime repair, no time cost on repeat use, increased tile light at dusk, reopening the save extension, returning from York Beach, and lights off at dawn. Both standard data and the existing compatibility packs without master.dat passed. Android touch and the full save-slot UI were not exercised.
+
 ## York well recovery loop
 
 Examine the existing public well at tile 20702 in York Village for the repair hint. Use it beside the well outside combat to reseat the chain and tighten the crank. The repair takes 20 in-game minutes once. Casey and Robin approach the repaired well through regular civilian movement when the player is nearby. They face the well and have new dialogue while standing next to it. The well uses the existing Maine well art if the original FRM is missing.

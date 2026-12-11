@@ -2041,7 +2041,7 @@ int _obj_inven_free(Inventory* inventory)
 // 0x48B24C
 bool _obj_action_can_use(Object* obj)
 {
-    if (maineIsYorkWell(obj)) return true;
+    if (maineIsYorkWell(obj) || maineIsYorkStreetlamp(obj)) return true;
     int pid = obj->pid;
     // SFALL
     if (pid != PROTO_ID_LIT_FLARE && !explosiveIsActiveExplosive(pid)) {
