@@ -1,3 +1,4 @@
+#include "maine/town-life.h"
 #include "native.h"
 #include "character.h"
 #include "field-ui.h"
@@ -181,6 +182,21 @@ static bool yorkStreetlampIsLit()
     return (travelFlags & yorkStreetlampRepaired) && (time >= 1800 || time < 600);
 }
 
+static bool yorkMarketOpen()
+{
+    return ::maine::town_life::yorkMarketOpen(gameTimeGetHour(), (travelFlags & yorkStreetlampRepaired) != 0);
+}
+
+const char* maineYorkMarketStatus(int pid)
+{
+    if (pid != 16777710 || mapGetCurrentMap() != 181 || deliveryState() != DeliveryPaid) return nullptr;
+    const int time = gameTimeGetHour();
+    if (::maine::town_life::open(time)) return "Jordan Ames: Shop's open. Take a look.";
+    if (yorkMarketOpen()) return "Jordan Ames: Now that the lamp works, I can trade until nine.";
+    if (time >= 1800 && time < 2100) return "Jordan Ames: I'm closing at dusk until the lamp by the well is fixed.";
+    return "Jordan Ames: Shop's closed. I'll reopen at eight tomorrow morning.";
+}
+
 static void updateYorkStreetlamp()
 {
     if (mapGetCurrentMap() != 181 || !gDude || gDude->elevation != 0) return;
@@ -205,7 +221,7 @@ const char* maineYorkRecoveryDescription(Object* object)
     }
     if (maineIsYorkStreetlamp(object)) {
         if (!(travelFlags & yorkStreetlampRepaired)) {
-            return "The lantern by the well is out. Use it to spend fifteen minutes repairing it.";
+            return "The lantern by the well is out. Repair it to give Jordan enough light to trade after dusk.";
         }
         return yorkStreetlampIsLit() ? "The repaired streetlamp lights the lane by the well."
             : "The streetlamp is repaired. It comes on at dusk.";
@@ -403,8 +419,8 @@ void maineRecordLead(int pid)
                 if (itemAdd(gDude, money, reward) == 0) {
                     setDelivery(DeliveryPaid);
                     if (pinnedLead() == deliveryPin) togglePin(deliveryPin);
-                    notify(reward == 30 ? "Jordan Ames: Crates are dry? Good. Here's 30 caps. I'll send a cart. Shop's open if you need anything."
-                                        : "Jordan Ames: You got the supplies moving. That's worth 50 caps. Shop's open if you need anything.");
+                    notify(reward == 30 ? "Jordan Ames: Crates are dry? Good. Here's 30 caps. I'll send a cart."
+                                        : "Jordan Ames: You got the supplies moving. That's worth 50 caps.");
                 } else {
                     objectDestroy(money, nullptr);
                 }
@@ -472,7 +488,7 @@ static bool stockMerchant(Object* trader, const MerchantSupply* supplies, size_t
 bool maineStockTrader(Object* trader)
 {
     if (trader->pid == 16777710 && mapGetCurrentMap() == 181) {
-        if (deliveryState() != DeliveryPaid) return false;
+        if (deliveryState() != DeliveryPaid || !yorkMarketOpen()) return false;
         constexpr unsigned yorkStocked = 1u << 26;
         const MerchantSupply supplies[] = {
             {PROTO_ID_HEALING_POWDER, 4}, {PROTO_ID_FLARE, 4},

@@ -378,7 +378,9 @@ static void coastalResidentWander()
     const int hour = gameTimeGetHour();
     if (now - lastSpeech >= 15000U) {
         lastSpeech = now;
-        if (const char* remark = ::maine::town_life::ambient(obj->pid, hour, now / 15000U, street)) {
+        const char* remark = maineYorkMarketStatus(obj->pid);
+        if (!remark) remark = ::maine::town_life::ambient(obj->pid, hour, now / 15000U, street);
+        if (remark) {
             char speech[128];
             snprintf(speech, sizeof(speech), "%s", remark);
             Rect rect;

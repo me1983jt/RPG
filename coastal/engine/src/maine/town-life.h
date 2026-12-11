@@ -276,7 +276,12 @@ inline bool canWander(int pid, int hhmm) {
     const auto* resident = find(pid);
     return resident && !resident->merchant && hhmm >= 600 && hhmm < 2100;
 }
-inline bool open(int hhmm) { return hhmm >= 800 && hhmm < 1800; }
+inline constexpr bool open(int hhmm) { return hhmm >= 800 && hhmm < 1800; }
+
+inline constexpr bool yorkMarketOpen(int hhmm, bool lampRepaired)
+{
+    return open(hhmm) || (lampRepaired && hhmm >= 1800 && hhmm < 2100);
+}
 struct StreetLife {
     int map;
     int workTile;

@@ -15,6 +15,7 @@ inline constexpr int yorkWellTile = 20702;
 bool maineIsYorkWell(Object* object);
 bool maineYorkWellRepaired();
 bool maineIsYorkStreetlamp(Object* object);
+const char* maineYorkMarketStatus(int pid);
 const char* maineYorkRecoveryDescription(Object* object);
 bool maineUseYorkRecovery(Object* user, Object* target);
 }

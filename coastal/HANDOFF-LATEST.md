@@ -1,3 +1,9 @@
+## York evening market
+
+After Overdue Delivery is complete, Jordan trades from 08:00 to 18:00. Repairing the public well's streetlamp extends service to 21:00. His talk and ambient lines reflect the same schedule and explain the lamp repair when he closes at dusk. Delivery dialogue still runs outside shop hours. Stock still uses the existing one-time shipment flag.
+
+The Linux smoke seeded the completed delivery state and verified the actual trader availability function before delivery, at opening, at dusk with the lamp broken, after using the lamp repair, at 20:59, at closing, and the following morning. The schedule passed with standard data and with master.dat absent. The archive-absent run logged missing merchandise prototypes, so it did not verify stocked barter. The barter window and Android were not exercised.
+
 ## York streetlamp recovery
 
 Use the broken streetlamp beside the well in York Village (tile 20508) to repair it in 15 in-game minutes. The repaired lamp lights the lane from 18:00 to 06:00. The repair is one-time and stored in the next unused bit of the existing Maine travel-save payload. York's other lamp still responds to the existing delivery quest. A built-in lamp sprite supplies the missing scenery FRM during archive-absent play.

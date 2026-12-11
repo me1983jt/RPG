@@ -1906,9 +1906,15 @@ int _talk_to(Object* a1, Object* a2)
             snprintf(line, sizeof(line), "%s", greeting);
             displayMonitorAddMessage(line);
             maineRecordLead(a2->pid);
+            const char* market = maineYorkMarketStatus(a2->pid);
+            if (market) {
+                snprintf(line, sizeof(line), "%s", market);
+                displayMonitorAddMessage(line);
+            }
             if (maineStockTrader(a2) && gameDialogTradeCoastal(a2)) {
                 return 0;
             }
+            if (market) return 0;
             if (const char* ambient = ::maine::town_life::ambient(a2->pid, gameTimeGetHour(), gameTimeGetTime() / 600)) {
                 char speech[128];
                 snprintf(speech, sizeof(speech), "%s", ambient);
