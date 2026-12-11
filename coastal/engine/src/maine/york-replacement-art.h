@@ -15,17 +15,30 @@ struct YorkReplacement {
     std::size_t colorCount = 0;
 };
 
+template <std::size_t Width, std::size_t Height, std::size_t Colors, std::size_t Pixels>
+constexpr YorkReplacement yorkFrame(short x, short y, short fps,
+    const unsigned char (&colors)[Colors][3], const unsigned char (&pixels)[Pixels])
+{
+    static_assert(Pixels == Width * Height);
+    static_assert(Colors <= 256);
+    return {{Width, Height, x, y}, fps, colors, pixels, Colors};
+}
+
 inline YorkReplacement yorkReplacement(int fid)
 {
-    if (FID_TYPE(fid) == OBJ_TYPE_SCENERY && (fid & 0xFFF) == 262) {
-        static_assert(sizeof(york_tree_pixels) == 52 * 81);
-        return {{52, 81, -5, 6}, 10, york_tree_colors, york_tree_pixels, std::size(york_tree_colors)};
+    const auto id = fid & 0xFFF;
+    if (FID_TYPE(fid) == OBJ_TYPE_SCENERY && id == 262) {
+        return yorkFrame<52, 81>(-5, 6, 10, york_tree_colors, york_tree_pixels);
     }
-    if (FID_TYPE(fid) == OBJ_TYPE_WALL && (fid & 0xFFF) == 395) {
-        static_assert(sizeof(york_wall_pixels) == 32 * 120);
-        return {{32, 120, 0, 12}, 1, york_wall_colors, york_wall_pixels, std::size(york_wall_colors)};
+    if (FID_TYPE(fid) != OBJ_TYPE_WALL) return {};
+    switch (id) {
+    case 248: return yorkFrame<32, 125>(0, 12, 1, york_corner_colors, york_corner_pixels);
+    case 393: return yorkFrame<57, 111>(12, 5, 1, york_jamb_left_colors, york_jamb_left_pixels);
+    case 394: return yorkFrame<24, 102>(4, 2, 1, york_jamb_right_colors, york_jamb_right_pixels);
+    case 395: return yorkFrame<32, 120>(0, 12, 1, york_wall_colors, york_wall_pixels);
+    case 396: return yorkFrame<16, 120>(8, 12, 1, york_narrow_colors, york_narrow_pixels);
+    default: return {};
     }
-    return {};
 }
 
 inline void writeYorkReplacement(const YorkReplacement& replacement, unsigned char* data, const unsigned char* palette)

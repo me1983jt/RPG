@@ -1,3 +1,9 @@
+## Approved York spruce and General Store frame set
+
+The approved York sheet now supplies the spruce, wide and narrow siding, corner and both doorway jambs in the art-cache fallback. The spruce trunk is centered at its original ground anchor. The wall textures are fitted to their existing frame footprints and preserve the transparent cutouts. Installed FRMs still take priority. The native fallback renders through the active indexed palette and the York storefront overlay remains active.
+
+Syntax checking and a standalone undefined-behavior-sanitized test passed for all six registered frames, including original dimensions, timing, direction offsets, and transparency. The current workspace lacks CMake and SDL development headers. York rendering, the assembled seams and roofline, door interaction, and a fresh run without the master archive still require a full build.
+
 ## York tree and straight-wall art without the master archive
 
 The art cache supplies the authored tree (scenery 262, 52×81, offset −5/+6) and wide straight wall (wall 395, 32×120, offset 0/+12) when their installed FRMs are absent. The engine maps the original PNG colors into the active palette and keeps the existing one-frame geometry, transparencies and anchors. Installed art takes priority. The York storefront painter still runs at draw time.
