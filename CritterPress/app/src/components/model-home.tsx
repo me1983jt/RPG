@@ -96,12 +96,17 @@ export function ModelHome() {
       }
       const timing = review ? await loadReviewTiming() : (await loadSetup()).timing;
       if (!iso.current) {
-        // Keep native pixels per metre, with room for the running silhouette.
-        const extraWidth = Math.max(0, 96 * setup.ss - setup.res[0]);
+        // Expand the viewport symmetrically without changing pixels per metre.
+        const width = Math.max(setup.res[0], 96 * setup.ss);
+        const height = Math.max(setup.res[1], 144 * setup.ss);
         iso.current = new IsoRenderer({
           ...setup,
-          res: [setup.res[0] + extraWidth, setup.res[1]],
-          anchor_px: [setup.anchor_px[0] + extraWidth / 2, setup.anchor_px[1]],
+          res: [width, height],
+          ortho_height: setup.ortho_height * height / setup.res[1],
+          anchor_px: [
+            setup.anchor_px[0] + (width - setup.res[0]) / 2,
+            setup.anchor_px[1] + (height - setup.res[1]) / 2,
+          ],
         }, look);
       }
       const r = iso.current; r.look = look; r.applyLook(); r.setModel(model);

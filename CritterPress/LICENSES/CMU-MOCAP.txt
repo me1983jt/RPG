@@ -7,3 +7,6 @@ Licence (from the database's own terms, quoted in READMEFIRST.txt of the BVH rel
 Used here: one gait cycle (BVH frames 78-200, 1.02 s) extracted by mocap_cycle.py, loop-closed, time-scaled to the
 vanilla 8 frames @ 10 fps and stride-scaled to the vanilla HMJMPSAB pace, then retargeted (act_walk_mocap.py) onto the
 MPFB game_engine rig. No vanilla pixels are used.
+
+The bundled MF3DCV run (AT) identifies CMU subject 35, trial 17 as its
+motion source. The same acknowledgment above applies to that trial.
