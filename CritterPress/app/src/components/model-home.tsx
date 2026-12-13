@@ -1,3 +1,4 @@
+import { loadReviewTiming, UNARMED_REVIEW_CODES } from "@/lib/fo2-render/review-timing";
 // Simple screen: pick a rigged 3D model -> see it turn -> Make FRMs -> zip. Everything renders on this device (three.js), no server.
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -73,7 +74,7 @@ export function ModelHome() {
       setPicked(id); setMsg(`Loading ${label ?? id}…`);
       const buf = bytes ?? await (await fetch(`./models/${id}.glb`)).arrayBuffer();
       const m = await loadModel(buf, label ?? id);
-      setModel(m); setCodes(m.codes); setName((m.meta.name || id).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6).padEnd(6, "X"));
+      setModel(m); setCodes(id === "MF3DCV" ? UNARMED_REVIEW_CODES.filter((code) => m.codes.includes(code)) : m.codes); setName((m.meta.name || id).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6).padEnd(6, "X"));
       setMsg(`${label ?? id}: ${m.codes.length} action${m.codes.length === 1 ? "" : "s"} (${m.codes.join(", ") || "none"}). Tap Make FRMs.`);
     } catch (e) { setMsg("Could not load that model: " + (e as Error).message); }
   }
@@ -84,13 +85,26 @@ export function ModelHome() {
     if (!palReady) { setMsg("Import your color.pal first (More → Import color.pal). Use the file from your own Fallout 2 copy."); return; }
     setBusy(true);
     try {
-      const { timing } = await loadSetup();
-      if (!iso.current) iso.current = new IsoRenderer(setup, look);
+      const review = picked === "MF3DCV";
+      if (review && UNARMED_REVIEW_CODES.some((code) => !model.codes.includes(code))) {
+        throw new Error("The civilian model is missing an unarmed review action.");
+      }
+      const timing = review ? await loadReviewTiming() : (await loadSetup()).timing;
+      if (!iso.current) {
+        // Keep native pixels per metre, with room for the running silhouette.
+        const extraWidth = Math.max(0, 96 * setup.ss - setup.res[0]);
+        iso.current = new IsoRenderer({
+          ...setup,
+          res: [setup.res[0] + extraWidth, setup.res[1]],
+          anchor_px: [setup.anchor_px[0] + extraWidth / 2, setup.anchor_px[1]],
+        }, look);
+      }
       const r = iso.current; r.look = look; r.applyLook(); r.setModel(model);
       const made: SetFile[] = []; const tl: string[] = [];
       for (const c of codes) {
-        const f = await makeFrm(r, timing, c, name, (s) => setMsg(`Making ${s}`));
-        const sf = makeSetFile(f.name, f.bytes); if (sf) made.push(sf);
+        const f = await makeFrm(r, timing, c, name, (s) => setMsg(`Making ${s}`), review);
+        const sf = makeSetFile(f.name, f.bytes); if (!sf) throw new Error(`${c}: the encoded FRM could not be read`);
+        made.push(sf);
         tl.push(`${c} ${(f.ms / 1000).toFixed(1)} s`);
       }
       setFiles((old) => mergeSets(old, made)); setSel(made.find((f) => f.code === "AB") ? `${name}AB` : made[0] ? `${name}${made[0].code}` : ""); setTimes(tl.join(", "));
@@ -133,7 +147,7 @@ export function ModelHome() {
           <canvas ref={canvas} className="mh-canvas" aria-label="3D model preview" />
         </section>
         <section className="sh-out">
-          <button className="sh-btn sh-big" disabled={!model || busy || !codes.length || !palReady} onClick={() => void makeAll()}>{busy ? "Making FRMs…" : "3. Make FRMs"}</button>
+          <button className="sh-btn sh-big" disabled={!model || busy || !codes.length || !palReady} onClick={() => void makeAll()}>{busy ? "Making FRMs…" : picked === "MF3DCV" ? "3. Render unarmed review set" : "3. Render full set"}</button>
           <div className="sh-player">{palReady && view ? <FrmPlayer frm={view} /> : <div className="sh-empty">FRM preview</div>}</div>
           {groups.length > 0 && <div className="sh-chips">{groups.map(([k, g]) => (
             <button key={k} className={"sh-chip" + (k === sel ? " on" : "") + (g.some((f) => f.problems.length) ? " bad" : "")} title={codeInfo(g[0]!.code)?.name ?? "?"} onClick={() => setSel(k)}>{k}</button>))}</div>}

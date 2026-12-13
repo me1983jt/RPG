@@ -11,7 +11,7 @@ export type Setup = {
   shadow_sun: { dir: number[] };
 };
 export type Timing = { codes: Record<string, { fps: number; frames: number; action_frame: number; offsets: [number, number][][] }> };
-export type ClipInfo = { frames: number; fps: number; offsets: "vanilla" | "zero"; per_direction?: boolean };
+export type ClipInfo = { frames: number; fps: number; offsets: "vanilla" | "zero"; per_direction?: boolean; action_frame?: number };
 export type Fo2Meta = { name: string; key_fps: number; clips: Record<string, ClipInfo>; dir_suffix: string[] };
 export type Model = { gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }; meta: Fo2Meta; codes: string[]; label: string };
 
@@ -151,25 +151,46 @@ export async function quantizer() { if (!_Q) _Q = new Quantizer(await loadPal())
 export type MadeFrm = { name: string; bytes: Uint8Array; code: string; ms: number; perFrameMs: number; specksRemoved: number; edgeWarn: boolean };
 
 /** render one action code (6 facings) and encode the FRM, all in this browser */
-export async function makeFrm(r: IsoRenderer, timing: Timing, code: string, name6: string, onStep?: (msg: string) => void): Promise<MadeFrm> {
+export async function makeFrm(r: IsoRenderer, timing: Timing, code: string, name6: string, onStep?: (msg: string) => void, review = false): Promise<MadeFrm> {
   const t0 = performance.now(); const m = r.model!; const Q = await quantizer();
   const ci = m.meta.clips[code]; const van = timing.codes[code];
   const frames = ci?.frames ?? van?.frames ?? 1, fps = ci?.fps ?? van?.fps ?? 10;
-  const offsets = (ci ? ci.offsets === "vanilla" : !!van && frames === van.frames) && van ? van.offsets : null;
+  if (review && (!van || frames !== van.frames || fps !== van.fps)) {
+    throw new Error(`${code}: model timing does not match the skeleton reference`);
+  }
+  if (review && ci?.per_direction && m.meta.dir_suffix.some((direction) =>
+    !m.gltf.animations.some((clip) => clip.name === `${code}_${direction}`))) {
+    throw new Error(`${code}: missing a directional clip`);
+  }
+  const offsets = van && frames === van.frames && ci?.offsets !== "zero" ? van.offsets : null;
+  const actionFrame = van && frames === van.frames ? van.action_frame : ci?.action_frame ?? 0;
+  const fall = review && (code === "RA" || code === "RB") ? (code === "RA" ? "BA" : "BB") : null;
+  const lastFallFrame = fall ? (m.meta.clips[fall]?.frames ?? 0) - 1 : 0;
+  if (fall && lastFallFrame < 0) throw new Error(`${code}: missing falling animation`);
   const ims: { idx: Uint8Array; w: number; h: number }[][] = []; let edge = false;
   for (let d = 0; d < 6; d++) {
     const row = [];
     for (let f = 0; f < frames; f++) {
       onStep?.(`${code}: facing ${d + 1}/6, frame ${f + 1}/${frames}`);
       await new Promise((res) => setTimeout(res, 0));
-      const { c, s } = r.renderHiRes(code, d, f, true);
+      const { c, s } = r.renderHiRes(fall ?? code, d, fall ? lastFallFrame : f, true);
       const p = framePx(c, s, r.setup.ss, Q); edge ||= p.edge; row.push(p);
     }
     ims.push(row);
   }
   const b = buildDirs(ims, r.setup.anchor_px, r.setup.ss, offsets);
   const specks = cleanSpecks(b.dirs);
-  const bytes = encodeFrm(fps, van?.action_frame && frames === van.frames ? van.action_frame : 0, b.dirs, b.sx, b.sy);
+  if (review) {
+    if (edge) throw new Error(`${code}: sprite touches the render boundary`);
+    for (const [direction, track] of b.dirs.entries()) {
+      for (const [frame, sprite] of track.entries()) {
+        if (!sprite.px.some(Boolean) || !sprite.px.includes(0) || sprite.px.some((index) => index >= 228)) {
+          throw new Error(`${code}: invalid transparency or palette in facing ${direction + 1}, frame ${frame + 1}`);
+        }
+      }
+    }
+  }
+  const bytes = encodeFrm(fps, actionFrame, b.dirs, b.sx, b.sy);
   const ms = performance.now() - t0;
   return { name: `${name6}${code}.FRM`, bytes, code, ms, perFrameMs: ms / (6 * frames), specksRemoved: specks, edgeWarn: edge };
 }

@@ -79,3 +79,19 @@ If a phone GPU can't render to float targets, it uses an 8-bit sRGB target inste
   mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - three.js: MIT. Blender: GPL (used as a tool only; nothing GPL is shipped in the app).
 - Vanilla Fallout 2 files are not included. You supply color.pal at runtime from your own copy. Walk clips use per-facing baked poses so they do not need a shipped offset table. No .dat is touched.
+
+## MF3DCV unarmed review export
+
+The Male civilian tile starts with the 18 unarmed and shared actions for
+review. **Render unarmed review set** uses the original MFSKEL references
+for frame counts, playback rates, action frames, and per-frame shifts.
+RA and RB use the final rendered poses of BA and BB, respectively. The
+export uses a wider canvas at the same pixel scale, and rejects clipped
+renders and frames with missing transparency or reserved palette entries.
+The other models' regular export path remains available.
+
+The bundled MF3DCV GLB at branch parent 5186ec3 already identifies AT as
+CMU 35_17 and includes six direction-specific run clips. No new motion
+bake was done in this pass. Frame-zero grounding adjustments still need
+visual verification. Keep the review export separate from a game patch
+until the unarmed art is approved and tested.
