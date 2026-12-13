@@ -20,7 +20,7 @@ const BUNDLED = [
 ];
 
 /** turning preview of the model with its walk playing, same iso camera + lights */
-function useSpinPreview(canvas: React.RefObject<HTMLCanvasElement | null>, model: Model | null, setup: Setup | null) {
+function useSpinPreview(canvas: React.RefObject<HTMLCanvasElement | null>, model: Model | null, setup: Setup | null, exporting: React.RefObject<boolean>) {
   useEffect(() => {
     const cv = canvas.current; if (!cv || !model || !setup) return;
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
@@ -39,11 +39,14 @@ function useSpinPreview(canvas: React.RefObject<HTMLCanvasElement | null>, model
     resize(); const ro = new ResizeObserver(resize); ro.observe(cv);
     const tick = (t: number) => {
       if (stopped) return; const dt = (t - last) / 1000; last = t;
-      mixer.update(dt * 0.6); yaw += dt * 0.6; iso.root.rotation.y = yaw; r.render(scene, cam); raf = requestAnimationFrame(tick);
+      if (!exporting.current) {
+        mixer.update(dt * 0.6); yaw += dt * 0.6; iso.root.rotation.y = yaw; r.render(scene, cam);
+      }
+      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => { stopped = true; cancelAnimationFrame(raf); ro.disconnect(); r.dispose(); iso.renderer.dispose(); };
-  }, [canvas, model, setup]);
+  }, [canvas, model, setup, exporting]);
 }
 
 export function ModelHome() {
@@ -63,11 +66,12 @@ export function ModelHome() {
   const [times, setTimes] = useState<string>("");
   const canvas = useRef<HTMLCanvasElement>(null); const glbInput = useRef<HTMLInputElement>(null); const palInput = useRef<HTMLInputElement>(null);
   const iso = useRef<IsoRenderer | null>(null);
+  const exporting = useRef(false);
   useEffect(() => {
     void loadColorPal().then(() => setPalReady(true)).catch(() => setPalReady(false));
     void loadSetup().then((s) => setSetup(s.setup)).catch((e) => setMsg("Render setup missing: " + e));
   }, []);
-  useSpinPreview(canvas, model, setup);
+  useSpinPreview(canvas, model, setup, exporting);
 
   async function pick(id: string, bytes?: ArrayBuffer, label?: string) {
     try {
@@ -81,8 +85,9 @@ export function ModelHome() {
   useEffect(() => { void pick("MF3DCV", undefined, "Male civilian"); }, []);
 
   async function makeAll() {
-    if (!model || !setup) return;
+    if (!model || !setup || exporting.current) return;
     if (!palReady) { setMsg("Import your color.pal first (More → Import color.pal). Use the file from your own Fallout 2 copy."); return; }
+    exporting.current = true;
     setBusy(true);
     try {
       const review = picked === "MF3DCV";
@@ -111,7 +116,10 @@ export function ModelHome() {
       const bad = made.filter((f) => f.problems.length).length;
       setMsg(`Done: ${made.length} FRM file${made.length === 1 ? "" : "s"} (${tl.join(", ")})${bad ? `, ${bad} with problems (see More)` : ""}. Tap Download zip.`);
     } catch (e) { setMsg("Failed: " + (e as Error).message); }
-    setBusy(false);
+    finally {
+      exporting.current = false;
+      setBusy(false);
+    }
   }
   const groups = useMemo(() => { const m = new Map<string, SetFile[]>(); for (const f of files) { const k = f.prefix + f.code; m.set(k, [...(m.get(k) ?? []), f]); } return [...m.entries()].sort(); }, [files]);
   useEffect(() => { if (!sel && groups.length) setSel(groups.find(([k]) => k.endsWith("AB"))?.[0] ?? groups[0]![0]); }, [groups, sel]);
