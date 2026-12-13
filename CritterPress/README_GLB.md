@@ -95,3 +95,12 @@ CMU 35_17 and includes six direction-specific run clips. No new motion
 bake was done in this pass. Frame-zero grounding adjustments still need
 visual verification. Keep the review export separate from a game patch
 until the unarmed art is approved and tested.
+
+**Render full game set** selects the 75 actions represented by the bundled
+skeleton references, checks that the chosen GLB has every action, and uses
+the references for timing and offsets. For each R-series action it renders
+the final pose of the corresponding B-series action. If an action reaches
+the canvas edge, the app retries it on a larger canvas at the same scale.
+Failed actions are listed under More and in the exported ZIP. An incomplete
+ZIP is a review artifact; use a complete, game-tested set for integration.
+The unarmed review remains a separate button.

@@ -1,9 +1,9 @@
-import { loadReviewTiming, UNARMED_REVIEW_CODES } from "@/lib/fo2-render/review-timing";
+import { loadReferenceTiming, MAINE_GAME_CODES, UNARMED_REVIEW_CODES } from "@/lib/fo2-render/review-timing";
 // Simple screen: pick a rigged 3D model -> see it turn -> Make FRMs -> zip. Everything renders on this device (three.js), no server.
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { IsoRenderer, loadModel, loadSetup, makeFrm, resetQuantizer, DEFAULT_LOOK, type Look, type Model, type Setup } from "@/lib/fo2-render/renderer";
+import { IsoRenderer, loadModel, loadSetup, makeFrm, RenderBoundaryError, resetQuantizer, DEFAULT_LOOK, type Look, type Model, type Setup } from "@/lib/fo2-render/renderer";
 import { combinedView, exportZip, makeSetFile, mergeSets, splitToFrx, type SetFile } from "@/lib/frm-set";
 import { codeInfo } from "@/lib/fo2-codes";
 import { saveBlob } from "@/lib/save-file";
@@ -64,6 +64,7 @@ export function ModelHome() {
   const [look, setLook] = useState<Look>({ ...DEFAULT_LOOK });
   const [palReady, setPalReady] = useState(false);
   const [times, setTimes] = useState<string>("");
+  const [exportReport, setExportReport] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null); const glbInput = useRef<HTMLInputElement>(null); const palInput = useRef<HTMLInputElement>(null);
   const iso = useRef<IsoRenderer | null>(null);
   const exporting = useRef(false);
@@ -84,42 +85,56 @@ export function ModelHome() {
   }
   useEffect(() => { void pick("MF3DCV", undefined, "Male civilian"); }, []);
 
-  async function makeAll() {
+  async function makeAll(full = false) {
     if (!model || !setup || exporting.current) return;
     if (!palReady) { setMsg("Import your color.pal first (More → Import color.pal). Use the file from your own Fallout 2 copy."); return; }
     exporting.current = true;
     setBusy(true);
     try {
-      const review = picked === "MF3DCV";
-      if (review && UNARMED_REVIEW_CODES.some((code) => !model.codes.includes(code))) {
-        throw new Error("The civilian model is missing an unarmed review action.");
+      const review = picked === "MF3DCV" && !full;
+      const checked = review || full;
+      const actions = full ? MAINE_GAME_CODES : codes;
+      const required = full ? MAINE_GAME_CODES : UNARMED_REVIEW_CODES;
+      const missing = checked ? required.filter((code) => !model.codes.includes(code)) : [];
+      if (missing.length) throw new Error(`Missing model actions: ${missing.join(", ")}`);
+      const timing = checked ? await loadReferenceTiming(actions) : (await loadSetup()).timing;
+      if (!iso.current) iso.current = new IsoRenderer(setup, look);
+      const r = iso.current;
+      r.look = look;
+      r.applyLook();
+      r.setModel(model);
+      const made: SetFile[] = [];
+      const failures: string[] = [];
+      const tl: string[] = [];
+      for (const code of actions) {
+        const render = () => makeFrm(r, timing, code, name, (step) => setMsg(`Making ${step}`), checked);
+        try {
+          const width = Math.max(setup.res[0], 96 * setup.ss);
+          const height = Math.max(setup.res[1], 144 * setup.ss);
+          r.setExportViewport(setup, width, height);
+          let result;
+          try {
+            result = await render();
+          } catch (error) {
+            if (!(error instanceof RenderBoundaryError)) throw error;
+            r.setExportViewport(setup, width * 2, height * 2);
+            result = await render();
+          }
+          const file = makeSetFile(result.name, result.bytes);
+          if (!file) throw new Error(`${code}: the encoded FRM could not be read`);
+          if (checked && file.problems.length) throw new Error(`${code}: ${file.problems.join(", ")}`);
+          made.push(file);
+          tl.push(`${code} ${(result.ms / 1000).toFixed(1)} s`);
+        } catch (error) {
+          failures.push((error as Error).message);
+        }
       }
-      const timing = review ? await loadReviewTiming() : (await loadSetup()).timing;
-      if (!iso.current) {
-        // Expand the viewport symmetrically without changing pixels per metre.
-        const width = Math.max(setup.res[0], 96 * setup.ss);
-        const height = Math.max(setup.res[1], 144 * setup.ss);
-        iso.current = new IsoRenderer({
-          ...setup,
-          res: [width, height],
-          ortho_height: setup.ortho_height * height / setup.res[1],
-          anchor_px: [
-            setup.anchor_px[0] + (width - setup.res[0]) / 2,
-            setup.anchor_px[1] + (height - setup.res[1]) / 2,
-          ],
-        }, look);
-      }
-      const r = iso.current; r.look = look; r.applyLook(); r.setModel(model);
-      const made: SetFile[] = []; const tl: string[] = [];
-      for (const c of codes) {
-        const f = await makeFrm(r, timing, c, name, (s) => setMsg(`Making ${s}`), review);
-        const sf = makeSetFile(f.name, f.bytes); if (!sf) throw new Error(`${c}: the encoded FRM could not be read`);
-        made.push(sf);
-        tl.push(`${c} ${(f.ms / 1000).toFixed(1)} s`);
-      }
-      setFiles((old) => mergeSets(old, made)); setSel(made.find((f) => f.code === "AB") ? `${name}AB` : made[0] ? `${name}${made[0].code}` : ""); setTimes(tl.join(", "));
-      const bad = made.filter((f) => f.problems.length).length;
-      setMsg(`Done: ${made.length} FRM file${made.length === 1 ? "" : "s"} (${tl.join(", ")})${bad ? `, ${bad} with problems (see More)` : ""}. Tap Download zip.`);
+      const summary = `${made.length}/${actions.length} actions exported`;
+      setExportReport([summary, ...failures].join("\n"));
+      setFiles(checked ? made : mergeSets(files, made));
+      setSel(made.find((file) => file.code === "AB") ? `${name}AB` : made[0] ? `${name}${made[0].code}` : "");
+      setTimes(tl.join(", "));
+      setMsg(failures.length ? `Incomplete: ${summary}. See More for failed actions.` : `Done: ${summary}. Tap Download zip.`);
     } catch (e) { setMsg("Failed: " + (e as Error).message); }
     finally {
       exporting.current = false;
@@ -130,7 +145,7 @@ export function ModelHome() {
   useEffect(() => { if (!sel && groups.length) setSel(groups.find(([k]) => k.endsWith("AB"))?.[0] ?? groups[0]![0]); }, [groups, sel]);
   const view = useMemo(() => { const g = groups.find(([k]) => k === sel); return g ? combinedView(files, g[1][0]!.prefix, g[1][0]!.code) : null; }, [sel, files, groups]);
   async function download() {
-    const zip = exportZip(files, { "README.txt": `Made on-device by Critter Press from a rigged 3D model (${model?.label ?? ""}).\nCopy the .FRM files to <game>/data/art/critters/ and add a critters.lst line. Not tested in the game engine by the app.\n` });
+    const zip = exportZip(files, { "README.txt": `Made on-device by Critter Press from a rigged 3D model (${model?.label ?? ""}).\nCopy the .FRM files to <game>/data/art/critters/ and add a critters.lst line. Not tested in the game engine by the app.\n${exportReport}\n` });
     await saveBlob(new Blob([zip as BlobPart], { type: "application/zip" }), `${files[0]?.prefix ?? name}_FRM_set.zip`);
   }
   function fullscreen() { const d = document.documentElement as any; if (!document.fullscreenElement) void d.requestFullscreen?.().catch(() => {}); else void document.exitFullscreen(); }
@@ -160,7 +175,8 @@ export function ModelHome() {
           <canvas ref={canvas} className="mh-canvas" aria-label="3D model preview" />
         </section>
         <section className="sh-out">
-          <button className="sh-btn sh-big" disabled={!model || busy || !codes.length || !palReady} onClick={() => void makeAll()}>{busy ? "Making FRMs…" : picked === "MF3DCV" ? "3. Render unarmed review set" : "3. Render full set"}</button>
+          <button className="sh-btn sh-big" disabled={!model || busy || !codes.length || !palReady} onClick={() => void makeAll()}>{busy ? "Making FRMs…" : picked === "MF3DCV" ? "3. Render unarmed review set" : "3. Render selected actions"}</button>
+          <button className="sh-btn sh-big" disabled={!model || !setup || busy || !palReady} onClick={() => void makeAll(true)}>Render full game set ({MAINE_GAME_CODES.length} actions)</button>
           <div className="sh-player">{palReady && view ? <FrmPlayer frm={view} /> : <div className="sh-empty">FRM preview</div>}</div>
           {groups.length > 0 && <div className="sh-chips">{groups.map(([k, g]) => (
             <button key={k} className={"sh-chip" + (k === sel ? " on" : "") + (g.some((f) => f.problems.length) ? " bad" : "")} title={codeInfo(g[0]!.code)?.name ?? "?"} onClick={() => setSel(k)}>{k}</button>))}</div>}
@@ -196,6 +212,7 @@ export function ModelHome() {
               } catch (err) { setMsg("Could not import color.pal: " + (err as Error).message); }
             }} />
           </div>
+          {exportReport && <pre className="sh-note">{exportReport}</pre>}
           {times && <div className="sh-note">Last render times on this device: {times}</div>}
           <div className="sh-files">{files.map((f) => <div key={f.name} className={f.problems.length ? "bad" : ""}>{f.name} — {codeInfo(f.code)?.name ?? "?"} — {f.frm ? `${f.frm.framesPerDirection} fr, ${f.frm.fps} fps, ${f.bytes.byteLength} bytes` : f.error}{f.problems.length ? ` — ${f.problems.join("; ")}` : ""}</div>)}</div>
           <p className="sh-note">Where things run: picking a model, rendering the 6 facings, colour reduction to your imported color.pal and FRM writing all run on this device. Only "Picture → 3D" needs the computer with Blender. color.pal is never shipped with the app; you import it once and it stays on this device.</p>

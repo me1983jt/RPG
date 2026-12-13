@@ -43,8 +43,12 @@ export function readSkeletonTiming(bytes: ArrayBuffer): ActionTiming {
   return { fps, frames, action_frame, offsets };
 }
 
-export async function loadReviewTiming() {
-  const codes = await Promise.all(UNARMED_REVIEW_CODES.map(async (code) => {
+export const MAINE_GAME_CODES = Object.keys(skeletonUrls)
+  .map((path) => path.slice(-6, -4))
+  .sort();
+
+export async function loadReferenceTiming(actions: readonly string[]) {
+  const codes = await Promise.all(actions.map(async (code) => {
     const url = skeletonUrls[`../../../../skeleton-frms/MFSKEL${code}.FRM`];
     if (!url) throw new Error(`Missing skeleton reference for ${code}`);
     const response = await fetch(url);

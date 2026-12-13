@@ -88,6 +88,22 @@ export class IsoRenderer {
       : { type: THREE.UnsignedByteType, samples: 4, colorSpace: THREE.SRGBColorSpace, depthBuffer: true });
     this.applyLook();
   }
+  setExportViewport(base: Setup, width: number, height: number) {
+    const [oldWidth, oldHeight] = base.res;
+    const scale = base.ortho_height / oldHeight;
+    this.setup = {
+      ...base,
+      res: [width, height],
+      ortho_height: scale * height,
+      anchor_px: [base.anchor_px[0] + (width - oldWidth) / 2, base.anchor_px[1] + (height - oldHeight) / 2],
+    };
+    this.cam.left = -width * scale / 2;
+    this.cam.right = width * scale / 2;
+    this.cam.top = height * scale / 2;
+    this.cam.bottom = -height * scale / 2;
+    this.cam.updateProjectionMatrix();
+    this.rt.setSize(width, height);
+  }
   applyLook() {
     const L = this.look, s = this.setup;
     this.key.intensity = s.key.energy * L.key * L.exposure; this.fill.intensity = s.fill.energy * L.fill * L.exposure;
@@ -148,6 +164,12 @@ let _Q: Quantizer | null = null;
 export function resetQuantizer() { _Q = null; }
 export async function quantizer() { if (!_Q) _Q = new Quantizer(await loadPal()); return _Q; }
 
+export class RenderBoundaryError extends Error {
+  constructor(code: string, direction: number, frame: number) {
+    super(`${code}: render boundary at facing ${direction + 1}, frame ${frame + 1}`);
+  }
+}
+
 export type MadeFrm = { name: string; bytes: Uint8Array; code: string; ms: number; perFrameMs: number; specksRemoved: number; edgeWarn: boolean };
 
 /** render one action code (6 facings) and encode the FRM, all in this browser */
@@ -164,24 +186,27 @@ export async function makeFrm(r: IsoRenderer, timing: Timing, code: string, name
   }
   const offsets = van && frames === van.frames && ci?.offsets !== "zero" ? van.offsets : null;
   const actionFrame = van && frames === van.frames ? van.action_frame : ci?.action_frame ?? 0;
-  const fall = review && (code === "RA" || code === "RB") ? (code === "RA" ? "BA" : "BB") : null;
+  const fall = review && /^R[A-Z]$/.test(code) ? `B${code[1]}` : null;
   const lastFallFrame = fall ? (m.meta.clips[fall]?.frames ?? 0) - 1 : 0;
   if (fall && lastFallFrame < 0) throw new Error(`${code}: missing falling animation`);
-  const ims: { idx: Uint8Array; w: number; h: number }[][] = []; let edge = false;
+  const ims: { idx: Uint8Array; w: number; h: number }[][] = [];
+  let edge = false;
   for (let d = 0; d < 6; d++) {
     const row = [];
     for (let f = 0; f < frames; f++) {
       onStep?.(`${code}: facing ${d + 1}/6, frame ${f + 1}/${frames}`);
       await new Promise((res) => setTimeout(res, 0));
       const { c, s } = r.renderHiRes(fall ?? code, d, fall ? lastFallFrame : f, true);
-      const p = framePx(c, s, r.setup.ss, Q); edge ||= p.edge; row.push(p);
+      const p = framePx(c, s, r.setup.ss, Q);
+      if (review && p.edge) throw new RenderBoundaryError(code, d, f);
+      edge ||= p.edge;
+      row.push(p);
     }
     ims.push(row);
   }
   const b = buildDirs(ims, r.setup.anchor_px, r.setup.ss, offsets);
   const specks = cleanSpecks(b.dirs);
   if (review) {
-    if (edge) throw new Error(`${code}: sprite touches the render boundary`);
     for (const [direction, track] of b.dirs.entries()) {
       for (const [frame, sprite] of track.entries()) {
         if (!sprite.px.some(Boolean) || !sprite.px.includes(0) || sprite.px.some((index) => index >= 228)) {
