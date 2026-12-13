@@ -127,6 +127,15 @@ export function buildDirs(ims: { idx: Uint8Array; w: number; h: number }[][], an
     const fr = ims[d]!; const W = fr[0]!.w, H = fr[0]!.h;
     let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
     for (const im of fr) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (im.idx[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) {
+      // A fully invisible pose still occupies a valid transparent FRM frame.
+      sy.push(0);
+      dirs.push(fr.map((_, i) => {
+        const [ox, oy] = offsets?.[d]?.[i] ?? [0, 0];
+        return { w: 1, h: 1, ox, oy, px: new Uint8Array(1) };
+      }));
+      continue;
+    }
     const m = Math.max(axs - x0, x1 - axs), w = 2 * m + 1, h = y1 - y0 + 1;
     sy.push(Math.max(0, y1 - ays));
     dirs.push(fr.map((im, i) => {

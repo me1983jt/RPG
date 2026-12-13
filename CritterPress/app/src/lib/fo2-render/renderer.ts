@@ -207,9 +207,13 @@ export async function makeFrm(r: IsoRenderer, timing: Timing, code: string, name
   const b = buildDirs(ims, r.setup.anchor_px, r.setup.ss, offsets);
   const specks = cleanSpecks(b.dirs);
   if (review) {
+    // These GLB actions deliberately hide the body. Their extra VFX are not modeled.
+    const vanishingDeath = ["BJ", "BK", "BL", "BM"].includes(code);
+    const vanishedCorpse = ["RJ", "RK", "RL", "RM"].includes(code);
     for (const [direction, track] of b.dirs.entries()) {
       for (const [frame, sprite] of track.entries()) {
-        if (!sprite.px.some(Boolean) || !sprite.px.includes(0) || sprite.px.some((index) => index >= 228)) {
+        const mayBeEmpty = vanishedCorpse || (vanishingDeath && frame > 0);
+        if ((!mayBeEmpty && !sprite.px.some(Boolean)) || !sprite.px.includes(0) || sprite.px.some((index) => index >= 228)) {
           throw new Error(`${code}: invalid transparency or palette in facing ${direction + 1}, frame ${frame + 1}`);
         }
       }
