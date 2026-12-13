@@ -157,8 +157,8 @@ export function ModelHome() {
       {more && (
         <div className="sh-more">
           <label>Critter name (6 chars) <input value={name} maxLength={6} onChange={(e) => setName(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} /></label>
-          <div>Actions to make: {model?.codes.map((c) => (
-            <label key={c} style={{ marginRight: 10 }}><input type="checkbox" style={{ width: "auto" }} checked={codes.includes(c)} onChange={(e) => setCodes((o) => e.target.checked ? [...o, c].sort() : o.filter((x) => x !== c))} /> {c} {codeInfo(c)?.name ?? ""}</label>))}</div>
+          <div>Actions to make: {model?.codes.filter((c) => picked !== "MF3DCV" || UNARMED_REVIEW_CODES.some((code) => code === c)).map((c) => (
+            <label key={c} style={{ marginRight: 10 }}><input type="checkbox" style={{ width: "auto" }} disabled={busy} checked={codes.includes(c)} onChange={(e) => setCodes((o) => e.target.checked ? [...o, c].sort() : o.filter((x) => x !== c))} /> {c} {codeInfo(c)?.name ?? ""}</label>))}</div>
           <div className="sh-row">
             {(["key", "fill", "ambient", "exposure"] as const).map((k) => (
               <label key={k}>{k} <input type="range" min={0.5} max={1.5} step={0.05} value={look[k]} style={{ width: 110 }} onChange={(e) => lk(k, +e.target.value)} /> {look[k].toFixed(2)}</label>))}
