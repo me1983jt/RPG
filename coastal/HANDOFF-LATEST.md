@@ -1,3 +1,46 @@
+## York wall conversion preparation
+
+The five York maps use 30 distinct wall art IDs and reference 34 distinct scenery prototypes and 30 wall prototypes absent from the shipped patch001.dat. This count is for the patch alone, before optional compatibility packs and original archives. The eight most frequent wall art IDs total 3,121 placed walls. Each occurs in all five York districts.
+
+| Wall art ID | Wall prototype ID (low 24 bits) | Placements |
+| --- | ---: | ---: |
+| 375 | 129 | 490 |
+| 396 | 97 | 444 |
+| 376 | 130 | 424 |
+| 386 | 250 | 387 |
+| 414 | 115 | 387 |
+| 395 | 96 | 341 |
+| 232 | 730 | 324 |
+| 413 | 114 | 324 |
+
+Use the York row of the Southern Coast house-parts sheet for the first facade sample. Existing York frame metadata already identifies straight runs 395 and 396, corner 248, and jambs 393 and 394. The real original frames are still needed as masks before fitting replacements. Run `python3 tools/check_york_wall_frm.py original.frm replacement.frm` to verify all six directions of a single-frame wall, including dimensions, anchors, coverage and palette constraints. This check passed 17 real sample FRMs and rejected deliberate offset, mask, palette and truncation errors. No new frames were allocated or installed.
+
+## York test build verification
+
+The York-only b3e44a0 revision compiled and linked as a desktop Linux executable (121 engine source files). The local build supplied the C string and math headers as compiler flags to get past two missing includes in unrelated engine files. No source outside the York rendering work was changed.
+
+Using the linked engine's DAT reader, a host check opened and read all five York district maps (181–185) with their expected IDs and uncompressed sizes. A separate record audit verified the eight directed district links have valid and unoccupied arrival hexes, all link pairs have return routes, and the maps contain 25 world-map exit tiles. The matching patch001.dat is byte-identical to the branch base.
+
+The Android build failed before compilation because the workspace could not download Gradle 7.3.3 and has no Android SDK. No APK was produced. Live movement, touch, save-slot reload and phone frame pacing still need verification. For that run enable ProfileFrames and TraceAssetSources in ddraw.ini and capture each district entry, the first scroll, and time in combat. The original Fallout archives required for a full playthrough are absent from this workspace.
+
+## York terrain rendering
+
+York Village now caches the unlit colors of procedural terrain tiles, including their blended edges. The cache uses about 2.8 MiB and keys entries on tile position, map seed, texture pattern, and the tile and neighboring materials. The renderer still applies the live palette, coverage mask and lighting during each draw.
+
+A Linux test compared the cached colors to the previous generator for repeated reads, material changes, pattern and seed changes, and two positions sharing a cache slot. A synthetic 60-frame pan matched the previous generator's checksum and spent 66 ms generating terrain colors versus 2,522 ms before. These totals cover terrain color generation alone. Android frame pacing and full scene rendering still need measurement.
+
+Partial floor refreshes now discard fully clipped frames before generating replacement pixels. The terrain seed, coastal flag and snow bias are computed once per floor refresh. A host check compared the early rejection with the previous blit bounds across frame sizes and narrow, wide and single-pixel clips.
+
+Floor palette matching now reuses nearest-color results for all tiles in a floor refresh. Each refresh starts with the current palette, so changes do not reuse stale matches. A host comparison matched all pixels on 1,200 tile draws across two palettes, including blended and procedural colors and transparent pixels. A synthetic conversion benchmark dropped from 158 ms to 103 ms across 4,000 tile draws. Full-scene and Android frame times are still unmeasured for this pass.
+
+Floor redraws now reuse outdoor terrain classifications by art ID, including repeated neighbor lookups for road edges. Indoor tiles and the authored ground rules continue to use their own classification inputs. A desktop comparison matched all 4,096 IDs for both coastal and inland refreshes and verified that repeated outdoor lookups classify each ID once per redraw. The test used stub art names and did not measure frame time.
+
+York Village's terrain painter now skips the transparent part of each tile when filling the terrain cache. It shades 1,536 of 2,880 pixels per cache miss. A host comparison matched every visible true-color input and the whole indexed tile on 400 samples. In a synthetic run of 3,000 cold tiles, generation took 290 ms, down from 629 ms. Portable preflight passed. The benchmark covers the painter only, and Android frame times remain unmeasured.
+
+York Village now caches the outdoor material used for blending neighboring terrain. Edited ground IDs and roof coverage are checked before reuse. A host comparison matched 20,808 coordinate and elevation cases and separately checked tile and roof edits. In a synthetic pan, 980,000 material lookups took 5.12 ms versus 23.65 ms before. Portable preflight passed. These timings cover material lookup, with Android frame time still unmeasured.
+
+York Village's garden soil now uses the existing terrain cache. The garden draw reuses its own soil colors and skips the regular terrain painter that it previously replaced. A host comparison matched visible pixels across 40 garden cases, including repeated reads, seed changes, a cache collision and a switch between ordinary terrain and soil. A synthetic series of 4,000 crop draws spent 142.23 ms generating the soil before the change and 0.20 ms with reuse. Portable preflight passed. This comparison measures the soil painter only.
+
 ## Native render performance first pass
 
 The base framebuffer texture uploads only changed rectangles. A palette change, clear, or new renderer still forces a full update. The enhanced 2× renderer keeps its own dirty state. Window visibility reuses the previous ownership map while screen size, visible bounds and window order match. The existing `[Maine] ProfileFrames=1` report now includes the number of intervals over 25 ms and base texture upload work per 300-frame sample.
@@ -486,3 +529,84 @@ Conversation layout
 - Existing script choices and event handling remain in place. Check multi-page dialogue, reply scrolling, and the return from trade and companion commands on a phone.
 
 Shared confirmation and message prompts now size themselves around wrapped text, center at the active resolution, and use a wide action footer. The generic prompt no longer locks legacy medium or large dialog artwork. Verify short alerts, YES/NO, and multiline text on Android.
+
+## York clapboard wall art
+
+York wall art IDs 2112–2117 cover the straight and narrow clapboard
+pieces, two corners, and two doorway jambs. The original wall frames are
+395, 396, 248, 249, 393, and 394, respectively. The RGBA masters in
+`coastal/maine/art/york/walls` use siding from the Southern Coast house-parts
+sheet. All six pieces match the dimensions and transparency of every
+direction in the fitted reference FRMs from `maine-wall-fit-v1.zip`.
+
+To regenerate the masters, run `python coastal/tools/fit_york_wall_faces.py
+SOUTHERN_COAST_SHEET.png maine-wall-fit-v1.zip coastal/maine/art/york/walls`
+on one line with the original 1774×887 sheet. The pack supplies the masks.
+
+Export indexed FRMs with the installed palette, verify against the
+original frames with
+`coastal/tools/check_york_wall_frm.py`, and check an assembled house in game
+using a York-only draw-time mapping.
+
+For each original frame, run the exporter with the player's installed palette.
+For example, for wall art 2112:
+
+```sh
+python coastal/tools/export_york_wall_frm.py original-395.frm coastal/maine/art/york/walls/york-wall-2112.png color.pal york-wall-2112.frm
+python coastal/tools/check_york_wall_frm.py original-395.frm york-wall-2112.frm
+```
+
+All six masters passed export and structure checks with reference FRMs and a
+fixture palette. Production exports still need the actual installed palette
+and original frames.
+
+The draw hook in `coastal/engine/src/object.cc` uses the mapping in
+`coastal/engine/src/maine/york-clapboard.h` for placed walls on York Village
+(map 181). The renderer retries the original FID if the replacement fails to
+load. Register the six exported frames at wall art slots 2112–2117 in the
+playtest art list before launching. The Linux engine linked, and compile-time
+checks covered all six mappings, unmapped walls, scenery, and maps 204 and
+239. The wall appearance and fallback still need a live game check.
+
+To stage all six loose art files and their list in one step, use the active
+playtest `walls.lst`, the original FRMs extracted under their list names,
+and the installed palette:
+
+```sh
+python coastal/tools/build_york_wall_patch.py walls.lst extracted-walls color.pal coastal/maine/art/york/walls york-wall-stage
+```
+
+The output must be a new directory. It contains `art/walls/walls.lst` and
+six indexed FRMs. Stage this tree with the native build's loose patch files
+for the live test. Use the active list from that build so other registered
+art entries carry over. The tool rejects occupied York slots and leaves the
+inputs intact.
+
+## Startup without the original archives
+
+A headless Linux startup with the shipped Coastal patch and the synthetic
+art-index fixture, with all three original archives absent, stopped loading
+`text/english/game/misc.msg`. Built-in Maine messages now cover the IDs
+directly requested by the UI and travel code if the installed list fails to
+load. A repeat reached options and death-ending initialization and remained
+running until the six-second timeout. The synthetic indexes do not establish
+playable art, parties, saves or an Android install. The Android importer
+still requires the original archives.
+
+## Optional male civilian playtest
+
+Android import recognizes `maine-civilian-test.dat`, and the engine mounts
+it after the regular game archives. To stage the 75-action MF3DCV export:
+
+```sh
+python coastal/tools/build_civilian_test_pack.py exported.zip civilian-test
+```
+
+The builder checks the Maine action timing, frame geometry and palette
+indices, and rejects incomplete exports. The archive holds original
+sprite frames and a test marker. When present, the engine registers the
+model in memory with a self-alias and selects it for fresh male starters.
+The installed lists and settings stay intact. Use an isolated install
+and new saves while testing. This covers knife, club, pistol and long gun
+slots alongside the shared actions. Legacy armor and unsupported weapon
+slots are outside this sprite test.

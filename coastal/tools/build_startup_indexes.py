@@ -23,7 +23,7 @@ def exact(stream, size):
     return data
 
 
-def read_indexes(path, wanted):
+def read_indexes(path, wanted, *, max_entry_size=MAX_INDEX_SIZE):
     selected = {}
     with path.open("rb") as stream:
         size = stream.seek(0, 2)
@@ -47,7 +47,7 @@ def read_indexes(path, wanted):
             if wanted is not None and name not in wanted:
                 continue
             if name in selected or compressed not in (0, 1) or not (
-                    0 < raw_size <= MAX_INDEX_SIZE and 0 < stored_size <= MAX_INDEX_SIZE
+                    0 < raw_size <= max_entry_size and 0 < stored_size <= max_entry_size
                     and size - data_size + offset + stored_size <= start):
                 raise ValueError(f"{path.name}: invalid index entry {name}")
             position = stream.tell()

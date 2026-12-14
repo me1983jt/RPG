@@ -1,4 +1,6 @@
 #include "maine/york-storefront.h"
+#include "maine/york-clapboard.h"
+#include "maine/town-house-walls.h"
 #include "maine/native.h"
 #include "object.h"
 #include "maine/hd-character.h"
@@ -4891,7 +4893,18 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     }
 
     CacheEntry* cacheEntry;
-    Art* art = artLock(object->fid, &cacheEntry);
+    const int originalFid = object->fid;
+    int renderFid = originalFid;
+    if (type == OBJ_TYPE_WALL && object->tile != -1) {
+        const int map = mapGetCurrentMap();
+        renderFid = maine::townHouseWallFid(map, object->tile, object->elevation,
+            maine::yorkClapboardFid(map, originalFid));
+    }
+    Art* art = artLock(renderFid, &cacheEntry);
+    const bool drewTownHouseWall = art != nullptr && maine::townHouseArtPrefix(renderFid) != nullptr;
+    if (art == nullptr && renderFid != originalFid) {
+        art = artLock(originalFid, &cacheEntry);
+    }
     if (art == nullptr) {
         return;
     }
@@ -4940,7 +4953,7 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
     // Reuse the full-color buffer while the renderer processes visible wall faces.
     static ::maine::hd_character::Frame paintedFrame;
     bool hasTrueColorStorefront = false;
-    if (type == OBJ_TYPE_WALL && object->elevation == 0 && src != nullptr
+    if (!drewTownHouseWall && type == OBJ_TYPE_WALL && object->elevation == 0 && src != nullptr
         && ((frameWidth == 32 && frameHeight == 120) || (frameWidth == 16 && (frameHeight == 120 || frameHeight == 106)))) {
         const auto* landmark = ::maine::york_storefront::landmarkFor(mapGetCurrentMap());
         const auto panel = ::maine::york_storefront::panelFor(landmark, object->tile, object->fid & 0xFFF);

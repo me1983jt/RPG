@@ -332,8 +332,28 @@ int gameInitWithOptions(const char* windowTitle, bool isMapper, int font, int a4
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "misc.msg");
 
     if (!messageListLoad(&gMiscMessageList, path)) {
-        debugPrint("Failed on message_load\n");
-        return -1;
+        // A standalone install still needs messages used directly by engine UI.
+        static const struct {
+            int id;
+            const char* text;
+        } messages[] = {
+            {4, "Quick save loaded."},
+            {5, "Quick save created."},
+            {7, "The Field Journal is unavailable during combat."},
+            {17, "Equip a motion scanner to scan the area."},
+            {18, "The motion scanner is out of charge."},
+            {7000, "The Field Journal is unavailable here."},
+            {8000, "You are carrying too much to move."},
+            {8001, "%s is carrying too much to move."},
+            {8500, "You gained %d experience for spotting the encounter."},
+            {9000, "%s has improved their abilities."},
+        };
+        for (const auto& message : messages) {
+            if (!messageListAddText(&gMiscMessageList, message.id, message.text)) {
+                debugPrint("Failed to initialize Maine miscellaneous messages.\n");
+                return -1;
+            }
+        }
     }
 
     debugPrint(">message_load\t");
@@ -1412,6 +1432,12 @@ static int gameDbInit()
 
     if (compat_access("f2_res.dat", 0) == 0) {
         dbOpen("f2_res.dat", 0, nullptr, 1);
+    }
+
+    for (const char* archive : {"maine-civilian-test.dat", "maine-kittery-walls.dat", "maine-wells-walls.dat", "maine-portland-walls.dat"}) {
+        if (compat_access(archive, 0) == 0 && dbOpen(archive, 0, nullptr, 1) == -1) {
+            debugPrint("Maine: could not mount optional playtest pack %s.\n", archive);
+        }
     }
 
     return 0;

@@ -7,6 +7,7 @@
 #include "animation.h"
 #include "color.h"
 #include "maine/action-art.h"
+#include "maine/town-house-walls.h"
 #include "maine/york-replacement-art.h"
 #include "maine/legacy-skin.h"
 #include "maine/snow-terrain.h"
@@ -170,6 +171,32 @@ int artInit()
         }
     }
 
+    // The optional test pack carries only original FRMs and an opt-in marker.
+    auto& critterList = gArtListDescriptions[OBJ_TYPE_CRITTER];
+    const int installedCritterCount = critterList.fileNamesLength;
+    int testStarterIndex = -1;
+    int fileSize;
+    if (dbGetFileSize("art\\critters\\mf3dcv-start.test", &fileSize) == 0 && fileSize > 0
+        && dbGetFileSize("art\\critters\\mf3dcvaa.frm", &fileSize) == 0 && fileSize > 0
+        && dbGetFileSize("art\\critters\\mf3dcvab.frm", &fileSize) == 0 && fileSize > 0
+        && dbGetFileSize("art\\critters\\mf3dcvat.frm", &fileSize) == 0 && fileSize > 0) {
+        for (int index = 0; index < installedCritterCount; index++) {
+            if (compat_stricmp(critterList.fileNames + index * 13, "mf3dcv") == 0) {
+                testStarterIndex = index;
+                break;
+            }
+        }
+        if (testStarterIndex == -1 && installedCritterCount < 4096) {
+            if (char* names = static_cast<char*>(internal_realloc(critterList.fileNames, (installedCritterCount + 1) * 13))) {
+                critterList.fileNames = names;
+                memset(names + installedCritterCount * 13, 0, 13);
+                memcpy(names + installedCritterCount * 13, "mf3dcv", sizeof("mf3dcv"));
+                critterList.fileNamesLength++;
+                testStarterIndex = installedCritterCount;
+            }
+        }
+    }
+
     _anon_alias = (int*)internal_malloc(sizeof(*_anon_alias) * gArtListDescriptions[OBJ_TYPE_CRITTER].fileNamesLength);
     if (_anon_alias == nullptr) {
         gArtListDescriptions[OBJ_TYPE_CRITTER].fileNamesLength = 0;
@@ -242,7 +269,7 @@ int artInit()
         critterFileNames += 13;
     }
 
-    for (int critterIndex = 0; critterIndex < gArtListDescriptions[OBJ_TYPE_CRITTER].fileNamesLength; critterIndex++) {
+    for (int critterIndex = 0; critterIndex < installedCritterCount; critterIndex++) {
         if (!fileReadString(string, sizeof(string), stream)) {
             break;
         }
@@ -264,6 +291,15 @@ int artInit()
     }
 
     fileClose(stream);
+
+    if (testStarterIndex != -1) {
+        _anon_alias[testStarterIndex] = testStarterIndex;
+        gArtCritterFidShoudRunData[testStarterIndex] = 1;
+        _art_vault_person_nums[DUDE_NATIVE_LOOK_TRIBAL][GENDER_MALE] = testStarterIndex;
+        _art_vault_person_nums[DUDE_NATIVE_LOOK_JUMPSUIT][GENDER_MALE] = testStarterIndex;
+        _art_vault_guy_num = testStarterIndex;
+        debugPrint("Maine: using MF3DCV for the male starter sprite test.\n");
+    }
 
     char* tileFileNames = gArtListDescriptions[OBJ_TYPE_TILE].fileNames;
     for (int tileIndex = 0; tileIndex < gArtListDescriptions[OBJ_TYPE_TILE].fileNamesLength; tileIndex++) {
@@ -649,6 +685,11 @@ char* artBuildFilePath(int fid)
         return nullptr;
     }
 
+    if (const char* prefix = maine::townHouseArtPrefix(fid)) {
+        snprintf(_art_name, sizeof(_art_name), "%sart\\walls\\%s%d.frm", _cd_path_base, prefix, v3);
+        return _art_name;
+    }
+
     if (v3 >= gArtListDescriptions[type].fileNamesLength) {
         return nullptr;
     }
@@ -1024,6 +1065,9 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
 
         if (loaded) {
             *sizePtr = artGetDataSize((Art*)data);
+            if (maine::townHouseArtPrefix(fid)) {
+                return 0;
+            }
             // Skin only single-frame, explicitly selected interface backgrounds,
             // once on cache load. All subsequent restores use the same pixels.
             const int id = fid & 0xFFF;

@@ -174,14 +174,90 @@ inline int textureMaterial(int texture)
  }
  return -1;
 }
-inline bool render(int index,const unsigned char* native,unsigned char* out,int w,int h,const unsigned char* pal,const unsigned char* mapped,const unsigned char* table,int second=-1,int weight=0,const uint16_t* colors=nullptr){
- if(index<0||index>=600||!native||!out||!pal||!mapped||!table||w!=80||h!=36)return false;
- // Retain specialized animated surfaces; never change the native coverage mask.
- for(int i=0;i<2880;++i)if(native[i]>=229)return false;
- bool valid=false;for(int j=1;j<229;++j)if(mapped[j]){valid=true;break;}if(!valid)return false;
- // Cache fallback palette matches within this render, avoiding repeated nearest-color scans.
- std::array<unsigned char,32768> fallback{};
- for(int i=0;i<2880;++i){if(!native[i]){out[i]=0;continue;}int c=colors?colors[i]:rgb[index][i];if(!colors&&second>=0&&second<600&&weight>0&&weight<=256)c=mixColor(c,rgb[second][i],weight);int j=table[c];if(j==0||j>=229||!mapped[j]){if(fallback[c]){j=fallback[c];}else{int best=100000; j=1;for(int k=1;k<229;++k)if(mapped[k]){int r=(c>>10)-(pal[3*k]>>1),g=((c>>5)&31)-(pal[3*k+1]>>1),b=(c&31)-(pal[3*k+2]>>1);int d=r*r+g*g+b*b;if(d<best){best=d;j=k;}}fallback[c]=static_cast<unsigned char>(j);}}out[i]=static_cast<unsigned char>(j);}
- return true;
+class FloorPalette {
+public:
+    FloorPalette(const unsigned char* palette, const unsigned char* mapped, const unsigned char* table)
+        : palette_(palette)
+        , mapped_(mapped)
+        , table_(table)
+        , valid_(palette && mapped && table && std::any_of(mapped + 1, mapped + 229,
+              [](unsigned char value) { return value != 0; }))
+    {
+    }
+
+    bool valid() const { return valid_; }
+
+    unsigned char index(int color)
+    {
+        const int direct = table_[color];
+        if (direct > 0 && direct < 229 && mapped_[direct]) {
+            return static_cast<unsigned char>(direct);
+        }
+
+        auto& cached = fallback_[color];
+        if (cached != 0) {
+            return cached;
+        }
+
+        int best = 100000;
+        for (int candidate = 1; candidate < 229; ++candidate) {
+            if (!mapped_[candidate]) {
+                continue;
+            }
+            const int r = (color >> 10) - (palette_[3 * candidate] >> 1);
+            const int g = ((color >> 5) & 31) - (palette_[3 * candidate + 1] >> 1);
+            const int b = (color & 31) - (palette_[3 * candidate + 2] >> 1);
+            const int distance = r * r + g * g + b * b;
+            if (distance < best) {
+                best = distance;
+                cached = static_cast<unsigned char>(candidate);
+            }
+        }
+        return cached;
+    }
+
+private:
+    const unsigned char* palette_;
+    const unsigned char* mapped_;
+    const unsigned char* table_;
+    bool valid_;
+    std::array<unsigned char, 32768> fallback_{};
+};
+
+inline bool render(int index, const unsigned char* native, unsigned char* out, int w, int h,
+    FloorPalette& palette, int second = -1, int weight = 0, const uint16_t* colors = nullptr)
+{
+    if (index < 0 || index >= 600 || !native || !out || !palette.valid() || w != 80 || h != 36) {
+        return false;
+    }
+
+    // Retain specialized animated surfaces and their original coverage mask.
+    for (int i = 0; i < 2880; ++i) {
+        if (native[i] >= 229) {
+            return false;
+        }
+    }
+
+    const bool blend = !colors && second >= 0 && second < 600 && weight > 0 && weight <= 256;
+    for (int i = 0; i < 2880; ++i) {
+        if (!native[i]) {
+            out[i] = 0;
+            continue;
+        }
+        int color = colors ? colors[i] : rgb[index][i];
+        if (blend) {
+            color = mixColor(color, rgb[second][i], weight);
+        }
+        out[i] = palette.index(color);
+    }
+    return true;
+}
+
+inline bool render(int index, const unsigned char* native, unsigned char* out, int w, int h,
+    const unsigned char* pal, const unsigned char* mapped, const unsigned char* table,
+    int second = -1, int weight = 0, const uint16_t* colors = nullptr)
+{
+    FloorPalette palette(pal, mapped, table);
+    return render(index, native, out, w, h, palette, second, weight, colors);
 }
 }
