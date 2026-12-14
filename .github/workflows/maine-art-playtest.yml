@@ -14,7 +14,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK components
         run: sdkmanager 'platforms;android-32' 'build-tools;32.0.0' 'ndk;23.1.7779620' 'cmake;3.22.1'
       - name: Run preflight
