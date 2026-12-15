@@ -19,6 +19,39 @@ public:
         return pixels_.data() + 4 * (mirror(y) * size + mirror(x));
     }
 
+    // Crossfade overlapping, independently offset patches. Keep the
+    // weights in world space so scrolling cannot shift the snow.
+    std::array<int, 3> ground(int x, int y) const
+    {
+        constexpr int spacing = 96;
+        const auto local = [](int value) { return (value % spacing + spacing) % spacing; };
+        const int dx = local(x);
+        const int dy = local(y);
+        const int cellX = (x - dx) / spacing;
+        const int cellY = (y - dy) / spacing;
+        const auto smooth = [](int value) {
+            return value * value * (3 * spacing - 2 * value) / (spacing * spacing);
+        };
+        const int wx = smooth(dx);
+        const int wy = smooth(dy);
+        std::array<int, 3> rgb{};
+        for (int row = 0; row < 2; ++row) {
+            for (int col = 0; col < 2; ++col) {
+                const uint32_t key = uint32_t(cellX + col) * 0x8da6b343u
+                    ^ uint32_t(cellY + row) * 0xd8163841u;
+                const uint32_t hash = (key ^ (key >> 16)) * 0x7feb352du;
+                constexpr int range = size - 2 * spacing;
+                const int u = spacing + int(hash % range) + dx - col * spacing;
+                const int v = spacing + int((hash >> 16) % range) + dy - row * spacing;
+                const auto* pixel = pixels_.data() + 4 * (v * size + u);
+                const int weight = (col ? wx : spacing - wx) * (row ? wy : spacing - wy);
+                for (int channel = 0; channel < 3; ++channel) rgb[channel] += pixel[channel] * weight;
+            }
+        }
+        for (int& channel : rgb) channel /= spacing * spacing;
+        return rgb;
+    }
+
 private:
     static int mirror(int position)
     {

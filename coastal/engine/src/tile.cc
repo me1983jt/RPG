@@ -1434,7 +1434,7 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light, bool yo
                     overlay.putTerrain(clip, x, y, tileWidth, native, light, [&](int pixel, uint8_t index) {
                         const int wx = squareY * 32 - squareX * 48 + pixel % tileWidth;
                         const int wy = squareY * 24 + squareX * 12 + pixel / tileWidth;
-                        return ::maine::york_painted_map::shade(roof.sample(wx, wy), _cmap + 3 * index, 180);
+                        return ::maine::york_painted_map::shade(roof.sample(2 * wx, 2 * wy), _cmap + 3 * index, 142);
                     });
                     return;
                 }
@@ -1773,7 +1773,7 @@ static int yorkSurfaceMaterial(int x, int y, int elevation, std::string_view map
 }
 
 // York's first painted layer shares map-space coordinates across floor
-// squares. Mirroring the plate at its edges avoids a hard repeat seam.
+// squares. Overlapping patches keep the surface continuous without reflections.
 static int yorkPaintedGround(int material, int texture, int x, int y, unsigned seed)
 {
     using namespace ::maine::floor_library;
@@ -1784,9 +1784,9 @@ static int yorkPaintedGround(int material, int texture, int x, int y, unsigned s
     static const ::maine::york_painted_map::Plate road("maine/art/maps/york-village-road.rgba");
     const auto& plate = material >= 4 ? road : ground;
     if (!plate.available()) return original;
-    const auto* pixel = plate.sample(x, y);
+    const auto pixel = plate.ground(x, y);
     const int painted = ((pixel[0] >> 3) << 10) | ((pixel[1] >> 3) << 5) | (pixel[2] >> 3);
-    return mixColor(original, painted, material >= 4 ? 160 : 224);
+    return mixColor(original, painted, material >= 4 ? 160 : 180);
 }
 
 // Cache unlit, palette-independent terrain. The inputs include the adjacent
