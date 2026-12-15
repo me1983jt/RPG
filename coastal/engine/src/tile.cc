@@ -1900,8 +1900,8 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
     const uint8_t* paintedInterior = nullptr;
     int interiorX = 0;
     int interiorY = 0;
-    constexpr int interiorWidth = 785;
-    constexpr int interiorHeight = 421;
+    constexpr int interiorWidth = ::maine::york_painted_map::storeInteriorWidth;
+    constexpr int interiorHeight = ::maine::york_painted_map::storeInteriorHeight;
     const auto putFloor = [&](const Rect& clip, int light, const int* gradient = nullptr) {
         auto& overlay = ::maine::hd_character::overlay;
         overlay.putTerrain(clip, savedX, savedY, frameWidth, replacement, light,
@@ -1977,12 +1977,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
         if (yorkStoreFloor) {
             family = 7;
             if (::maine::hd_character::enabled()) {
-                static const auto interior = [] {
-                    std::vector<uint8_t> pixels(interiorWidth * interiorHeight * 4);
-                    if (!::maine::true_color_ui::readArtwork("maine/art/maps/york-store-interior.rgba", pixels))
-                        pixels.clear();
-                    return pixels;
-                }();
+                const auto& interior = ::maine::york_painted_map::storeInterior();
                 // Canvas origin is (-1280, -326) relative to hex 20100.
                 // Express the floor sample in square coordinates so it remains fixed as the camera moves.
                 interiorX = 48 * (67 - gx) + 32 * (gy - 37);

@@ -4,6 +4,21 @@
 
 namespace maine::york_painted_map {
 
+inline constexpr int storeInteriorWidth = 785;
+inline constexpr int storeInteriorHeight = 421;
+
+inline const std::vector<uint8_t>& storeInterior()
+{
+    static const auto interior = [] {
+        std::vector<uint8_t> pixels(storeInteriorWidth * storeInteriorHeight * 4);
+        if (!true_color_ui::readArtwork("maine/art/maps/york-store-interior.rgba", pixels)) {
+            pixels.clear();
+        }
+        return pixels;
+    }();
+    return interior;
+}
+
 class Plate {
 public:
     static constexpr int size = 304;

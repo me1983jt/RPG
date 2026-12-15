@@ -1,3 +1,4 @@
+#include "maine/york-painted-map.h"
 #include <algorithm>
 #include "map.h"
 #include "maine/hd-character.h"
@@ -1060,6 +1061,28 @@ static int mapLoad(File* stream)
     objectSetLocation(gDude, gCenterTile, gElevation, nullptr);
     objectSetRotation(gDude, gEnteringRotation, nullptr);
     gMapHeader.index = wmMapMatchNameToIdx(gMapHeader.name);
+
+    if (gMapHeader.index == 181 && ::maine::hd_character::enabled()
+        && !::maine::york_painted_map::storeInterior().empty()) {
+        // Contact points under the painted counter, shelves, and display tables.
+        constexpr int furnitureHexes[] = {
+            16120, 16121, 16122, 16123, 16124, 16125, 16126, 16127,
+            16128, 16129, 16130, 16131, 16134, 16318, 16321, 16323,
+            16325, 16327, 16329, 16331, 16518, 17128, 17129, 17130,
+            17131, 17132, 17322, 17331, 17521,
+        };
+        for (int tile : furnitureHexes) {
+            if ((gDude->elevation == 0 && gDude->tile == tile)
+                || objectFindFirstAtLocation(0, tile) != nullptr) continue;
+            Object* blocker = nullptr;
+            if (objectCreateWithPid(&blocker, PROTO_ID_0x2000158) != 0 || blocker == nullptr) continue;
+            blocker->flags = OBJECT_FLAT | OBJECT_LIGHT_THRU | OBJECT_SHOOT_THRU
+                | OBJECT_NO_SAVE | OBJECT_NO_HIGHLIGHT;
+            if (objectSetLocation(blocker, tile, 0, nullptr) != 0) {
+                objectDestroy(blocker, nullptr);
+            }
+        }
+    }
 
     // Count native residents on fresh maps before adding any new population.
     if ((gMapHeader.flags & 1) == 0 && gDude->tile >= 0 && gDude->tile < 40000 && ::maine::population::target(gMapHeader.index) > 0) {
