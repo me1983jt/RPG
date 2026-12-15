@@ -24,6 +24,8 @@ option(FALLOUT_VENDORED "Use vendored third-party libraries" ON)
 
 if(ANDROID)
     add_library(${EXECUTABLE_NAME} SHARED)
+    # Keep debug symbols for phone diagnostics while optimizing the renderer.
+    target_compile_options(${EXECUTABLE_NAME} PRIVATE $<$<CONFIG:Debug>:-O2>)
 else()
     add_executable(${EXECUTABLE_NAME} WIN32 MACOSX_BUNDLE)
 endif()

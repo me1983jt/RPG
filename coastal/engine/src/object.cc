@@ -4894,15 +4894,44 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
 
     CacheEntry* cacheEntry;
     const int originalFid = object->fid;
+    int fittedFid = originalFid;
     int renderFid = originalFid;
     if (type == OBJ_TYPE_WALL && object->tile != -1) {
         const int map = mapGetCurrentMap();
+        fittedFid = maine::yorkWallSpanFid(map, object->tile, originalFid);
         renderFid = maine::townHouseWallFid(map, object->tile, object->elevation,
-            maine::yorkClapboardFid(map, originalFid));
+            maine::yorkClapboardFid(map, fittedFid));
     }
     Art* art = artLock(renderFid, &cacheEntry);
     const bool drewTownHouseWall = art != nullptr && maine::townHouseArtPrefix(renderFid) != nullptr;
-    if (art == nullptr && renderFid != originalFid) {
+    // The back faces use a separate wide/narrow pair. Ask the loaded art
+    // which span it covers so alternate resource packs keep their geometry.
+    const int originalIndex = originalFid & 0xFFF;
+    if (art != nullptr && type == OBJ_TYPE_WALL && object->tile >= 0
+        && (originalIndex == 375 || originalIndex == 376)) {
+        const int map = mapGetCurrentMap();
+        const int expectedWidth = (object->tile & 1) != 0 ? 16 : 32;
+        if (map >= 181 && map <= 185
+            && artGetWidth(art, object->frame, object->rotation) != expectedWidth) {
+            CacheEntry* alternateEntry;
+            const int alternateIndex = originalIndex == 375 ? 376 : 375;
+            const int alternateFid = (originalFid & ~0xFFF) | alternateIndex;
+            Art* alternate = artLock(alternateFid, &alternateEntry);
+            if (alternate != nullptr) {
+                if (artGetWidth(alternate, object->frame, object->rotation) == expectedWidth) {
+                    artUnlock(cacheEntry);
+                    art = alternate;
+                    cacheEntry = alternateEntry;
+                } else {
+                    artUnlock(alternateEntry);
+                }
+            }
+        }
+    }
+    if (art == nullptr && fittedFid != renderFid) {
+        art = artLock(fittedFid, &cacheEntry);
+    }
+    if (art == nullptr && originalFid != fittedFid) {
         art = artLock(originalFid, &cacheEntry);
     }
     if (art == nullptr) {

@@ -3903,8 +3903,13 @@ static int characterEditorShowOptions()
 
     if (gCharacterEditorIsCreationMode) {
         using ::maine::material_ui::Rect;
-        constexpr int width = 540;
-        constexpr int height = 350;
+        const int width = screenGetWidth();
+        const int height = screenGetHeight();
+        constexpr int margin = 18;
+        constexpr int gap = 8;
+        const int column = (width - 2 * margin - 3 * gap) / 4;
+        const int half = (width - 2 * margin - gap) / 2;
+        const int footer = height - 53;
         constexpr int younger = 18600;
         constexpr int older = 18601;
         constexpr int male = 18602;
@@ -3914,8 +3919,7 @@ static int characterEditorShowOptions()
             rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
             rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
         };
-        const int win = windowCreate((screenGetWidth() - width) / 2,
-            (screenGetHeight() - height) / 2, width, height, steel.edge,
+        const int win = windowCreate(0, 0, width, height, steel.edge,
             WINDOW_MODAL | WINDOW_MOVE_ON_TOP | WINDOW_HIDDEN);
         if (win == -1) {
             return -1;
@@ -3964,15 +3968,15 @@ static int characterEditorShowOptions()
             const char* label;
             int key;
         } controls[] = {
-            {{18, 80, 120, 42}, "Age -", younger},
-            {{146, 80, 120, 42}, "Age +", older},
-            {{274, 80, 120, 42}, "Male", male},
-            {{402, 80, 120, 42}, "Female", female},
-            {{18, 202, 248, 42}, "Save character", 500},
-            {{274, 202, 248, 42}, "Load character", 501},
-            {{18, 252, 248, 42}, "Export character sheet", 502},
-            {{274, 252, 248, 42}, "Reset character", 503},
-            {{18, 300, 504, 40}, "Return to creation", 504},
+            {{margin + 0 * (column + gap), 80, column, 42}, "Age -", younger},
+            {{margin + 1 * (column + gap), 80, column, 42}, "Age +", older},
+            {{margin + 2 * (column + gap), 80, column, 42}, "Male", male},
+            {{margin + 3 * (column + gap), 80, column, 42}, "Female", female},
+            {{margin, footer - 108, half, 42}, "Save character", 500},
+            {{margin + half + gap, footer - 108, half, 42}, "Load character", 501},
+            {{margin, footer - 54, half, 42}, "Export character sheet", 502},
+            {{margin + half + gap, footer - 54, half, 42}, "Reset character", 503},
+            {{margin, footer, width - 2 * margin, 40}, "Return to creation", 504},
         };
         MaineMenuButtonArt buttons[sizeof(controls) / sizeof(controls[0])];
         for (unsigned i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {

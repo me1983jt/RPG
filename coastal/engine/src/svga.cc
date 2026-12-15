@@ -250,7 +250,7 @@ int _init_vesa_mode(int width, int height)
 }
 
 // 0x4CAEDC
-int _GNW95_init_window(int width, int height, bool fullscreen, int scale)
+int _GNW95_init_window(int& width, int height, bool fullscreen, int scale)
 {
     if (gSdlWindow == nullptr) {
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
@@ -270,6 +270,18 @@ int _GNW95_init_window(int width, int height, bool fullscreen, int scale)
             return -1;
         }
 
+#ifdef __ANDROID__
+        int surfaceWidth = 0;
+        int surfaceHeight = 0;
+        SDL_GetWindowSize(gSdlWindow, &surfaceWidth, &surfaceHeight);
+        if (fullscreen && surfaceWidth > surfaceHeight && surfaceHeight > 0) {
+            const auto fittedWidth = (static_cast<long long>(height) * surfaceWidth
+                + surfaceHeight / 2) / surfaceHeight;
+            if (fittedWidth >= 640 && fittedWidth <= INT_MAX / scale) {
+                width = static_cast<int>(fittedWidth);
+            }
+        }
+#endif
         if (!createRenderer(width, height)) {
             destroyRenderer();
 
@@ -583,6 +595,8 @@ static void renderTrueColorWorld(const int* owners) {
         const int before = (original[0] + original[1] + original[2]) * 4;
         return before ? std::clamp((col.r + col.g + col.b) * 256 / before, 0, 256) : blackFade;
     };
+    std::array<int, 256> fadeByIndex{};
+    for (int index = 0; index < 256; ++index) fadeByIndex[index] = fadeFor(index);
     const auto visible = [&](int x, int y, uint8_t index) {
         return screen[y * gSdlSurface->pitch + x] == index
             && map->buffer[y * map->width + x] == index
@@ -610,8 +624,6 @@ static void renderTrueColorWorld(const int* owners) {
         void* pixels = nullptr;
         int pitch = 0;
         if (terrainTexture && SDL_LockTexture(terrainTexture, nullptr, &pixels, &pitch) == 0) {
-            std::array<int, 256> fade{};
-            for (int index = 0; index < 256; ++index) fade[index] = fadeFor(index);
             for (int y = 0; y < height; ++y) {
                 auto* row = static_cast<uint8_t*>(pixels) + y * pitch;
                 const auto* terrainRow = o.terrain.data() + y * o.width;
@@ -623,7 +635,7 @@ static void renderTrueColorWorld(const int* owners) {
                     auto* destination = row + x * 4;
                     const auto& pixel = terrainRow[x];
                     const int index = pixel.expected;
-                    const int shade = fade[index];
+                    const int shade = fadeByIndex[index];
                     if (pixel.rgba[3] == 0 || shade == 0 || ownerRow[x] != gIsoWindow
                         || screenRow[x] != index || mapRow[x] != index
                         || (cursorRow && x >= mouse.left && x <= mouse.right)) {
@@ -668,11 +680,27 @@ static void renderTrueColorWorld(const int* owners) {
     auto& rgba = worldSurface.pixels;
     std::fill(rgba.begin(),rgba.end(),uint8_t(0));
     bool any=false;
-    for(const auto& entry:o.cells){int x=entry.first%o.width,y=entry.first/o.width;const auto& c=entry.second;
-      if(x<l||x>r||y<t||y>b||!visible(x,y,c.expected))continue;
-      const int fade=fadeFor(c.expected);
-      if(!fade)continue;
-      for(int j=0;j<4;j++)for(int i=0;i<4;i++){const auto* src=&c.rgba[(j*4+i)*4];auto* dst=&rgba[(size_t((y-t)*4+j)*w+(x-l)*4+i)*4];for(int k=0;k<3;k++)dst[k]=uint8_t(src[k]*fade/256);dst[3]=src[3];any|=dst[3]!=0;}
+    for (const auto& entry : o.cells) {
+        const int x = entry.first % o.width;
+        const int y = entry.first / o.width;
+        const auto& cell = entry.second;
+        if (x < l || x > r || y < t || y > b || !visible(x, y, cell.expected)) continue;
+        const int fade = fadeByIndex[cell.expected];
+        if (fade == 0) continue;
+        for (int j = 0; j < 4; ++j) {
+            const auto* source = &cell.rgba[j * 16];
+            auto* destination = &rgba[(size_t((y - t) * 4 + j) * w + (x - l) * 4) * 4];
+            if (fade == 256) {
+                std::memcpy(destination, source, 16);
+            } else {
+                for (int i = 0; i < 16; i += 4) {
+                    for (int channel = 0; channel < 3; ++channel)
+                        destination[i + channel] = uint8_t(source[i + channel] * fade / 256);
+                    destination[i + 3] = source[i + 3];
+                }
+            }
+            any |= source[3] != 0 || source[7] != 0 || source[11] != 0 || source[15] != 0;
+        }
     }
     if(any&&SDL_UpdateTexture(hdTexture,nullptr,rgba.data(),w*4)==0){SDL_Rect dst{l,t,r-l+1,b-t+1};SDL_RenderCopy(gSdlRenderer,hdTexture,nullptr,&dst);}
 }

@@ -2,6 +2,7 @@
 #include "maine/material-ui.h"
 #include "maine/hd-ui-art.h"
 #include "options.h"
+#include <array>
 #include <cstring>
 #include "maine/native.h"
 #include "maine/york-playtest.h"
@@ -31,51 +32,15 @@
 
 namespace fallout {
 
-#define OPTIONS_WINDOW_BUTTONS_COUNT (10)
-
-typedef enum OptionsWindowFrm {
-    OPTIONS_WINDOW_FRM_BACKGROUND,
-    OPTIONS_WINDOW_FRM_BUTTON_ON,
-    OPTIONS_WINDOW_FRM_BUTTON_OFF,
-    OPTIONS_WINDOW_FRM_COUNT,
-} OptionsWindowFrm;
-
 static int optionsWindowInit();
 static int optionsWindowFree();
 static void _ShadeScreen(bool a1);
 
-// 0x5197C0
-static const int gOptionsWindowFrmIds[OPTIONS_WINDOW_FRM_COUNT] = {
-    220, // opbase.frm - character editor
-    222, // opbtnon.frm - character editor
-    221, // opbtnoff.frm - character editor
-};
-
-// 0x6637E8
-static MessageList gPreferencesMessageList;
-
-// 0x663840
-static MessageListItem gPreferencesMessageListItem;
-
-// 0x663878
-static unsigned char* _opbtns[OPTIONS_WINDOW_BUTTONS_COUNT];
-
-// 0x6638FC
 static bool gOptionsWindowGameMouseObjectsWasVisible;
-
-// 0x663900
 static int gOptionsWindow;
-
-// 0x663908
-static unsigned char* gOptionsWindowBuffer;
-
-// 0x66398C
 static int gOptionsWindowOldFont;
-
-// 0x663994
 static bool gOptionsWindowIsoWasEnabled;
-
-static FrmImage _optionsFrmImages[OPTIONS_WINDOW_FRM_COUNT];
+static std::array<MaineMenuButtonArt, 8> gOptionsButtonArt;
 
 // 0x48FC50
 int showOptions()
@@ -179,202 +144,58 @@ int showOptions()
 // 0x48FE14
 static int optionsWindowInit()
 {
+    const int width = screenGetWidth();
+    const int height = screenGetHeight();
+    gOptionsWindow = windowCreate(0, 0, width, height, 0, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    if (gOptionsWindow == -1) return -1;
+
+    auto* pixels = windowGetBuffer(gOptionsWindow);
+    mainePaintWindow(pixels, width, height, true);
+    maineWindowTrueColor(gOptionsWindow, pixels, width, height, true);
     gOptionsWindowOldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    constexpr int margin = 16;
+    constexpr int header = 60;
+    constexpr int gap = 8;
+    const int buttonWidth = (width - 2 * margin - gap) / 2;
+    const int buttonHeight = (height - header - margin - 3 * gap) / 4;
+    fontDrawText(pixels + 16 * width + margin, "Settings", width - 2 * margin, width, _colorTable[31572]);
 
-    if (!messageListInit(&gPreferencesMessageList)) {
-        return -1;
-    }
-
-    char path[COMPAT_MAX_PATH];
-    snprintf(path, sizeof(path), "%s%s", asc_5186C8, "options.msg");
-    if (!messageListLoad(&gPreferencesMessageList, path)) {
-        return -1;
-    }
-
-    for (int index = 0; index < OPTIONS_WINDOW_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gOptionsWindowFrmIds[index], 0, 0, 0);
-        if (!_optionsFrmImages[index].lock(fid)) {
-            while (--index >= 0) {
-                _optionsFrmImages[index].unlock();
-            }
-
-            messageListFree(&gPreferencesMessageList);
-
+    const bool combat = isInCombat();
+    struct Action { const char* label; int event; bool available; };
+    const Action actions[]{
+        {"Save game", 500, true}, {"Load game", 501, true},
+        {"Preferences", 502, true}, {"Display mode", 506, !combat},
+        {"Careers", 505, !combat}, {"World map", 507, maine::york_playtest::canExit(mapGetCurrentMap(), combat)},
+        {"Quit game", 503, true}, {"Return to game", 504, true},
+    };
+    for (int index = 0; index < static_cast<int>(gOptionsButtonArt.size()); ++index) {
+        const Action& action = actions[index];
+        if (!action.available) continue;
+        const int x = margin + (index % 2) * (buttonWidth + gap);
+        const int y = header + (index / 2) * (buttonHeight + gap);
+        if (maineMenuButton(gOptionsWindow, {x, y, buttonWidth, buttonHeight},
+                action.label, action.event, gOptionsButtonArt[index]) == -1) {
+            windowDestroy(gOptionsWindow);
+            fontSetCurrent(gOptionsWindowOldFont);
             return -1;
         }
-    }
-
-    int cycle = 0;
-    for (int index = 0; index < OPTIONS_WINDOW_BUTTONS_COUNT; index++) {
-        _opbtns[index] = (unsigned char*)internal_malloc(_optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getWidth() * _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getHeight() + 1024);
-        if (_opbtns[index] == nullptr) {
-            while (--index >= 0) {
-                internal_free(_opbtns[index]);
-            }
-
-            for (int index = 0; index < OPTIONS_WINDOW_FRM_COUNT; index++) {
-                _optionsFrmImages[index].unlock();
-            }
-
-            messageListFree(&gPreferencesMessageList);
-
-            return -1;
-        }
-
-        cycle = cycle ^ 1;
-
-        memcpy(_opbtns[index], _optionsFrmImages[cycle + 1].getData(), _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getWidth() * _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getHeight());
-    }
-
-    int optionsWindowX = (screenGetWidth() - _optionsFrmImages[OPTIONS_WINDOW_FRM_BACKGROUND].getWidth()) / 2;
-    int optionsWindowY = (screenGetHeight() - _optionsFrmImages[OPTIONS_WINDOW_FRM_BACKGROUND].getHeight()) / 2 - 60;
-    const bool addMaineButton = !isInCombat() && optionsWindowY >= 0 && optionsWindowY + _optionsFrmImages[0].getHeight() + 35 <= screenGetHeight();
-    const bool addGraphicsButton = addMaineButton && optionsWindowY + _optionsFrmImages[0].getHeight() + 65 <= screenGetHeight();
-    const bool yorkExit = addMaineButton && maine::york_playtest::canExit(mapGetCurrentMap(), isInCombat());
-    const bool addExtraRow = yorkExit && addGraphicsButton && optionsWindowY + _optionsFrmImages[0].getHeight() + 95 <= screenGetHeight();
-    const int extraHeight = addExtraRow ? 95 : (addGraphicsButton ? 65 : (addMaineButton ? 35 : 0));
-    gOptionsWindow = windowCreate(optionsWindowX,
-        optionsWindowY,
-        _optionsFrmImages[0].getWidth(),
-        _optionsFrmImages[0].getHeight() + extraHeight,
-        addMaineButton ? _colorTable[0] : 256,
-        WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
-
-    if (gOptionsWindow == -1) {
-        for (int index = 0; index < OPTIONS_WINDOW_BUTTONS_COUNT; index++) {
-            internal_free(_opbtns[index]);
-        }
-
-        for (int index = 0; index < OPTIONS_WINDOW_FRM_COUNT; index++) {
-            _optionsFrmImages[index].unlock();
-        }
-
-        messageListFree(&gPreferencesMessageList);
-
-        return -1;
     }
 
     gOptionsWindowIsoWasEnabled = isoDisable();
-
     gOptionsWindowGameMouseObjectsWasVisible = gameMouseObjectsIsVisible();
-    if (gOptionsWindowGameMouseObjectsWasVisible) {
-        gameMouseObjectsHide();
-    }
-
+    if (gOptionsWindowGameMouseObjectsWasVisible) gameMouseObjectsHide();
     gameMouseSetCursor(MOUSE_CURSOR_ARROW);
-
-    gOptionsWindowBuffer = windowGetBuffer(gOptionsWindow);
-    const int panelWidth = _optionsFrmImages[OPTIONS_WINDOW_FRM_BACKGROUND].getWidth();
-    const int panelHeight = _optionsFrmImages[OPTIONS_WINDOW_FRM_BACKGROUND].getHeight() + extraHeight;
-    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    const ::maine::material_ui::Colors metal{
-        rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
-        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
-    };
-    ::maine::material_ui::texture(gOptionsWindowBuffer, panelWidth, panelWidth, panelHeight,
-        {0, 0, panelWidth, panelHeight}, metal, false);
-    mainePaintWindow(gOptionsWindowBuffer, panelWidth, panelHeight, true);
-    maineWindowTrueColor(gOptionsWindow, gOptionsWindowBuffer, panelWidth, panelHeight, true);
-    fontSetCurrent(103);
-
-    const int buttonWidth = _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getWidth();
-    const int buttonHeight = _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getHeight();
-    const int textY = (buttonHeight - fontGetLineHeight()) / 2;
-    int buttonY = 17;
-
-    for (int index = 0; index < OPTIONS_WINDOW_BUTTONS_COUNT; index += 2) {
-        char text[128];
-
-        const char* msg = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, index / 2);
-        strcpy(text, msg);
-
-        const int textX = std::max(4, (buttonWidth - fontGetStringWidth(text)) / 2);
-        ::maine::hd_ui::ButtonArtwork faces;
-        faces.owner = gOptionsWindow;
-        faces.x = 13;
-        faces.y = buttonY;
-        faces.width = buttonWidth;
-        faces.height = buttonHeight;
-        for (int state = 0; state < 2; ++state) {
-            auto* pixels = _opbtns[index + state];
-            ::maine::material_ui::texture(pixels, buttonWidth, buttonWidth, buttonHeight,
-                {0, 0, buttonWidth, buttonHeight}, metal, false, state != 0);
-            mainePaintButton(pixels, buttonWidth, buttonHeight,
-                state ? MaineButtonState::Pressed : MaineButtonState::Normal);
-            const std::vector<uint8_t> background(pixels, pixels + buttonWidth * buttonHeight);
-            if (textY >= 0) {
-                fontDrawText(pixels + buttonWidth * textY + textX, text,
-                    buttonWidth - textX - 4, buttonWidth, rgb(30, 27, 21));
-            }
-            faces.states[state] = maineButtonPixels(buttonWidth, buttonHeight,
-                static_cast<MaineButtonState>(state), pixels, background.data());
-        }
-
-        int btn = buttonCreate(gOptionsWindow,
-            13,
-            buttonY,
-            _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getWidth(),
-            _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getHeight(),
-            -1,
-            -1,
-            -1,
-            index / 2 + 500,
-            _opbtns[index],
-            _opbtns[index + 1],
-            nullptr,
-            BUTTON_FLAG_TRANSPARENT);
-        if (btn != -1) {
-            ::maine::hd_ui::buttons.insert_or_assign(btn, std::move(faces));
-            buttonSetCallbacks(btn, _gsound_lrg_butt_press, _gsound_lrg_butt_release);
-        }
-
-        buttonY += _optionsFrmImages[OPTIONS_WINDOW_FRM_BUTTON_ON].getHeight() + 3;
-    }
-
-    if (addMaineButton) {
-        static MaineMenuButtonArt extraArt[3];
-        const int y = _optionsFrmImages[0].getHeight() + 3;
-        const int width = panelWidth - 26;
-        if (!yorkExit || addGraphicsButton) {
-            maineMenuButton(gOptionsWindow, {13, y, width, 28}, "Maine Careers", 505, extraArt[0]);
-        }
-        if (addGraphicsButton && (!yorkExit || addExtraRow)) {
-            maineMenuButton(gOptionsWindow, {13, y + 30, width, 28}, "Toggle 2x Graphics", 506, extraArt[1]);
-        }
-        if (yorkExit) {
-            const int row = addExtraRow ? 2 : (addGraphicsButton ? 1 : 0);
-            maineMenuButton(gOptionsWindow, {13, y + 30 * row, width, 28}, "World Map", 507, extraArt[2]);
-        }
-    }
-
     windowRefresh(gOptionsWindow);
-
     return 0;
 }
 
-// 0x490244
 static int optionsWindowFree()
 {
     windowDestroy(gOptionsWindow);
     fontSetCurrent(gOptionsWindowOldFont);
-    messageListFree(&gPreferencesMessageList);
-
-    for (int index = 0; index < OPTIONS_WINDOW_BUTTONS_COUNT; index++) {
-        internal_free(_opbtns[index]);
-    }
-
-    for (int index = 0; index < OPTIONS_WINDOW_FRM_COUNT; index++) {
-        _optionsFrmImages[index].unlock();
-    }
-
-    if (gOptionsWindowGameMouseObjectsWasVisible) {
-        gameMouseObjectsShow();
-    }
-
-    if (gOptionsWindowIsoWasEnabled) {
-        isoEnable();
-    }
-
+    if (gOptionsWindowGameMouseObjectsWasVisible) gameMouseObjectsShow();
+    if (gOptionsWindowIsoWasEnabled) isoEnable();
     return 0;
 }
 

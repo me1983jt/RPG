@@ -133,7 +133,6 @@ static int gOptionsButton = -1;
 static int gSkilldexButton = -1;
 
 // 0x518F40
-static int gMapButton = -1;
 
 // 0x518F50
 static int gPipboyButton = -1;
@@ -209,8 +208,6 @@ static int gMaineCombatWindow = -1;
 static int gMaineCombatStartButton = -1;
 static int gMaineItemModeButton = -1;
 static int gMaineShortcutsWindow = -1;
-static int gMaineNavigationToggleWindow = -1;
-static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
 static int gMaineQuickActionsWindow = -1;
 static bool gMinimapArtworkCurrent = false;
@@ -220,8 +217,6 @@ constexpr int kHudMapSize = 120;
 constexpr int kHudMapHeight = kHudMapSize + 56;
 constexpr int kHudShortcutWidth = 96;
 constexpr int kHudShortcutRow = 46;
-constexpr int kHudShortcutColumns = 1;
-constexpr int kHudShortcutRows = 6;
 constexpr int kEquipmentControlWidth = 91;
 constexpr int kEquipmentControlHeight = 38;
 constexpr int kHudGap = 6;
@@ -555,11 +550,20 @@ static void maineHudRefreshMap()
     }
 
     static Uint32 lastRefresh = 0;
+    static int previousTile = -1;
+    static int previousElevation = -1;
+    static int previousMap = -1;
     const Uint32 now = SDL_GetTicks();
-    if (now - lastRefresh < 150) {
+    const int currentMap = mapGetCurrentMap();
+    const bool positionChanged = previousTile != gDude->tile
+        || previousElevation != gDude->elevation || previousMap != currentMap;
+    if (gMinimapArtworkCurrent && now - lastRefresh < (positionChanged ? 150U : 500U)) {
         return;
     }
     lastRefresh = now;
+    previousTile = gDude->tile;
+    previousElevation = gDude->elevation;
+    previousMap = currentMap;
     maineHudRenderVitals(false);
     const int gameMode = GameMode::getCurrentGameMode();
     if ((gameMode & ~(GameMode::kCombat | GameMode::kPlayerTurn)) == 0) {
@@ -731,46 +735,8 @@ static void maineHudRefreshMap()
     if (mapChanged || conditionsChanged) windowRefresh(gMaineMinimapWindow);
 }
 
-static HudButtonArt<96, kHudShortcutRow> gInventoryButtonArt;
-constexpr int kRailToggleWidth = 58;
-constexpr int kRailToggleHeight = 36;
-static void paintNavigationChevron()
-{
-    auto* pixels = windowGetBuffer(gMaineNavigationToggleWindow);
-    const int pitch = kRailToggleWidth;
-    bufferFill(pixels, pitch, kRailToggleHeight, pitch, _colorTable[5283]);
-    mainePaintButton(pixels, pitch, kRailToggleHeight, MaineButtonState::Normal);
-    const auto background = std::vector<uint8_t>(pixels, pixels + pitch * kRailToggleHeight);
-    const auto brass = _colorTable[(31 << 10) | (24 << 5) | 12];
-    for (int x : {17, 27}) {
-        const int tip = x + (gMaineNavigationExpanded ? 0 : 9);
-        const int tail = x + (gMaineNavigationExpanded ? 9 : 0);
-        for (int offset = 0; offset < 3; ++offset) {
-            bufferDrawLine(pixels, pitch, tail + offset, 10, tip + offset, 18, brass);
-            bufferDrawLine(pixels, pitch, tip + offset, 18, tail + offset, 26, brass);
-        }
-    }
-    const auto art = maineButtonPixels(pitch, kRailToggleHeight, MaineButtonState::Normal, pixels, background.data());
-    ::maine::hd_ui::put(gMaineNavigationToggleWindow, pitch, kRailToggleHeight,
-        0, 0, pitch, kRailToggleHeight, art);
-    windowRefresh(gMaineNavigationToggleWindow);
-}
-
-static void maineToggleNavigation(int, int)
-{
-    gMaineNavigationExpanded = !gMaineNavigationExpanded;
-    paintNavigationChevron();
-    if (gMaineNavigationExpanded) {
-        windowShow(gMaineShortcutsWindow);
-    } else {
-        windowHide(gMaineShortcutsWindow);
-    }
-}
 static HudButtonArt<96, kHudShortcutRow> gOptionsButtonArt;
 static HudButtonArt<96, kHudShortcutRow> gSkilldexButtonArt;
-static HudButtonArt<96, kHudShortcutRow> gMapButtonArt;
-static HudButtonArt<96, kHudShortcutRow> gPipboyButtonArt;
-static HudButtonArt<96, kHudShortcutRow> gCharacterButtonArt;
 static HudButtonArt<kEquipmentControlWidth, kEquipmentControlHeight> gChangeHandsButtonArt;
 static HudButtonArt<kEquipmentControlWidth, kEquipmentControlHeight> gItemModeArt;
 
@@ -879,14 +845,8 @@ int interfaceInit()
     }
 
     const int minimapX = screenGetWidth() - kHudMapSize - kHudMargin;
-    gMaineNavigationExpanded = false;
-    gMaineNavigationToggleWindow = windowCreate(kHudMargin, kHudMargin,
-        kRailToggleWidth, kRailToggleHeight, rgb(5, 5, 4), WINDOW_HIDDEN);
-    if (gMaineNavigationToggleWindow == -1) {
-        return intface_fatal_error(-1);
-    }
-    gMaineShortcutsWindow = windowCreate(kHudMargin, kHudMargin + kRailToggleHeight + kHudGap,
-        kHudShortcutWidth * kHudShortcutColumns, kHudShortcutRow * kHudShortcutRows, rgb(5, 5, 4), WINDOW_HIDDEN);
+    gMaineShortcutsWindow = windowCreate(kHudMargin, kHudMargin,
+        2 * kHudShortcutWidth, kHudShortcutRow, rgb(5, 5, 4), WINDOW_HIDDEN);
     if (gMaineShortcutsWindow == -1) {
         return intface_fatal_error(-1);
     }
@@ -899,11 +859,17 @@ int interfaceInit()
 
     gMaineQuickActionsWindow = windowCreate(minimapX - kHudGap - 198, kHudMargin,
         198, 38, rgb(5, 4, 3), WINDOW_HIDDEN);
+    if (gMaineQuickActionsWindow == -1) {
+        return intface_fatal_error(-1);
+    }
     static MaineMenuButtonArt quickActions[3];
-    if (gMaineQuickActionsWindow == -1
-        || maineMenuButton(gMaineQuickActionsWindow, {0, 0, 64, 38}, "Stats", KEY_LOWERCASE_C, quickActions[0]) == -1
-        || maineMenuButton(gMaineQuickActionsWindow, {67, 0, 64, 38}, "Journal", KEY_LOWERCASE_P, quickActions[1]) == -1
-        || maineMenuButton(gMaineQuickActionsWindow, {134, 0, 64, 38}, "Pack", KEY_LOWERCASE_I, quickActions[2]) == -1) {
+    gCharacterButton = maineMenuButton(gMaineQuickActionsWindow,
+        {0, 0, 64, 38}, "Stats", KEY_LOWERCASE_C, quickActions[0]);
+    gPipboyButton = maineMenuButton(gMaineQuickActionsWindow,
+        {67, 0, 64, 38}, "Journal", KEY_LOWERCASE_P, quickActions[1]);
+    gInventoryButton = maineMenuButton(gMaineQuickActionsWindow,
+        {134, 0, 64, 38}, "Pack", KEY_LOWERCASE_I, quickActions[2]);
+    if (gCharacterButton == -1 || gPipboyButton == -1 || gInventoryButton == -1) {
         return intface_fatal_error(-1);
     }
 
@@ -921,41 +887,11 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    paintNavigationChevron();
-    const int navigation = buttonCreate(gMaineNavigationToggleWindow, 0, 0,
-        kRailToggleWidth, kRailToggleHeight, -1, -1, -1, -1, nullptr, nullptr, nullptr, 0);
-    if (navigation == -1) {
-        return intface_fatal_error(-1);
-    }
-    buttonSetMouseCallbacks(navigation, nullptr, nullptr, nullptr, maineToggleNavigation);
-
-    gInventoryButton = maineHudButton<96, kHudShortcutRow>(0, 0 * kHudShortcutRow, "Backpack", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow, false, "inventory");
-    if (gInventoryButton == -1) {
-        return intface_fatal_error(-1);
-    }
-
-    gOptionsButton = maineHudButton<96, kHudShortcutRow>(0, 5 * kHudShortcutRow, "Settings", KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow, false, "settings");
-    if (gOptionsButton == -1) {
-        return intface_fatal_error(-1);
-    }
-
-    gSkilldexButton = maineHudButton<96, kHudShortcutRow>(0, 2 * kHudShortcutRow, "Skills", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
-    if (gSkilldexButton == -1) {
-        return intface_fatal_error(-1);
-    }
-
-    gMapButton = maineHudButton<96, kHudShortcutRow>(0, 4 * kHudShortcutRow, "Map", KEY_TAB, gMapButtonArt, gMaineShortcutsWindow, false, "local-map");
-    if (gMapButton == -1) {
-        return intface_fatal_error(-1);
-    }
-
-    gPipboyButton = maineHudButton<96, kHudShortcutRow>(0, 3 * kHudShortcutRow, "Journal", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow, false, "journal");
-    if (gPipboyButton == -1) {
-        return intface_fatal_error(-1);
-    }
-
-    gCharacterButton = maineHudButton<96, kHudShortcutRow>(0, 1 * kHudShortcutRow, "Record", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow, false, "record");
-    if (gCharacterButton == -1) {
+    gSkilldexButton = maineHudButton<96, kHudShortcutRow>(0, 0, "Skills",
+        KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
+    gOptionsButton = maineHudButton<96, kHudShortcutRow>(kHudShortcutWidth, 0, "Settings",
+        KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow, false, "settings");
+    if (gSkilldexButton == -1 || gOptionsButton == -1) {
         return intface_fatal_error(-1);
     }
 
@@ -1056,10 +992,6 @@ void interfaceFree()
         }
 
 
-        if (gMapButton != -1) {
-            buttonDestroy(gMapButton);
-            gMapButton = -1;
-        }
 
 
         if (gSkilldexButton != -1) {
@@ -1096,10 +1028,6 @@ void interfaceFree()
             gMaineVitalsWindow = -1;
         }
 
-        if (gMaineNavigationToggleWindow != -1) {
-            windowDestroy(gMaineNavigationToggleWindow);
-            gMaineNavigationToggleWindow = -1;
-        }
         if (gMaineShortcutsWindow != -1) {
             windowDestroy(gMaineShortcutsWindow);
             gMaineShortcutsWindow = -1;
@@ -1202,9 +1130,6 @@ void interfaceBarHide()
             displayMonitorHide();
             if (gMaineVitalsWindow != -1) windowHide(gMaineVitalsWindow);
             maineHudClearCompanions();
-            if (gMaineNavigationToggleWindow != -1) {
-                windowHide(gMaineNavigationToggleWindow);
-            }
             if (gMaineShortcutsWindow != -1) {
                 windowHide(gMaineShortcutsWindow);
             }
@@ -1232,10 +1157,7 @@ void interfaceBarShow()
             windowShow(gInterfaceBarEndButtonsIsVisible ? gMaineCombatWindow : gMaineCombatStartWindow);
             displayMonitorShow();
             if (gMaineVitalsWindow != -1) windowShow(gMaineVitalsWindow);
-            if (gMaineNavigationToggleWindow != -1) {
-                windowShow(gMaineNavigationToggleWindow);
-            }
-            if (gMaineShortcutsWindow != -1 && gMaineNavigationExpanded) {
+            if (gMaineShortcutsWindow != -1) {
                 windowShow(gMaineShortcutsWindow);
             }
             if (gMaineMinimapWindow != -1) {
@@ -1257,7 +1179,6 @@ void interfaceBarEnable()
         buttonEnable(gInventoryButton);
         buttonEnable(gOptionsButton);
         buttonEnable(gSkilldexButton);
-        buttonEnable(gMapButton);
         buttonEnable(gMaineMinimapButton);
         buttonEnable(gPipboyButton);
         buttonEnable(gCharacterButton);
@@ -1287,7 +1208,6 @@ void interfaceBarDisable()
         buttonDisable(gInventoryButton);
         buttonDisable(gOptionsButton);
         buttonDisable(gSkilldexButton);
-        buttonDisable(gMapButton);
         buttonDisable(gMaineMinimapButton);
         buttonDisable(gPipboyButton);
         buttonDisable(gCharacterButton);

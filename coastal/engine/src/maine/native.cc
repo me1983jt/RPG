@@ -553,27 +553,39 @@ static std::optional<maine::lab::Lab> testLab;
 // after windowDestroy (graphic buttons do not own their image buffers).
 class FieldPanel {
     using Rect=maine::field_ui::Rect;
-    int win,height;
+    int win,height,canvasWidth,canvasHeight;
     std::deque<std::vector<unsigned char>> images;
     static unsigned char rgb(int r,int g,int b){return _colorTable[(r<<10)|(g<<5)|b];}
     static maine::material_ui::Colors materials(){return {rgb(4,3,2),rgb(8,6,4),rgb(12,9,6),rgb(5,4,3),rgb(12,7,4),rgb(17,10,5),0,0,0,rgb(18,15,10)};}
-    void fill(Rect r,unsigned char c){maine::field_ui::fill(windowGetBuffer(win),600,600,height,r,c);}
+    Rect scale(Rect r) const {
+        const int x = r.x * canvasWidth / 600;
+        const int y = r.y * canvasHeight / height;
+        return {x, y, (r.x + r.w) * canvasWidth / 600 - x,
+            (r.y + r.h) * canvasHeight / height - y};
+    }
 public:
-    FieldPanel(int w,int h):win(w),height(h){
-        maine::material_ui::texture(windowGetBuffer(win),600,600,height,{0,0,600,height},materials(),false);
-        mainePaintWindow(windowGetBuffer(win), 600, height);
-        maineWindowTrueColor(win, windowGetBuffer(win), 600, height);
+    void fill(Rect r, unsigned char c) {
+        maine::field_ui::fill(windowGetBuffer(win), canvasWidth, canvasWidth, canvasHeight, scale(r), c);
+    }
+    FieldPanel(int w,int h):win(w),height(h),canvasWidth(windowGetWidth(w)),canvasHeight(windowGetHeight(w)){
+        maine::material_ui::texture(windowGetBuffer(win), canvasWidth, canvasWidth, canvasHeight,
+            {0, 0, canvasWidth, canvasHeight}, materials(), false);
+        mainePaintWindow(windowGetBuffer(win), canvasWidth, canvasHeight);
+        maineWindowTrueColor(win, windowGetBuffer(win), canvasWidth, canvasHeight);
     }
     void text(int x,int y,int w,const char* label,bool heading=false){
         int fh=fontGetLineHeight();
-        if(x<0||y<0||w<=0||x+w>600||fh<=0||y+fh>height)return;
-        auto str=maine::field_ui::fit(label,w,[](const char* t){return fontGetStringWidth(t);});
-        fontDrawText(windowGetBuffer(win)+y*600+x,str.c_str(),w,600,heading?rgb(31,28,20):rgb(28,26,20));
+        const Rect target = scale({x, y, w, fh});
+        if (x < 0 || y < 0 || w <= 0 || x + w > 600 || fh <= 0 || target.y + fh > canvasHeight) return;
+        auto str = maine::field_ui::fit(label, target.w, [](const char* t) { return fontGetStringWidth(t); });
+        fontDrawText(windowGetBuffer(win) + target.y * canvasWidth + target.x, str.c_str(),
+            target.w, canvasWidth, heading ? rgb(31,28,20) : rgb(28,26,20));
     }
     void line(int y,const char* label){text(12,y,576,label,y==8);}
     void rule(int y){fill({12,y,576,1},rgb(14,11,7));}
     bool button(Rect r,int event,const char* label,bool selected=false,bool enabled=true){
         if(!maine::field_ui::inside(r,height))return false;
+        r = scale(r);
         auto make=[&](bool down){
             images.emplace_back(r.w*r.h,rgb(6,5,3));auto& im=images.back();
             mainePaintButton(im.data(), r.w, r.h, !enabled ? MaineButtonState::Disabled
@@ -589,7 +601,7 @@ public:
         auto* up=make(false);auto* down=make(true);
         if(!enabled){ // Draw disabled button without a hit target.
             auto* dest=windowGetBuffer(win);
-            for(int y=0;y<r.h;y++)std::copy_n(up+y*r.w,r.w,dest+(r.y+y)*600+r.x);
+            for(int y=0;y<r.h;y++)std::copy_n(up+y*r.w,r.w,dest+(r.y+y)*canvasWidth+r.x);
             return true;
         }
         return buttonCreate(win,r.x,r.y,r.w,r.h,-1,-1,-1,event,up,down,nullptr,0)>=0;
@@ -608,7 +620,7 @@ bool maineChooseOrigin(){
     colorPaletteLoad("color.pal"); paletteFadeTo(_cmap);
     int b=-1,p=-1; bool accepted=false,done=false;
     while(!done&&!_game_user_wants_to_quit){
-        int win=windowCreate((screenGetWidth()-width)/2,(screenGetHeight()-originHeight)/2,width,originHeight,_colorTable[0],WINDOW_MODAL|WINDOW_MOVE_ON_TOP);
+        int win=windowCreate(0, 0, screenGetWidth(), screenGetHeight(), _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
         if(win<0){debugPrint("Maine: background window creation failed.\n");showMesageBox("Could not open the character background window.");break;}
         FieldPanel ui(win,originHeight);bool ok=true,refresh=false;
         ui.line(8,"CHARACTER BACKGROUND");
@@ -754,7 +766,7 @@ void maineTravelJournal()
                 (travelFlags & (leadMask(i) << 1)) != 0});
     }
 
-    constexpr int width = 600, height = 407, pageSize = 6;
+    constexpr int height = 407, pageSize = 6;
     constexpr int firstEntry = 17000, pinEvent = 17020, archiveEvent = 17021;
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
@@ -763,14 +775,13 @@ void maineTravelJournal()
     bool openArchive = false;
     while (!_game_user_wants_to_quit) {
         const int count = static_cast<int>(entries.size());
-        const int window = windowCreate((screenGetWidth() - width) / 2,
-            (screenGetHeight() - height) / 2, width, height, _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+        const int window = windowCreate(0, 0, screenGetWidth(), screenGetHeight(),
+            _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
         if (window == -1) break;
         FieldPanel ui(window, height);
         ui.text(18, 12, 330, "Field Journal", true);
-        auto* pixels = windowGetBuffer(window);
         const auto divider = _colorTable[(15 << 10) | (10 << 5) | 6];
-        bufferFill(pixels + 49 * width + 235, 2, 295, width, divider);
+        ui.fill({235, 49, 2, 295}, divider);
         ui.text(18, 51, 208, "Tasks and travel leads", true);
 
         bool controls = ui.button({484, 7, 104, 31}, KEY_ESCAPE, "Close");
@@ -788,7 +799,7 @@ void maineTravelJournal()
             const auto& entry = entries[selected];
             ui.text(253, 65, 325, entry.title, true);
             ui.text(253, 91, 325, entry.complete ? "Complete" : "Open");
-            bufferFill(pixels + 117 * width + 253, 326, 1, width, divider);
+            ui.fill({253, 117, 326, 1}, divider);
             short offsets[WORD_WRAP_MAX_COUNT];
             short lines = 0;
             if (wordWrap(entry.detail, 320, offsets, &lines) == 0) {

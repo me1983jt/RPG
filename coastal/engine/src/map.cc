@@ -1073,6 +1073,9 @@ static int mapLoad(File* stream)
         }
         // Enumerate the local hex neighborhood once, then distribute residents
         // across it instead of repeatedly scanning the entire 40,000-tile map.
+        const bool yorkVillage = gMapHeader.index == 181;
+        const int spawnRadius = yorkVillage ? 32 : ::maine::town_life::residentSpawnRadius;
+        const int minimumDepth = yorkVillage ? 13 : 4;
         std::array<bool, 40000> visited{};
         struct Candidate { int tile; int depth; };
         std::vector<Candidate> candidates;
@@ -1080,7 +1083,7 @@ static int mapLoad(File* stream)
         visited[gDude->tile] = true;
         for (size_t i = 0; i < candidates.size(); ++i) {
             const Candidate current = candidates[i];
-            if (current.depth >= ::maine::town_life::residentSpawnRadius) continue;
+            if (current.depth >= spawnRadius) continue;
             for (int rotation = 0; rotation < 6; ++rotation) {
                 int tile = tileGetTileInDirection(current.tile, rotation, 1);
                 if (tile < 0 || tile >= 40000 || visited[tile] || tileIsEdge(tile)) continue;
@@ -1092,30 +1095,40 @@ static int mapLoad(File* stream)
         // surrounding streets. Each group can spill into the other when blocked.
         const auto nearArrival = std::stable_partition(candidates.begin(), candidates.end(),
             [](const Candidate& candidate) { return candidate.depth > 12; });
-        const int nearTarget = (::maine::population::deficit(gMapHeader.index, residents) + 1) / 2;
+        const int nearTarget = yorkVillage ? 0
+            : (::maine::population::deficit(gMapHeader.index, residents) + 1) / 2;
         std::vector<int> placed;
         int spawned = ::maine::population::plan(gMapHeader.index, residents, false, [&](int pid) {
             Proto* proto = nullptr;
             if (protoGetProto(pid, &proto) != 0 || proto == nullptr || !artExists(proto->fid)) return false;
-            for (int spacing = 3; spacing >= 1; --spacing) {
-                for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
-                    int tile = it->tile;
-                    if (it->depth < 4) continue;
-                    bool nearResident = false;
-                    for (int other : placed) if (tileDistanceBetween(other, tile) < spacing) { nearResident = true; break; }
-                    if (nearResident || objectFindFirstAtLocation(gElevation, tile) != nullptr || _obj_blocking_at(gDude, tile, gElevation) != nullptr) continue;
-                    if (_make_path(gDude, gDude->tile, tile, nullptr, 1) <= 0) continue;
-                    Object* resident = nullptr;
-                    if (objectCreateWithPid(&resident, pid) != 0 || resident == nullptr) return false;
-                    if (objectSetLocation(resident, tile, gElevation, nullptr) != 0) {
-                        objectDestroy(resident, nullptr);
-                        return false;
+            const int initialSpacing = yorkVillage ? 8 : 3;
+            const int minimumSpacing = yorkVillage ? 4 : 1;
+            // Alternating the starting sector keeps consecutive placements on
+            // different streets even when two sites have the same distance.
+            const int firstSector = yorkVillage ? static_cast<int>(placed.size() % 6) : -1;
+            for (int spacing = initialSpacing; spacing >= minimumSpacing; spacing -= yorkVillage ? 4 : 1) {
+                const int passes = yorkVillage ? 6 : 1;
+                for (int pass = 0; pass < passes; ++pass) {
+                    for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+                        int tile = it->tile;
+                        if (it->depth < minimumDepth) continue;
+                        if (yorkVillage && tileGetRotationTo(gDude->tile, tile) != (firstSector + pass) % 6) continue;
+                        bool nearResident = false;
+                        for (int other : placed) if (tileDistanceBetween(other, tile) < spacing) { nearResident = true; break; }
+                        if (nearResident || objectFindFirstAtLocation(gElevation, tile) != nullptr || _obj_blocking_at(gDude, tile, gElevation) != nullptr) continue;
+                        if (_make_path(gDude, gDude->tile, tile, nullptr, 1) <= 0) continue;
+                        Object* resident = nullptr;
+                        if (objectCreateWithPid(&resident, pid) != 0 || resident == nullptr) return false;
+                        if (objectSetLocation(resident, tile, gElevation, nullptr) != 0) {
+                            objectDestroy(resident, nullptr);
+                            return false;
+                        }
+                        placed.push_back(tile);
+                        if (static_cast<int>(placed.size()) == nearTarget) {
+                            std::rotate(candidates.begin(), nearArrival, candidates.end());
+                        }
+                        return true;
                     }
-                    placed.push_back(tile);
-                    if (static_cast<int>(placed.size()) == nearTarget) {
-                        std::rotate(candidates.begin(), nearArrival, candidates.end());
-                    }
-                    return true;
                 }
             }
             return false;

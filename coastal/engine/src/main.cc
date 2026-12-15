@@ -8,9 +8,10 @@
 
 #include "art.h"
 #include "autorun.h"
-#include "character_selector.h"
+#include "character_editor.h"
 #include "color.h"
 #include "credits.h"
+#include "critter.h"
 #include "cycle.h"
 #include "db.h"
 #include "debug.h"
@@ -107,10 +108,19 @@ int falloutMain(int argc, char** argv)
                 gameMoviePlay(MOVIE_INTRO, GAME_MOVIE_STOP_MUSIC);
                 gameMoviePlay(MOVIE_CREDITS, 0);
                 break;
-            case MAIN_MENU_NEW_GAME:
+            case MAIN_MENU_NEW_GAME: {
                 mainMenuWindowHide(true);
                 mainMenuWindowFree();
-                if (characterSelectorOpen() == 2 && maineChooseOrigin()) {
+                _ResetPlayer();
+                dudeSetName("Survivor");
+                _proto_dude_update_gender();
+                critterAdjustHitPoints(gDude, 10000);
+                colorPaletteLoad("color.pal");
+                paletteFadeTo(_cmap);
+                mouseShowCursor();
+                const bool created = characterEditorShow(true) == 0;
+                mouseHideCursor();
+                if (created && maineChooseOrigin()) {
                     // York playtest has no Arroyo elder intro.
                     randomSeedPrerandom(-1);
 
@@ -172,6 +182,7 @@ int falloutMain(int argc, char** argv)
                 mainMenuWindowInit();
 
                 break;
+            }
             case MAIN_MENU_LOAD_GAME:
                 if (1) {
                     int win = windowCreate(0, 0, screenGetWidth(), screenGetHeight(), _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);

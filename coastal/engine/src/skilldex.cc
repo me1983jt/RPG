@@ -30,20 +30,21 @@ int skilldexOpen()
         SKILL_SNEAK, SKILL_LOCKPICK, SKILL_STEAL, SKILL_TRAPS,
         SKILL_FIRST_AID, SKILL_DOCTOR, SKILL_SCIENCE, SKILL_REPAIR
     };
-    constexpr int width = 414;
-    constexpr int height = 282;
+    const int width = screenGetWidth();
+    const int height = screenGetHeight();
     constexpr int margin = 14;
     constexpr int gap = 8;
-    constexpr int buttonWidth = (width - 2 * margin - gap) / 2;
-    constexpr int buttonHeight = 43;
-    const int x = (screenGetWidth() - width) / 2;
-    const int y = screenGetHeight() - INTERFACE_BAR_HEIGHT - height - gap;
-    if (x < 0 || y < 0) {
+    constexpr int bodyY = 42;
+    constexpr int closeHeight = 40;
+    const int closeY = height - margin - closeHeight;
+    const int buttonWidth = (width - 2 * margin - gap) / 2;
+    const int buttonHeight = (closeY - bodyY - 4 * gap) / 4;
+    if (buttonWidth <= 0 || buttonHeight <= 0) {
         return -1;
     }
 
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    const int win = windowCreate(x, y, width, height, rgb(4, 3, 2),
+    const int win = windowCreate(0, 0, width, height, rgb(4, 3, 2),
         WINDOW_MODAL | WINDOW_MOVE_ON_TOP | WINDOW_HIDDEN);
     if (win == -1) {
         return -1;
@@ -68,8 +69,8 @@ int skilldexOpen()
     };
     for (int index = 0; index < static_cast<int>(skills.size()); ++index)
         protect(margin + (index % 2) * (buttonWidth + gap),
-            42 + (index / 2) * (buttonHeight + gap), buttonWidth, buttonHeight);
-    protect(margin, 242, width - 2 * margin, 32);
+            bodyY + (index / 2) * (buttonHeight + gap), buttonWidth, buttonHeight);
+    protect(margin, closeY, width - 2 * margin, closeHeight);
     if (!::maine::true_color_ui::loadArtwork(win, width, height, 0, 0, width, height,
             pixels, width, "maine/art/ui/field-skills.rgba", mask.data())) {
         ::maine::true_color_ui::panel(win, width, height, 0, 0, width, height,
@@ -88,14 +89,14 @@ int skilldexOpen()
         snprintf(label, sizeof(label), "%s  %d%%", skillGetName(skill),
             std::clamp(skillGetValue(gDude, skill), 0, 999));
         const int buttonX = margin + (index % 2) * (buttonWidth + gap);
-        const int buttonY = 42 + (index / 2) * (buttonHeight + gap);
+        const int buttonY = bodyY + (index / 2) * (buttonHeight + gap);
         if (maineMenuButton(win, {buttonX, buttonY, buttonWidth, buttonHeight},
                 label, 501 + index, buttons[index]) == -1) {
             windowDestroy(win);
             return -1;
         }
     }
-    if (maineMenuButton(win, {margin, 242, width - 2 * margin, 32},
+    if (maineMenuButton(win, {margin, closeY, width - 2 * margin, closeHeight},
             "Close", 500, buttons.back()) == -1) {
         windowDestroy(win);
         return -1;

@@ -50,6 +50,8 @@
 
 namespace fallout {
 
+static int gBackpackWidth = 640;
+
 #define INVENTORY_WINDOW_X 80
 #define INVENTORY_WINDOW_Y 0
 
@@ -63,17 +65,17 @@ namespace fallout {
 #define INVENTORY_SLOT_WIDTH 64
 #define INVENTORY_SLOT_HEIGHT 48
 
-#define INVENTORY_LEFT_HAND_SLOT_X 266
+#define INVENTORY_LEFT_HAND_SLOT_X (gBackpackWidth / 2 - 54)
 #define INVENTORY_LEFT_HAND_SLOT_Y 270
 #define INVENTORY_LEFT_HAND_SLOT_MAX_X (INVENTORY_LEFT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_LEFT_HAND_SLOT_MAX_Y (INVENTORY_LEFT_HAND_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_RIGHT_HAND_SLOT_X 266
+#define INVENTORY_RIGHT_HAND_SLOT_X (gBackpackWidth / 2 - 54)
 #define INVENTORY_RIGHT_HAND_SLOT_Y 177
 #define INVENTORY_RIGHT_HAND_SLOT_MAX_X (INVENTORY_RIGHT_HAND_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_RIGHT_HAND_SLOT_MAX_Y (INVENTORY_RIGHT_HAND_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
 
-#define INVENTORY_ARMOR_SLOT_X 266
+#define INVENTORY_ARMOR_SLOT_X (gBackpackWidth / 2 - 54)
 #define INVENTORY_ARMOR_SLOT_Y 84
 #define INVENTORY_ARMOR_SLOT_MAX_X (INVENTORY_ARMOR_SLOT_X + INVENTORY_LARGE_SLOT_WIDTH)
 #define INVENTORY_ARMOR_SLOT_MAX_Y (INVENTORY_ARMOR_SLOT_Y + INVENTORY_LARGE_SLOT_HEIGHT)
@@ -139,11 +141,10 @@ namespace fallout {
 #define INVENTORY_LOOT_LEFT_BODY_VIEW_X 44
 #define INVENTORY_LOOT_LEFT_BODY_VIEW_Y 35
 
-#define INVENTORY_SUMMARY_X 425
+#define INVENTORY_SUMMARY_X (gBackpackWidth - 215)
 #define INVENTORY_SUMMARY_Y 44
-#define INVENTORY_SUMMARY_MAX_X 620
+#define INVENTORY_SUMMARY_MAX_X (gBackpackWidth - 20)
 
-#define INVENTORY_WINDOW_WIDTH 640
 #define INVENTORY_USE_ON_WINDOW_WIDTH 292
 #define INVENTORY_LOOT_WINDOW_WIDTH 537
 #define INVENTORY_TRADE_WINDOW_WIDTH 480
@@ -330,7 +331,7 @@ static int _inven_display_msg_line = 1;
 
 // 0x519068
 static const InventoryWindowDescription gInventoryWindowDescriptions[INVENTORY_WINDOW_TYPE_COUNT] = {
-    { INVENTORY_WINDOW_WIDTH, 480, 0, 0 },
+    { 640, 480, 0, 0 },
     { INVENTORY_USE_ON_WINDOW_WIDTH, 376, 80, 0 },
     { INVENTORY_LOOT_WINDOW_WIDTH, 376, 80, 0 },
     { INVENTORY_TRADE_WINDOW_WIDTH, INVENTORY_TRADE_WINDOW_HEIGHT, INVENTORY_TRADE_WINDOW_X, 0 },
@@ -781,23 +782,23 @@ static bool _setup_inventory(int inventoryWindowType)
     if (inventoryWindowType <= INVENTORY_WINDOW_TYPE_LOOT) {
         const InventoryWindowDescription* windowDescription = &(gInventoryWindowDescriptions[inventoryWindowType]);
 
-        // Fullscreen painted backdrop; preserve native content pitch and hit targets.
-        gInventoryBackdrop = windowCreate(0, 0, screenGetWidth(), screenGetHeight(), 257, 0);
-        if (gInventoryBackdrop != -1) {
-            mainePaintWindow(windowGetBuffer(gInventoryBackdrop), screenGetWidth(), screenGetHeight());
-            windowRefresh(gInventoryBackdrop);
+        const bool backpack = inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL;
+        gBackpackWidth = screenGetWidth();
+        const int width = backpack ? gBackpackWidth : windowDescription->width;
+        const int height = backpack ? screenGetHeight() : windowDescription->height;
+        if (!backpack) {
+            gInventoryBackdrop = windowCreate(0, 0, screenGetWidth(), screenGetHeight(), 257, 0);
+            if (gInventoryBackdrop != -1) {
+                mainePaintWindow(windowGetBuffer(gInventoryBackdrop), screenGetWidth(), screenGetHeight());
+                windowRefresh(gInventoryBackdrop);
+            }
         }
-        // Center the interactive content on the fullscreen backdrop.
-        int inventoryWindowX = (screenGetWidth() - windowDescription->width) / 2;
-        int inventoryWindowY = (screenGetHeight() - windowDescription->height) / 2;
-        gInventoryWindow = windowCreate(inventoryWindowX,
-            inventoryWindowY,
-            windowDescription->width,
-            windowDescription->height,
-            257,
-            WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
-        gInventoryWindowMaxX = windowDescription->width + inventoryWindowX;
-        gInventoryWindowMaxY = windowDescription->height + inventoryWindowY;
+        const int inventoryWindowX = (screenGetWidth() - width) / 2;
+        const int inventoryWindowY = (screenGetHeight() - height) / 2;
+        gInventoryWindow = windowCreate(inventoryWindowX, inventoryWindowY,
+            width, height, 257, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+        gInventoryWindowMaxX = width + inventoryWindowX;
+        gInventoryWindowMaxY = height + inventoryWindowY;
 
         unsigned char* dest = windowGetBuffer(gInventoryWindow);
 
@@ -806,8 +807,6 @@ static bool _setup_inventory(int inventoryWindowType)
             rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
             rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
         };
-        const int width = windowDescription->width;
-        const int height = windowDescription->height;
         ::maine::material_ui::texture(dest, width, width, height, {0, 0, width, height}, metal, false);
         mainePaintWindow(dest, width, height);
         maineWindowTrueColor(gInventoryWindow, dest, width, height);
@@ -830,11 +829,11 @@ static bool _setup_inventory(int inventoryWindowType)
                 fontDrawText(dest + width * y + x, name, width - x, width, rgb(30, 28, 22));
             };
             label(24, 17, "Backpack");
-            label(266, 40, "Equipment");
-            label(425, 17, "Item details");
+            label(INVENTORY_ARMOR_SLOT_X, 40, "Equipment");
+            label(INVENTORY_SUMMARY_X, 17, "Item details");
             const auto divider = rgb(18, 12, 7);
-            bufferFill(dest + 39 * width + 225, 2, 355, width, divider);
-            bufferFill(dest + 39 * width + 408, 2, 355, width, divider);
+            bufferFill(dest + 39 * width + (210 + INVENTORY_ARMOR_SLOT_X) / 2, 2, 355, width, divider);
+            bufferFill(dest + 39 * width + INVENTORY_SUMMARY_X - 17, 2, 355, width, divider);
             label(INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y - 14, "ARMOR");
             label(INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y - 14, "WEAPON 2");
             label(INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y - 14, "WEAPON 1");
@@ -1149,7 +1148,7 @@ static bool _setup_inventory(int inventoryWindowType)
             if (inventoryWindowType == INVENTORY_WINDOW_TYPE_USE_ITEM_ON) {
                 maineMenuButton(gInventoryWindow, {190, 323, 90, 39}, "Cancel", KEY_ESCAPE, closeArt);
             } else {
-                maineMenuButton(gInventoryWindow, {490, 410, 130, 48}, "Done", KEY_ESCAPE, closeArt);
+                maineMenuButton(gInventoryWindow, {gBackpackWidth - 150, screenGetHeight() - 70, 130, 48}, "Done", KEY_ESCAPE, closeArt);
             }
         }
     }
@@ -1281,7 +1280,7 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
     int pitch;
 
     if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
-        pitch = INVENTORY_WINDOW_WIDTH;
+        pitch = gBackpackWidth;
 
         const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
         const ::maine::material_ui::Colors metal{
@@ -1401,20 +1400,20 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
             const int x = INVENTORY_RIGHT_HAND_SLOT_X;
             const int width = INVENTORY_RIGHT_HAND_SLOT_MAX_X - x;
             const int inventoryFid = itemGetInventoryFid(gInventoryRightHandItem);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_RIGHT_HAND_SLOT_Y + x,
-                width, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
+            artRender(inventoryFid, windowBuffer + gBackpackWidth * INVENTORY_RIGHT_HAND_SLOT_Y + x,
+                width, INVENTORY_LARGE_SLOT_HEIGHT, gBackpackWidth);
             ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, x, INVENTORY_RIGHT_HAND_SLOT_Y, width, INVENTORY_LARGE_SLOT_HEIGHT);
         }
 
         if (gInventoryLeftHandItem != nullptr && gInventoryLeftHandItem != gInventoryRightHandItem) {
             int inventoryFid = itemGetInventoryFid(gInventoryLeftHandItem);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_LEFT_HAND_SLOT_Y + INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
+            artRender(inventoryFid, windowBuffer + gBackpackWidth * INVENTORY_LEFT_HAND_SLOT_Y + INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, gBackpackWidth);
             ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
         }
 
         if (gInventoryArmor != nullptr) {
             int inventoryFid = itemGetInventoryFid(gInventoryArmor);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_ARMOR_SLOT_Y + INVENTORY_ARMOR_SLOT_X, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
+            artRender(inventoryFid, windowBuffer + gBackpackWidth * INVENTORY_ARMOR_SLOT_Y + INVENTORY_ARMOR_SLOT_X, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, gBackpackWidth);
             ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
         }
     }
@@ -1950,12 +1949,12 @@ static void _inven_pickup(int buttonCode, int indexOffset)
                 width = INVENTORY_SLOT_WIDTH;
             }
 
-            inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, rect.left, rect.top, width, height);
+            inventoryPaintWornMetal(windowBuffer, gBackpackWidth, rect.left, rect.top, width, height);
 
             rect.right = rect.left + width - 1;
             rect.bottom = rect.top + height - 1;
         } else {
-            inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH,
+            inventoryPaintWornMetal(windowBuffer, gBackpackWidth,
                 INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
                 INVENTORY_RIGHT_HAND_SLOT_MAX_X - INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_HEIGHT);
 
@@ -2511,16 +2510,16 @@ static void inventoryRenderSummary()
         rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
         rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
-    ::maine::material_ui::texture(windowBuffer, INVENTORY_WINDOW_WIDTH,
-        INVENTORY_WINDOW_WIDTH, windowGetHeight(gInventoryWindow),
+    ::maine::material_ui::texture(windowBuffer, gBackpackWidth,
+        gBackpackWidth, windowGetHeight(gInventoryWindow),
         {INVENTORY_SUMMARY_X - 5, INVENTORY_SUMMARY_Y - 5, 205, 350}, metal, false);
 
     // Render character name.
     const char* critterName = critterGetName(_stack[0]);
-    fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X, critterName, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+    fontDrawText(windowBuffer + gBackpackWidth * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X, critterName, 80, gBackpackWidth, rgb(29, 27, 21));
 
     bufferDrawLine(windowBuffer,
-        INVENTORY_WINDOW_WIDTH,
+        gBackpackWidth,
         INVENTORY_SUMMARY_X,
         3 * fontGetLineHeight() / 2 + INVENTORY_SUMMARY_Y,
         INVENTORY_SUMMARY_MAX_X,
@@ -2529,26 +2528,26 @@ static void inventoryRenderSummary()
 
     MessageListItem messageListItem;
 
-    int offset = INVENTORY_WINDOW_WIDTH * 2 * fontGetLineHeight() + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X;
+    int offset = gBackpackWidth * 2 * fontGetLineHeight() + gBackpackWidth * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X;
     for (int stat = 0; stat < PRIMARY_STAT_COUNT; stat++) {
         messageListItem.num = stat;
         if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-            fontDrawText(windowBuffer + offset, messageListItem.text, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+            fontDrawText(windowBuffer + offset, messageListItem.text, 80, gBackpackWidth, rgb(29, 27, 21));
         }
 
         int value = critterGetStat(_stack[0], stat);
         snprintf(formattedText, sizeof(formattedText), "%d", value);
-        fontDrawText(windowBuffer + offset + 24, formattedText, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+        fontDrawText(windowBuffer + offset + 24, formattedText, 80, gBackpackWidth, rgb(29, 27, 21));
 
-        offset += INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+        offset += gBackpackWidth * fontGetLineHeight();
     }
 
-    offset -= INVENTORY_WINDOW_WIDTH * 7 * fontGetLineHeight();
+    offset -= gBackpackWidth * 7 * fontGetLineHeight();
 
     for (int index = 0; index < 7; index += 1) {
         messageListItem.num = 7 + index;
         if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-            fontDrawText(windowBuffer + offset + 40, messageListItem.text, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+            fontDrawText(windowBuffer + offset + 40, messageListItem.text, 80, gBackpackWidth, rgb(29, 27, 21));
         }
 
         if (summaryStats2[index] == -1) {
@@ -2561,13 +2560,13 @@ static void inventoryRenderSummary()
             snprintf(formattedText, sizeof(formattedText), format, value1, value2);
         }
 
-        fontDrawText(windowBuffer + offset + 104, formattedText, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+        fontDrawText(windowBuffer + offset + 104, formattedText, 80, gBackpackWidth, rgb(29, 27, 21));
 
-        offset += INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+        offset += gBackpackWidth * fontGetLineHeight();
     }
 
-    bufferDrawLine(windowBuffer, INVENTORY_WINDOW_WIDTH, INVENTORY_SUMMARY_X, 18 * fontGetLineHeight() / 2 + 48, INVENTORY_SUMMARY_MAX_X, 18 * fontGetLineHeight() / 2 + 48, rgb(29, 27, 21));
-    bufferDrawLine(windowBuffer, INVENTORY_WINDOW_WIDTH, INVENTORY_SUMMARY_X, 26 * fontGetLineHeight() / 2 + 48, INVENTORY_SUMMARY_MAX_X, 26 * fontGetLineHeight() / 2 + 48, rgb(29, 27, 21));
+    bufferDrawLine(windowBuffer, gBackpackWidth, INVENTORY_SUMMARY_X, 18 * fontGetLineHeight() / 2 + 48, INVENTORY_SUMMARY_MAX_X, 18 * fontGetLineHeight() / 2 + 48, rgb(29, 27, 21));
+    bufferDrawLine(windowBuffer, gBackpackWidth, INVENTORY_SUMMARY_X, 26 * fontGetLineHeight() / 2 + 48, INVENTORY_SUMMARY_MAX_X, 26 * fontGetLineHeight() / 2 + 48, rgb(29, 27, 21));
 
     Object* itemsInHands[2] = {
         gInventoryLeftHandItem,
@@ -2589,7 +2588,7 @@ static void inventoryRenderSummary()
         HIT_MODE_KICK,
     };
 
-    offset += INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+    offset += gBackpackWidth * fontGetLineHeight();
 
     for (int index = 0; index < 2; index += 1) {
         Object* item = itemsInHands[index];
@@ -2599,10 +2598,10 @@ static void inventoryRenderSummary()
             // No item
             messageListItem.num = 14;
             if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-                fontDrawText(windowBuffer + offset, messageListItem.text, 120, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+                fontDrawText(windowBuffer + offset, messageListItem.text, 120, gBackpackWidth, rgb(29, 27, 21));
             }
 
-            offset += INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+            offset += gBackpackWidth * fontGetLineHeight();
 
             // Unarmed dmg:
             messageListItem.num = 24;
@@ -2636,16 +2635,16 @@ static void inventoryRenderSummary()
                     bonusDamage + meleeDamage + maxDamage);
             }
 
-            fontDrawText(windowBuffer + offset, formattedText, 120, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+            fontDrawText(windowBuffer + offset, formattedText, 120, gBackpackWidth, rgb(29, 27, 21));
 
-            offset += 3 * INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+            offset += 3 * gBackpackWidth * fontGetLineHeight();
             continue;
         }
 
         const char* itemName = itemGetName(item);
-        fontDrawText(windowBuffer + offset, itemName, 140, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+        fontDrawText(windowBuffer + offset, itemName, 140, gBackpackWidth, rgb(29, 27, 21));
 
-        offset += INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+        offset += gBackpackWidth * fontGetLineHeight();
 
         int itemType = itemGetType(item);
         if (itemType != ITEM_TYPE_WEAPON) {
@@ -2653,11 +2652,11 @@ static void inventoryRenderSummary()
                 // (Not worn)
                 messageListItem.num = 18;
                 if (messageListGetItem(&gInventoryMessageList, &messageListItem)) {
-                    fontDrawText(windowBuffer + offset, messageListItem.text, 120, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+                    fontDrawText(windowBuffer + offset, messageListItem.text, 120, gBackpackWidth, rgb(29, 27, 21));
                 }
             }
 
-            offset += 3 * INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+            offset += 3 * gBackpackWidth * fontGetLineHeight();
             continue;
         }
 
@@ -2733,10 +2732,10 @@ static void inventoryRenderSummary()
                 }
             }
 
-            fontDrawText(windowBuffer + offset, formattedText, 140, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+            fontDrawText(windowBuffer + offset, formattedText, 140, gBackpackWidth, rgb(29, 27, 21));
         }
 
-        offset += INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+        offset += gBackpackWidth * fontGetLineHeight();
 
         if (ammoGetCapacity(item) > 0) {
             int ammoTypePid = weaponGetAmmoTypePid(item);
@@ -2763,10 +2762,10 @@ static void inventoryRenderSummary()
                 snprintf(formattedText, sizeof(formattedText), "%s %d/%d", messageListItem.text, quantity, capacity);
             }
 
-            fontDrawText(windowBuffer + offset, formattedText, 140, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+            fontDrawText(windowBuffer + offset, formattedText, 140, gBackpackWidth, rgb(29, 27, 21));
         }
 
-        offset += 2 * INVENTORY_WINDOW_WIDTH * fontGetLineHeight();
+        offset += 2 * gBackpackWidth * fontGetLineHeight();
     }
 
     // Total wt:
@@ -2782,19 +2781,19 @@ static void inventoryRenderSummary()
                 color = _colorTable[31744];
             }
 
-            fontDrawText(windowBuffer + offset + 15, formattedText, 120, INVENTORY_WINDOW_WIDTH, color);
+            fontDrawText(windowBuffer + offset + 15, formattedText, 120, gBackpackWidth, color);
         } else {
             int inventoryWeight = objectGetInventoryWeight(_stack[0]);
             snprintf(formattedText, sizeof(formattedText), "%s %d", messageListItem.text, inventoryWeight);
 
-            fontDrawText(windowBuffer + offset + 30, formattedText, 80, INVENTORY_WINDOW_WIDTH, rgb(29, 27, 21));
+            fontDrawText(windowBuffer + offset + 30, formattedText, 80, gBackpackWidth, rgb(29, 27, 21));
         }
     }
 
     // Fixed footer stays clear of the equipment wells and scroll controls.
     snprintf(formattedText, sizeof(formattedText), "Caps: %d", itemGetTotalCaps(_stack[0]));
-    inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, 220, 370, 195, 32);
-    fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * 380 + 230, formattedText, 175, INVENTORY_WINDOW_WIDTH, rgb(30, 28, 22));
+    inventoryPaintWornMetal(windowBuffer, gBackpackWidth, INVENTORY_ARMOR_SLOT_X - 46, 370, 195, 32);
+    fontDrawText(windowBuffer + gBackpackWidth * 380 + INVENTORY_ARMOR_SLOT_X - 36, formattedText, 175, gBackpackWidth, rgb(30, 28, 22));
 
     fontSetCurrent(oldFont);
 }
@@ -3180,7 +3179,7 @@ static void inventoryRenderItemDescription(char* string)
     fontSetCurrent(101);
 
     unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
-    windowBuffer += INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X;
+    windowBuffer += gBackpackWidth * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X;
 
     char* c = string;
     while (c != nullptr && *c != '\0') {
@@ -3202,7 +3201,7 @@ static void inventoryRenderItemDescription(char* string)
                 // This was the last line containing very long word. Text
                 // drawing routine will silently truncate it after reaching
                 // desired length.
-                fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * _inven_display_msg_line * fontGetLineHeight(), c, 152, INVENTORY_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+                fontDrawText(windowBuffer + gBackpackWidth * _inven_display_msg_line * fontGetLineHeight(), c, 152, gBackpackWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
                 return;
             }
 
@@ -3243,7 +3242,7 @@ static void inventoryRenderItemDescription(char* string)
             return;
         }
 
-        fontDrawText(windowBuffer + INVENTORY_WINDOW_WIDTH * _inven_display_msg_line * fontGetLineHeight(), c, 152, INVENTORY_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+        fontDrawText(windowBuffer + gBackpackWidth * _inven_display_msg_line * fontGetLineHeight(), c, 152, gBackpackWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
 
         if (space != nullptr) {
             c = space + 1;
@@ -3268,13 +3267,13 @@ static void inventoryExamineItem(Object* critter, Object* item)
 
     unsigned char* windowBuffer = windowGetBuffer(gInventoryWindow);
 
-    inventoryPaintWornMetal(windowBuffer, INVENTORY_WINDOW_WIDTH, INVENTORY_SUMMARY_X - 5,
+    inventoryPaintWornMetal(windowBuffer, gBackpackWidth, INVENTORY_SUMMARY_X - 5,
         INVENTORY_SUMMARY_Y - 5, 205, 350);
 
     // Reset item description lines counter.
     const int fid = itemGetInventoryFid(item);
-    artRender(fid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X,
-        60, 52, INVENTORY_WINDOW_WIDTH);
+    artRender(fid, windowBuffer + gBackpackWidth * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X,
+        60, 52, gBackpackWidth);
     _inven_display_msg_line = 55 / std::max(1, fontGetLineHeight());
 
     // Render item's name.
@@ -3289,7 +3288,7 @@ static void inventoryExamineItem(Object* critter, Object* item)
     // Draw separator.
     // SFALL: Fix separator position when item name is longer than one line.
     bufferDrawLine(windowBuffer,
-        INVENTORY_WINDOW_WIDTH,
+        gBackpackWidth,
         INVENTORY_SUMMARY_X,
         (_inven_display_msg_line - 1) * lineHeight + lineHeight / 2 + 49,
         INVENTORY_SUMMARY_MAX_X,

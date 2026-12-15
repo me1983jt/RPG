@@ -10,8 +10,8 @@ android {
         applicationId 'org.maine.frozenwasteland.artplaytest'
         minSdk 21
         targetSdk 32
-        versionCode 32
-        versionName '0.32-art-playtest'
+        versionCode 33
+        versionName '0.33-art-playtest'
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=c++_static'

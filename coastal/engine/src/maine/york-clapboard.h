@@ -4,6 +4,18 @@
 
 namespace fallout::maine {
 
+// The horizontal hex projection alternates 32- and 16-pixel spans.
+constexpr int yorkWallSpanFid(int map, int tile, int fid)
+{
+    constexpr int indexMask = 0xFFF;
+    const int index = fid & indexMask;
+    if (map < 181 || map > 185 || tile < 0 || FID_TYPE(fid) != OBJ_TYPE_WALL
+        || (index != 395 && index != 396)) {
+        return fid;
+    }
+    return (fid & ~indexMask) | (395 + (tile & 1));
+}
+
 constexpr int yorkClapboardFid(int map, int fid)
 {
     if (map != 181 || FID_TYPE(fid) != OBJ_TYPE_WALL) {
