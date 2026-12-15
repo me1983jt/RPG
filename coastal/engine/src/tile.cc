@@ -4,7 +4,7 @@
 #include "maine/hd-environment.h"
 #include "maine/floor-library.h"
 #include "maine/york-roof.h"
-#include "maine/true-color-ui.h"
+#include "maine/york-painted-map.h"
 #include "maine/inland-interior-floors.h"
 #include "maine/coastal-street-surfaces.h"
 
@@ -1428,6 +1428,17 @@ static void tileRenderRoof(int fid, int x, int y, Rect* rect, int light, bool yo
             auto& overlay = ::maine::hd_character::overlay;
             overlay.begin(gTileWindowBuffer, gTileWindowPitch, gTileWindowHeight);
             const auto* native = artGetFrameData(tileFrm, 0, 0);
+            if (gMapHeader.index == 181 && gElevation == 0 && tileWidth == 80 && tileHeight == 36) {
+                static const ::maine::york_painted_map::Plate roof("maine/art/maps/york-village-roof.rgba");
+                if (roof.available()) {
+                    overlay.putTerrain(clip, x, y, tileWidth, native, light, [&](int pixel, uint8_t index) {
+                        const int wx = squareY * 32 - squareX * 48 + pixel % tileWidth;
+                        const int wy = squareY * 24 + squareX * 12 + pixel / tileWidth;
+                        return ::maine::york_painted_map::shade(roof.sample(wx, wy), _cmap + 3 * index, 180);
+                    });
+                    return;
+                }
+            }
             if (yorkStore && tileWidth == 80 && tileHeight == 36) {
                 overlay.putTerrain(clip, x, y, tileWidth, native, light,
                     [&](int pixel, uint8_t) { return ::maine::york_roof::color(squareX, squareY, pixel); });
@@ -1767,24 +1778,15 @@ static int yorkPaintedGround(int material, int texture, int x, int y, unsigned s
 {
     using namespace ::maine::floor_library;
     const int original = yorkSurface(material, texture, x, y, seed);
-    if (material != 0 && material != 1 && material != 2 && material != 3) return original;
+    if (material < 0 || material > 5) return original;
 
-    constexpr int size = 304;
-    static const auto plate = [] {
-        std::vector<uint8_t> pixels(size * size * 4);
-        if (!::maine::true_color_ui::readArtwork("maine/art/maps/york-village-ground.rgba", pixels))
-            pixels.clear();
-        return pixels;
-    }();
-    if (plate.empty()) return original;
-
-    const auto mirror = [](int position) {
-        const int phase = (position % (2 * size) + 2 * size) % (2 * size);
-        return phase < size ? phase : 2 * size - phase - 1;
-    };
-    const auto* pixel = plate.data() + 4 * (mirror(y) * size + mirror(x));
+    static const ::maine::york_painted_map::Plate ground("maine/art/maps/york-village-ground.rgba");
+    static const ::maine::york_painted_map::Plate road("maine/art/maps/york-village-road.rgba");
+    const auto& plate = material >= 4 ? road : ground;
+    if (!plate.available()) return original;
+    const auto* pixel = plate.sample(x, y);
     const int painted = ((pixel[0] >> 3) << 10) | ((pixel[1] >> 3) << 5) | (pixel[2] >> 3);
-    return mixColor(original, painted, 224);
+    return mixColor(original, painted, material >= 4 ? 160 : 224);
 }
 
 // Cache unlit, palette-independent terrain. The inputs include the adjacent

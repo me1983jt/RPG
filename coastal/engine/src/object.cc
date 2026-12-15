@@ -1,5 +1,6 @@
 #include "maine/york-storefront.h"
 #include "maine/york-clapboard.h"
+#include "maine/york-painted-map.h"
 #include "maine/town-house-walls.h"
 #include "maine/native.h"
 #include "object.h"
@@ -5181,6 +5182,25 @@ static void _obj_render_object(Object* object, Rect* rect, int light)
         || type == OBJ_TYPE_ITEM || type == OBJ_TYPE_CRITTER;
     if (!paintedStorefront && opaque && worldArt && ::maine::hd_character::enabled()) {
         auto& overlay = ::maine::hd_character::overlay;
+        if (type == OBJ_TYPE_WALL && object->tile >= 0 && object->elevation == 0 && mapGetCurrentMap() == 181) {
+            static const ::maine::york_painted_map::Plate siding("maine/art/maps/york-village-siding.rgba");
+            int anchorX;
+            int anchorY;
+            if (siding.available() && tileToScreenXY(20100, &anchorX, &anchorY, object->elevation) == 0) {
+                const bool timber = originalIndex == 395 || originalIndex == 396
+                    || originalIndex == 375 || originalIndex == 376;
+                const int wx = object->sx - anchorX;
+                const int wy = object->sy - anchorY;
+                overlay.putTerrain(objectRect, object->sx, object->sy, frameWidth, src2, light,
+                    [&](int pixel, uint8_t index) {
+                        return ::maine::york_painted_map::shade(
+                            siding.sample(2 * (wx + pixel % frameWidth), wy + pixel / frameWidth),
+                            _cmap + 3 * index, timber ? 174 : 56);
+                    });
+                artUnlock(cacheEntry);
+                return;
+            }
+        }
         const auto* hd = object == gDude
             ? ::maine::hd_character::frame(object->fid, art, object->rotation, object->frame)
             : ::maine::hd_environment::frame(object->fid, art, object->rotation, object->frame);
