@@ -56,45 +56,48 @@ inline std::vector<uint8_t> hudControlFace(int width, int height, int state, boo
 {
     const int w = 2 * width;
     const int h = 2 * height;
-    const float top = state == 1 ? 5.0f : 1.0f;
-    const float bottom = h - (state == 1 ? 3.0f : 7.0f);
-    const auto distance = [&](float x, float y) {
-        constexpr float radius = 10.0f;
-        const float dx = std::abs(x - w / 2.0f) - (w / 2.0f - 2.0f - radius);
-        const float dy = std::abs(y - (top + bottom) / 2.0f) - ((bottom - top) / 2.0f - radius);
-        return std::hypot(std::max(dx, 0.0f), std::max(dy, 0.0f)) + std::min(std::max(dx, dy), 0.0f) - radius;
+    const bool pressed = state == 1;
+    const bool disabled = state == 2;
+    const float rise = pressed ? 4.0f : 0.0f;
+    const auto distance = [w, h](float x, float y, float yOffset) {
+        constexpr float radius = 17.0f;
+        const float dx = std::abs(x - w / 2.0f) - (w / 2.0f - 3.0f - radius);
+        const float dy = std::abs(y - (h / 2.0f - 4.0f + yOffset)) - (h / 2.0f - 6.0f - radius);
+        return std::hypot(std::max(dx, 0.0f), std::max(dy, 0.0f))
+            + std::min(std::max(dx, dy), 0.0f) - radius;
     };
+    const auto coverage = [](float d) { return int(std::clamp(.5f - d, 0.0f, 1.0f) * 255); };
     std::vector<uint8_t> pixels(size_t(w) * h * 4);
     for (int y = 0; y < h; ++y) {
+        const float light = 1.0f - float(y) / (h - 1);
         for (int x = 0; x < w; ++x) {
-            auto* p = pixels.data() + (size_t(y) * w + x) * 4;
-            const float d = distance(x + .5f, y + .5f);
-            const int falloff = std::max(0, (h - y) * 31 / h);
+            auto* pixel = pixels.data() + (size_t(y) * w + x) * 4;
+            const float d = distance(x + .5f, y + .5f, rise);
+            const float base = distance(x + .5f, y + .5f, 8.0f);
             const int grain = int((unsigned(x) * 73U ^ unsigned(y) * 179U
-                ^ ((unsigned(x) * unsigned(y)) >> 2)) % 11U) - 5;
-            const float shadowDistance = distance(x - .5f, y - 4.5f);
-            const int shadow = int(std::clamp(1.0f - shadowDistance * .38f, 0.0f, 1.0f) * 12);
-            p[0] = 23 - shadow;
-            p[1] = 22 - shadow;
-            p[2] = 18 - shadow;
-            p[3] = 255;
-            if (d >= .5f) continue;
+                ^ ((unsigned(x) * unsigned(y)) >> 2)) % 7U) - 3;
+            pixel[0] = 21;
+            pixel[1] = 23;
+            pixel[2] = 20;
+            pixel[3] = 255;
+            // The dark lower shell stays put while the press face moves down.
+            hudBlend(pixel, {11, 13, 12}, coverage(base - 1.5f));
+            const HudColor shell = accent && !disabled ? HudColor{92, 60, 23} : HudColor{48, 56, 45};
+            hudBlend(pixel, shell, coverage(base + 1.0f));
 
-            const bool pressed = state == 1;
-            const int warmth = accent ? 21 : 0;
-            const int shade = falloff + grain - (pressed ? 12 : 0);
-            const int bevelLight = std::max(0, (h - y) * (pressed ? 65 : 132) / h);
-            const HudColor surface = state == 2 ? HudColor{44, 41, 35} : HudColor{
-                uint8_t(42 + shade + warmth), uint8_t(37 + shade + warmth / 2), uint8_t(30 + shade)};
-            const HudColor metal = state == 2 ? HudColor{78, 71, 58} : HudColor{
-                uint8_t(90 + bevelLight + grain), uint8_t(66 + bevelLight * 3 / 4 + grain),
-                uint8_t(43 + bevelLight / 2 + grain)};
-            const float bevel = std::clamp((d + 6.0f) / 4.0f, 0.0f, 1.0f);
-            const int lip = d > -2.0f ? 22 : (d < -5.0f && d > -7.0f ? 13 : 0);
-            HudColor color{};
-            for (int k = 0; k < 3; ++k)
-                color[k] = uint8_t(std::max(0, int(surface[k] + (metal[k] - surface[k]) * bevel) - lip));
-            hudBlend(p, color, int(std::clamp(.5f - d, 0.0f, 1.0f) * 255));
+            const int highlight = int(light * (disabled ? 22 : 80));
+            const int faceLight = int(light * (pressed ? 12 : 26)) + grain;
+            const HudColor lip = accent && !disabled
+                ? HudColor{uint8_t(168 + highlight), uint8_t(106 + highlight), uint8_t(37 + highlight / 2)}
+                : HudColor{uint8_t(102 + highlight), uint8_t(114 + highlight), uint8_t(87 + highlight)};
+            const HudColor face = disabled ? HudColor{40, 43, 39}
+                : accent ? HudColor{uint8_t(111 + faceLight), uint8_t(66 + faceLight), uint8_t(22 + faceLight)}
+                         : HudColor{uint8_t(35 + faceLight), uint8_t(41 + faceLight), uint8_t(35 + faceLight)};
+            hudBlend(pixel, {12, 14, 13}, coverage(d));
+            hudBlend(pixel, lip, coverage(d + 2.5f));
+            hudBlend(pixel, shell, coverage(d + 6.0f));
+            hudBlend(pixel, {19, 22, 18}, coverage(d + 9.5f));
+            hudBlend(pixel, face, coverage(d + 12.0f));
         }
     }
     return pixels;

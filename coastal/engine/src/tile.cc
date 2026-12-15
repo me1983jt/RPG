@@ -4,6 +4,7 @@
 #include "maine/hd-environment.h"
 #include "maine/floor-library.h"
 #include "maine/york-roof.h"
+#include "maine/true-color-ui.h"
 #include "maine/inland-interior-floors.h"
 #include "maine/coastal-street-surfaces.h"
 
@@ -1760,6 +1761,32 @@ static int yorkSurfaceMaterial(int x, int y, int elevation, std::string_view map
     return material;
 }
 
+// York's first painted layer shares map-space coordinates across floor
+// squares. Mirroring the plate at its edges avoids a hard repeat seam.
+static int yorkPaintedGround(int material, int texture, int x, int y, unsigned seed)
+{
+    using namespace ::maine::floor_library;
+    const int original = yorkSurface(material, texture, x, y, seed);
+    if (material != 0 && material != 1 && material != 2 && material != 3) return original;
+
+    constexpr int size = 304;
+    static const auto plate = [] {
+        std::vector<uint8_t> pixels(size * size * 4);
+        if (!::maine::true_color_ui::readArtwork("maine/art/maps/york-village-ground.rgba", pixels))
+            pixels.clear();
+        return pixels;
+    }();
+    if (plate.empty()) return original;
+
+    const auto mirror = [](int position) {
+        const int phase = (position % (2 * size) + 2 * size) % (2 * size);
+        return phase < size ? phase : 2 * size - phase - 1;
+    };
+    const auto* pixel = plate.data() + 4 * (mirror(y) * size + mirror(x));
+    const int painted = ((pixel[0] >> 3) << 10) | ((pixel[1] >> 3) << 5) | (pixel[2] >> 3);
+    return mixColor(original, painted, 224);
+}
+
 // Cache unlit, palette-independent terrain. The inputs include the adjacent
 // materials so a changed map tile also invalidates affected seams.
 static const std::array<uint16_t, 2880>& yorkTerrainColors(int gx, int gy,
@@ -1802,7 +1829,7 @@ static const std::array<uint16_t, 2880>& yorkTerrainColors(int gx, int gy,
         }
         const int wx = 8192 - gx * 48 + gy * 32 + px;
         const int wy = 8192 + gx * 12 + gy * 24 + py;
-        const int primary = yorkSurface(material, pattern, wx, wy, seed);
+        const int primary = yorkPaintedGround(material, pattern, wx, wy, seed);
         // Inverse of the square projection. Blend to the adjacent
         // material on the nearest side within the outer fifth.
         const std::array<int, 4> edge{u, 1536 - u, v, 1536 - v};
@@ -1815,7 +1842,7 @@ static const std::array<uint16_t, 2880>& yorkTerrainColors(int gx, int gy,
             }
         }
         const int blended = side < 0 ? primary : mixColor(primary,
-            yorkSurface(neighbors[side], pattern, wx, wy, seed),
+            yorkPaintedGround(neighbors[side], pattern, wx, wy, seed),
             (320 - std::clamp(distance, 0, 320)) * 128 / 320);
         entry.colors[offset] = ::maine::coastal_streets::yorkFrontage(
             blended, material, gx * 1536 + u, gy * 1536 + v, wx, wy, seed);
@@ -1964,7 +1991,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
         }
         const auto authored = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
         const bool cropBed = ::maine::coastal_streets::isCropBed(mapName, elev, indoor, tileArt, gx, gy);
-        const bool yorkGround = useMaineGround && (mapName == "y1vill.map" || mapName == "y1vill");
+        const bool yorkGround = useMaineGround && elev == 0 && (mapName == "y1vill.map" || mapName == "y1vill");
         if (yorkGround && cropBed) {
             const int soil = ::maine::floor_library::variant(2, squareTile, tileArt);
             proceduralColors = yorkTerrainColors(gx, gy, seed, 2, soil, {}, true).data();
