@@ -1897,10 +1897,21 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
 
     int savedX = x;
     int savedY = y;
+    const uint8_t* paintedInterior = nullptr;
+    int interiorX = 0;
+    int interiorY = 0;
+    constexpr int interiorWidth = 785;
+    constexpr int interiorHeight = 421;
     const auto putFloor = [&](const Rect& clip, int light, const int* gradient = nullptr) {
         auto& overlay = ::maine::hd_character::overlay;
         overlay.putTerrain(clip, savedX, savedY, frameWidth, replacement, light,
             [&](int offset, unsigned char) {
+                if (paintedInterior) {
+                    const int px = interiorX + offset % frameWidth;
+                    const int py = interiorY + offset / frameWidth;
+                    const auto* pixel = paintedInterior + 4 * (py * interiorWidth + px);
+                    if (pixel[3]) return std::array<int, 3>{pixel[0], pixel[1], pixel[2]};
+                }
                 const auto& blend = replacementBlend;
                 if (proceduralColors != nullptr) {
                     const int color = proceduralColors[offset];
@@ -1964,8 +1975,24 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
             && ::maine::york_roof::storefront(gMapHeader.index, elev, gx, gy);
         int family;
         if (yorkStoreFloor) {
-            // Use the timber floor art under York Village's storefront roof.
             family = 7;
+            if (::maine::hd_character::enabled()) {
+                static const auto interior = [] {
+                    std::vector<uint8_t> pixels(interiorWidth * interiorHeight * 4);
+                    if (!::maine::true_color_ui::readArtwork("maine/art/maps/york-store-interior.rgba", pixels))
+                        pixels.clear();
+                    return pixels;
+                }();
+                // Canvas origin is (-1280, -326) relative to hex 20100.
+                // Express the floor sample in square coordinates so it remains fixed as the camera moves.
+                interiorX = 48 * (67 - gx) + 32 * (gy - 37);
+                interiorY = 96 + 12 * (gx - 57) + 24 * (gy - 37);
+                if (!interior.empty() && interiorX >= 0 && interiorY >= 0
+                    && interiorX + frameWidth <= interiorWidth
+                    && interiorY + frameHeight <= interiorHeight) {
+                    paintedInterior = interior.data();
+                }
+            }
         } else if (useMaineGround) {
             family = ::maine::floor_library::family("", tileArt, false, map.coastal);
         } else if (indoor) {
