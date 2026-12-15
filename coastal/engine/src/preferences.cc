@@ -1,3 +1,4 @@
+#include <vector>
 #include "maine/menu-button.h"
 #include <cmath>
 #include <cstring>
@@ -30,8 +31,8 @@
 
 namespace fallout {
 
-#define PREFERENCES_WINDOW_WIDTH 640
-#define PREFERENCES_WINDOW_HEIGHT 480
+static int gPreferencesWidth = 640;
+static int gPreferencesHeight = 480;
 
 #define PRIMARY_OPTION_VALUE_COUNT 4
 #define SECONDARY_OPTION_VALUE_COUNT 2
@@ -257,7 +258,7 @@ static double gPreferencesMouseSensitivity2;
 
 // 0x6638F8
 static unsigned char* gPreferencesWindowBuffer;
-static unsigned char gPreferencesPanelBackground[PREFERENCES_WINDOW_WIDTH * PREFERENCES_WINDOW_HEIGHT];
+static std::vector<unsigned char> gPreferencesPanelBackground;
 
 // 0x663904
 static int gPreferencesWindow;
@@ -567,7 +568,7 @@ static void _JustUpdate_()
 static void drawPreferenceSlider(int y, int knobX, bool pressed)
 {
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    constexpr int pitch = PREFERENCES_WINDOW_WIDTH;
+    const int pitch = gPreferencesWidth;
     auto* row = gPreferencesWindowBuffer + pitch * y;
     bufferFill(row + 384, 240, 12, pitch, rgb(6, 6, 5));
     bufferFill(row + 384 + 4 * pitch, 240, 4, pitch, rgb(12, 12, 9));
@@ -590,7 +591,7 @@ static void _UpdateThing(int index)
         int offsets[PRIMARY_PREF_COUNT];
         memcpy(offsets, dword_48FC1C, sizeof(dword_48FC1C));
 
-        blitBufferToBuffer(gPreferencesPanelBackground + 640 * offsets[primaryOptionIndex] + 23, 160, 54, 640, gPreferencesWindowBuffer + 640 * offsets[primaryOptionIndex] + 23, 640);
+        blitBufferToBuffer(gPreferencesPanelBackground.data() + gPreferencesWidth * offsets[primaryOptionIndex] + 23, 160, 54, gPreferencesWidth, gPreferencesWindowBuffer + gPreferencesWidth * offsets[primaryOptionIndex] + 23, gPreferencesWidth);
 
         for (int valueIndex = 0; valueIndex < meta->valuesCount; valueIndex++) {
             const char* text = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, meta->labelIds[valueIndex]);
@@ -624,25 +625,25 @@ static void _UpdateThing(int index)
             const char* s;
             if (*p != '\0') {
                 *p = '\0';
-                fontDrawText(gPreferencesWindowBuffer + 640 * y + x, copy, 640, 640, _colorTable[(29 << 10) | (27 << 5) | 21]);
+                fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * y + x, copy, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
                 s = p + 1;
                 y += fontGetLineHeight();
             } else {
                 s = copy;
             }
 
-            fontDrawText(gPreferencesWindowBuffer + 640 * y + x, s, 640, 640, _colorTable[(29 << 10) | (27 << 5) | 21]);
+            fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * y + x, s, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
         }
 
         int value = *(meta->valuePtr);
-        blitBufferToBufferTrans(_preferencesFrmImages[PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH].getData() + (46 * 47) * value, 46, 47, 46, gPreferencesWindowBuffer + 640 * meta->knobY + meta->knobX, 640);
+        blitBufferToBufferTrans(_preferencesFrmImages[PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH].getData() + (46 * 47) * value, 46, 47, 46, gPreferencesWindowBuffer + gPreferencesWidth * meta->knobY + meta->knobX, gPreferencesWidth);
     } else if (index >= FIRST_SECONDARY_PREF && index <= LAST_SECONDARY_PREF) {
         int secondaryOptionIndex = index - FIRST_SECONDARY_PREF;
 
         int offsets[SECONDARY_PREF_COUNT];
         memcpy(offsets, dword_48FC30, sizeof(dword_48FC30));
 
-        blitBufferToBuffer(gPreferencesPanelBackground + 640 * offsets[secondaryOptionIndex] + 251, 113, 34, 640, gPreferencesWindowBuffer + 640 * offsets[secondaryOptionIndex] + 251, 640);
+        blitBufferToBuffer(gPreferencesPanelBackground.data() + gPreferencesWidth * offsets[secondaryOptionIndex] + 251, 113, 34, gPreferencesWidth, gPreferencesWindowBuffer + gPreferencesWidth * offsets[secondaryOptionIndex] + 251, gPreferencesWidth);
 
         // Secondary options are booleans, so it's index is also it's value.
         for (int value = 0; value < 2; value++) {
@@ -656,16 +657,16 @@ static void _UpdateThing(int index)
                 x = meta->knobX + word_48FC06[value] - fontGetStringWidth(text);
                 meta->minX = x;
             }
-            fontDrawText(gPreferencesWindowBuffer + 640 * (meta->knobY - 5) + x, text, 640, 640, _colorTable[(29 << 10) | (27 << 5) | 21]);
+            fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * (meta->knobY - 5) + x, text, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
         }
 
         int value = *(meta->valuePtr);
         if (index == PREF_COMBAT_MESSAGES) {
             value ^= 1;
         }
-        blitBufferToBufferTrans(_preferencesFrmImages[PREFERENCES_WINDOW_FRM_SECONDARY_SWITCH].getData() + (22 * 25) * value, 22, 25, 22, gPreferencesWindowBuffer + 640 * meta->knobY + meta->knobX, 640);
+        blitBufferToBufferTrans(_preferencesFrmImages[PREFERENCES_WINDOW_FRM_SECONDARY_SWITCH].getData() + (22 * 25) * value, 22, 25, 22, gPreferencesWindowBuffer + gPreferencesWidth * meta->knobY + meta->knobX, gPreferencesWidth);
     } else if (index >= FIRST_RANGE_PREF && index <= LAST_RANGE_PREF) {
-        blitBufferToBuffer(gPreferencesPanelBackground + 640 * (meta->knobY - 12) + 384, 240, 24, 640, gPreferencesWindowBuffer + 640 * (meta->knobY - 12) + 384, 640);
+        blitBufferToBuffer(gPreferencesPanelBackground.data() + gPreferencesWidth * (meta->knobY - 12) + 384, 240, 24, gPreferencesWidth, gPreferencesWindowBuffer + gPreferencesWidth * (meta->knobY - 12) + 384, gPreferencesWidth);
         switch (index) {
         case PREF_COMBAT_SPEED:
             if (1) {
@@ -782,7 +783,7 @@ static void _UpdateThing(int index)
                 x = 624 - fontGetStringWidth(str);
                 break;
             }
-            fontDrawText(gPreferencesWindowBuffer + 640 * (meta->knobY - 12) + x, str, 640, 640, _colorTable[(29 << 10) | (27 << 5) | 21]);
+            fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * (meta->knobY - 12) + x, str, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
         }
     } else {
         // return false;
@@ -1010,12 +1011,11 @@ static int preferencesWindowInit()
 
     _changed = false;
 
-    int preferencesWindowX = (screenGetWidth() - PREFERENCES_WINDOW_WIDTH) / 2;
-    int preferencesWindowY = (screenGetHeight() - PREFERENCES_WINDOW_HEIGHT) / 2;
-    gPreferencesWindow = windowCreate(preferencesWindowX,
-        preferencesWindowY,
-        PREFERENCES_WINDOW_WIDTH,
-        PREFERENCES_WINDOW_HEIGHT,
+    gPreferencesWidth = screenGetWidth();
+    gPreferencesHeight = screenGetHeight();
+    gPreferencesWindow = windowCreate(0, 0,
+        gPreferencesWidth,
+        gPreferencesHeight,
         256,
         WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
     if (gPreferencesWindow == -1) {
@@ -1032,24 +1032,25 @@ static int preferencesWindowInit()
         rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
     const auto plate = [&](::maine::material_ui::Rect rect) {
-        ::maine::material_ui::texture(gPreferencesPanelBackground, PREFERENCES_WINDOW_WIDTH,
-            PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT, rect, metal, false);
+        ::maine::material_ui::texture(gPreferencesPanelBackground.data(), gPreferencesWidth,
+            gPreferencesWidth, gPreferencesHeight, rect, metal, false);
     };
-    plate({0, 0, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT});
-    mainePaintWindow(gPreferencesPanelBackground, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT);
-    maineWindowTrueColor(gPreferencesWindow, gPreferencesPanelBackground,
-        PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT);
-    plate({10, 5, 620, 36});
+    gPreferencesPanelBackground.resize(static_cast<size_t>(gPreferencesWidth) * gPreferencesHeight);
+    plate({0, 0, gPreferencesWidth, gPreferencesHeight});
+    mainePaintWindow(gPreferencesPanelBackground.data(), gPreferencesWidth, gPreferencesHeight);
+    maineWindowTrueColor(gPreferencesWindow, gPreferencesPanelBackground.data(),
+        gPreferencesWidth, gPreferencesHeight);
+    plate({10, 5, gPreferencesWidth - 20, 36});
     plate({10, 43, 185, 375});
     plate({197, 43, 176, 375});
-    plate({375, 43, 255, 375});
-    plate({10, 430, 620, 45});
-    memcpy(gPreferencesWindowBuffer, gPreferencesPanelBackground, sizeof(gPreferencesPanelBackground));
+    plate({375, 43, gPreferencesWidth - 385, 375});
+    plate({10, gPreferencesHeight - 50, gPreferencesWidth - 20, 45});
+    memcpy(gPreferencesWindowBuffer, gPreferencesPanelBackground.data(), gPreferencesPanelBackground.size());
 
     fontSetCurrent(103);
     const auto sectionTitle = [&](int x, int width, const char* title) {
-        fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * 20 + x,
-            title, width, PREFERENCES_WINDOW_WIDTH, rgb(30, 27, 21));
+        fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * 20 + x,
+            title, width, gPreferencesWidth, rgb(30, 27, 21));
     };
     sectionTitle(22, 171, "Gameplay");
     sectionTitle(206, 160, "Interface");
@@ -1061,23 +1062,23 @@ static int preferencesWindowInit()
     for (i = 0; i < PRIMARY_PREF_COUNT; i++) {
         messageItemText = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, messageItemId++);
         x = 99 - fontGetStringWidth(messageItemText) / 2;
-        fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * _row1Ytab[i] + x, messageItemText, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+        fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * _row1Ytab[i] + x, messageItemText, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
     }
 
     for (i = 0; i < SECONDARY_PREF_COUNT; i++) {
         messageItemText = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, messageItemId++);
-        fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * _row2Ytab[i] + 206, messageItemText, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+        fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * _row2Ytab[i] + 206, messageItemText, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
     }
 
     for (i = 0; i < RANGE_PREF_COUNT; i++) {
         messageItemText = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, messageItemId++);
-        fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * _row3Ytab[i] + 384, messageItemText, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+        fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * _row3Ytab[i] + 384, messageItemText, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
     }
 
     // Affect player speed
     fontSetCurrent(101);
     messageItemText = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, 122);
-    fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * 72 + 405, messageItemText, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+    fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * 72 + 405, messageItemText, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
 
     for (i = 0; i < PREF_COUNT; i++) {
         _UpdateThing(i);
@@ -1145,7 +1146,7 @@ static int preferencesWindowInit()
     constexpr int messageIds[] = {120, 4, 121};
     constexpr int events[] = {527, 504, 528};
     for (int index = 0; index < 3; ++index) {
-        maineMenuButton(gPreferencesWindow, {16 + index * 206, 431, 196, 44},
+        maineMenuButton(gPreferencesWindow, {16 + index * ((gPreferencesWidth - 32) / 3), gPreferencesHeight - 49, (gPreferencesWidth - 32) / 3 - 8, 44},
             getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, messageIds[index]),
             events[index], footerArt[index]);
     }
@@ -1167,6 +1168,7 @@ static int preferencesWindowFree()
     }
 
     windowDestroy(gPreferencesWindow);
+    gPreferencesPanelBackground.clear();
 
     for (int index = 0; index < PREFERENCES_WINDOW_FRM_COUNT; index++) {
         _preferencesFrmImages[index].unlock();
@@ -1403,7 +1405,7 @@ static void _DoThing(int eventCode)
 
         int knobX = (int)(219.0 / (meta->maxValue - meta->minValue));
         int v31 = (int)((value - meta->minValue) * (219.0 / (meta->maxValue - meta->minValue)) + 384.0);
-        blitBufferToBuffer(gPreferencesPanelBackground + PREFERENCES_WINDOW_WIDTH * meta->knobY + 384, 240, 12, PREFERENCES_WINDOW_WIDTH, gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * meta->knobY + 384, PREFERENCES_WINDOW_WIDTH);
+        blitBufferToBuffer(gPreferencesPanelBackground.data() + gPreferencesWidth * meta->knobY + 384, 240, 12, gPreferencesWidth, gPreferencesWindowBuffer + gPreferencesWidth * meta->knobY + 384, gPreferencesWidth);
         drawPreferenceSlider(meta->knobY, v31, true);
 
         windowRefresh(gPreferencesWindow);
@@ -1495,8 +1497,8 @@ static void _DoThing(int eventCode)
             }
 
             if (v52) {
-                int off = PREFERENCES_WINDOW_WIDTH * (meta->knobY - 12) + 384;
-                blitBufferToBuffer(gPreferencesPanelBackground + off, 240, 24, PREFERENCES_WINDOW_WIDTH, gPreferencesWindowBuffer + off, PREFERENCES_WINDOW_WIDTH);
+                int off = gPreferencesWidth * (meta->knobY - 12) + 384;
+                blitBufferToBuffer(gPreferencesPanelBackground.data() + off, 240, 24, gPreferencesWidth, gPreferencesWindowBuffer + off, gPreferencesWidth);
 
                 for (int optionIndex = 0; optionIndex < meta->valuesCount; optionIndex++) {
                     const char* str = getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, meta->labelIds[optionIndex]);
@@ -1541,11 +1543,11 @@ static void _DoThing(int eventCode)
                         x = 624 - fontGetStringWidth(str);
                         break;
                     }
-                    fontDrawText(gPreferencesWindowBuffer + PREFERENCES_WINDOW_WIDTH * (meta->knobY - 12) + x, str, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_WIDTH, _colorTable[(29 << 10) | (27 << 5) | 21]);
+                    fontDrawText(gPreferencesWindowBuffer + gPreferencesWidth * (meta->knobY - 12) + x, str, gPreferencesWidth, gPreferencesWidth, _colorTable[(29 << 10) | (27 << 5) | 21]);
                 }
             } else {
-                int off = PREFERENCES_WINDOW_WIDTH * meta->knobY + 384;
-                blitBufferToBuffer(gPreferencesPanelBackground + off, 240, 12, PREFERENCES_WINDOW_WIDTH, gPreferencesWindowBuffer + off, PREFERENCES_WINDOW_WIDTH);
+                int off = gPreferencesWidth * meta->knobY + 384;
+                blitBufferToBuffer(gPreferencesPanelBackground.data() + off, 240, 12, gPreferencesWidth, gPreferencesWindowBuffer + off, gPreferencesWidth);
             }
 
             drawPreferenceSlider(meta->knobY, v31, true);

@@ -38,9 +38,7 @@ namespace fallout {
 
 #define AUTOMAP_OFFSET_COUNT (AUTOMAP_MAP_COUNT * ELEVATION_COUNT)
 
-#define AUTOMAP_WINDOW_WIDTH (640)
 constexpr int kLocalMapRight = 449;
-#define AUTOMAP_WINDOW_HEIGHT (480)
 
 #define AUTOMAP_PIPBOY_VIEW_X (238)
 #define AUTOMAP_PIPBOY_VIEW_Y (105)
@@ -832,9 +830,12 @@ void automapShow(bool isInGame, bool isUsingScanner)
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
 
-    int automapWindowX = (screenGetWidth() - AUTOMAP_WINDOW_WIDTH) / 2;
-    int automapWindowY = (screenGetHeight() - AUTOMAP_WINDOW_HEIGHT) / 2;
-    int window = windowCreate(automapWindowX, automapWindowY, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT, color, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
+    const int width = screenGetWidth();
+    const int height = screenGetHeight();
+    const int controlsX = width - 160;
+    const int mapX = (controlsX - 462) / 2;
+    const int mapY = (height - 480) / 2;
+    int window = windowCreate(0, 0, width, height, color, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
 
     if (window == -1) {
         fontSetCurrent(oldFont);
@@ -846,11 +847,11 @@ void automapShow(bool isInGame, bool isUsingScanner)
     constexpr int travelJournal = 506;
     constexpr int mapLegend = 507;
     MaineMenuButtonArt legendArt;
-    if (maineMenuButton(window, {480, 182, 144, 44},
+    if (maineMenuButton(window, {controlsX, mapY + 182, 144, 44},
             "Scanner", KEY_LOWERCASE_S, scannerArt) == -1
-        || maineMenuButton(window, {480, 411, 144, 44},
+        || maineMenuButton(window, {controlsX, mapY + 411, 144, 44},
             "Close", KEY_ESCAPE, closeArt) == -1
-        || maineMenuButton(window, {480, 286, 144, 44}, "Travel Journal", travelJournal, journalArt) == -1) {
+        || maineMenuButton(window, {controlsX, mapY + 286, 144, 44}, "Travel Journal", travelJournal, journalArt) == -1) {
         windowDestroy(window);
         fontSetCurrent(oldFont);
         return;
@@ -858,9 +859,9 @@ void automapShow(bool isInGame, bool isUsingScanner)
 
     constexpr int toggleDetail = 505;
     MaineMenuButtonArt detailArt;
-    if (maineMenuButton(window, {480, 130, 144, 44},
+    if (maineMenuButton(window, {controlsX, mapY + 130, 144, 44},
             "Map Detail", toggleDetail, detailArt) == -1
-        || maineMenuButton(window, {480, 234, 144, 44},
+        || maineMenuButton(window, {controlsX, mapY + 234, 144, 44},
             "Legend", mapLegend, legendArt) == -1) {
         windowDestroy(window);
         fontSetCurrent(oldFont);
@@ -915,8 +916,8 @@ void automapShow(bool isInGame, bool isUsingScanner)
                 for (auto* obj = objectFindFirstAtElevation(elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
                     if (obj->tile < 0 || obj->tile >= 40000 || !isExitGridPid(obj->pid)
                         || (obj->flags & OBJECT_SEEN) == 0) continue;
-                    const int markerX = kLocalMapRight - 2 * (obj->tile % 200);
-                    const int markerY = 8 + 2 * (obj->tile / 200);
+                    const int markerX = mapX + kLocalMapRight - 2 * (obj->tile % 200);
+                    const int markerY = mapY + 8 + 2 * (obj->tile / 200);
                     if (std::abs(x - markerX - 1) > 6 || std::abs(y - markerY - 1) > 6) continue;
                     const int target = obj->data.misc.map;
                     char label[100];
@@ -1038,24 +1039,29 @@ static void automapRenderInMapWindow(int window, int elevation, int flags, bool 
     const auto exitColor = _colorTable[(29 << 10) | (20 << 5) | 7];
     const auto playerColor = _colorTable[(31 << 10) | (29 << 5) | 23];
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const int width = windowGetWidth(window);
+    const int height = windowGetHeight(window);
+    const int controlsX = width - 160;
+    const int mapX = (controlsX - 462) / 2;
+    const int mapY = (height - 480) / 2;
     auto* windowBuffer = windowGetBuffer(window);
-    bufferFill(windowBuffer, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT, AUTOMAP_WINDOW_WIDTH, rgb(5, 4, 3));
-    mainePaintWindow(windowBuffer, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT);
-    auto* mapSheet = windowBuffer + 5 * AUTOMAP_WINDOW_WIDTH + 43;
-    bufferFill(mapSheet, 418, 411, AUTOMAP_WINDOW_WIDTH, rgb(7, 8, 6));
+    bufferFill(windowBuffer, width, height, width, rgb(5, 4, 3));
+    mainePaintWindow(windowBuffer, width, height);
+    auto* mapSheet = windowBuffer + (mapY + 5) * width + mapX + 43;
+    bufferFill(mapSheet, 418, 411, width, rgb(7, 8, 6));
     if (registerArtwork) {
-        maineWindowTrueColor(window, windowBuffer, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT);
-        ::maine::true_color_ui::panel(window, AUTOMAP_WINDOW_WIDTH, AUTOMAP_WINDOW_HEIGHT,
-            43, 5, 418, 411, mapSheet, AUTOMAP_WINDOW_WIDTH, {53, 53, 42});
+        maineWindowTrueColor(window, windowBuffer, width, height);
+        ::maine::true_color_ui::panel(window, width, height,
+            mapX + 43, mapY + 5, 418, 411, mapSheet, width, {53, 53, 42});
     }
     const int oldFont = fontGetCurrent();
     fontSetCurrent(101);
-    windowDrawText(window, "District Map", 144, 480, 24, rgb(30, 27, 21) | 0x2000000);
+    windowDrawText(window, "District Map", 144, controlsX, mapY + 24, rgb(30, 27, 21) | 0x2000000);
     windowDrawText(window, (flags & AUTOMAP_WTH_HIGH_DETAILS) ? "Detail: High" : "Detail: Low",
-        144, 480, 105, rgb(24, 22, 16) | 0x2000000);
+        144, controlsX, mapY + 105, rgb(24, 22, 16) | 0x2000000);
     if (flags & AUTOMAP_IN_GAME) {
         windowDrawText(window, "Amber marks an explored exit",
-            280, 47, 431, exitColor | 0x2000000);
+            280, mapX + 47, mapY + 431, exitColor | 0x2000000);
     }
     fontSetCurrent(oldFont);
 
@@ -1063,9 +1069,9 @@ static void automapRenderInMapWindow(int window, int elevation, int flags, bool 
         for (int tile = 0; tile < 40000; ++tile) {
             if (!maineWalked(tile, elevation)) continue;
             const int ground = tileMapGroundColor(tile, elevation);
-            const int x = kLocalMapRight - 2 * (tile % 200);
-            const int y = 8 + 2 * (tile / 200);
-            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, 2, 2, AUTOMAP_WINDOW_WIDTH,
+            const int x = mapX + kLocalMapRight - 2 * (tile % 200);
+            const int y = mapY + 8 + 2 * (tile / 200);
+            bufferFill(windowBuffer + y * width + x, 2, 2, width,
                 _colorTable[ground ? ground : (13 << 10) | (11 << 5) | 8]);
         }
     }
@@ -1107,9 +1113,9 @@ static void automapRenderInMapWindow(int window, int elevation, int flags, bool 
             }
         }
 
-        const int x = kLocalMapRight - 2 * (object->tile % 200);
-        const int y = 9 + 2 * (object->tile / 200);
-        const int offset = y * AUTOMAP_WINDOW_WIDTH + x;
+        const int x = mapX + kLocalMapRight - 2 * (object->tile % 200);
+        const int y = mapY + 9 + 2 * (object->tile / 200);
+        const int offset = y * width + x;
         if ((flags & AUTOMAP_IN_GAME) == 0) {
             switch (objectType) {
             case OBJ_TYPE_ITEM:
@@ -1142,19 +1148,19 @@ static void automapRenderInMapWindow(int window, int elevation, int flags, bool 
 
                 if (object == gDude) {
                     v12[-1] = objectColor;
-                    v12[-AUTOMAP_WINDOW_WIDTH] = objectColor;
-                    v12[AUTOMAP_WINDOW_WIDTH] = objectColor;
+                    v12[-width] = objectColor;
+                    v12[width] = objectColor;
                 }
             } else {
                 v12[0] = objectColor;
                 v12[1] = objectColor;
-                v12[AUTOMAP_WINDOW_WIDTH] = objectColor;
-                v12[AUTOMAP_WINDOW_WIDTH + 1] = objectColor;
+                v12[width] = objectColor;
+                v12[width + 1] = objectColor;
 
-                v12[AUTOMAP_WINDOW_WIDTH - 1] = objectColor;
-                v12[AUTOMAP_WINDOW_WIDTH + 2] = objectColor;
-                v12[AUTOMAP_WINDOW_WIDTH * 2] = objectColor;
-                v12[AUTOMAP_WINDOW_WIDTH * 2 + 1] = objectColor;
+                v12[width - 1] = objectColor;
+                v12[width + 2] = objectColor;
+                v12[width * 2] = objectColor;
+                v12[width * 2 + 1] = objectColor;
             }
         }
     }
@@ -1166,22 +1172,22 @@ static void automapRenderInMapWindow(int window, int elevation, int flags, bool 
                 || (obj->flags & OBJECT_SEEN) == 0 || (gDude != nullptr && obj->tile == gDude->tile)) {
                 continue;
             }
-            const int x = kLocalMapRight - 2 * (obj->tile % 200);
-            const int y = 8 + 2 * (obj->tile / 200);
+            const int x = mapX + kLocalMapRight - 2 * (obj->tile % 200);
+            const int y = mapY + 8 + 2 * (obj->tile / 200);
             const bool returning = priorDistrict >= 0 && obj->data.misc.map == priorDistrict;
             const bool pinned = maineExitMatchesPin(obj->data.misc.map);
             const int markerSize = pinned || returning ? 5 : 3;
-            bufferFill(windowBuffer + y * AUTOMAP_WINDOW_WIDTH + x, markerSize,
-                markerSize, AUTOMAP_WINDOW_WIDTH, pinned ? _colorTable[(12 << 10) | (27 << 5) | 26] : exitColor);
+            bufferFill(windowBuffer + y * width + x, markerSize,
+                markerSize, width, pinned ? _colorTable[(12 << 10) | (27 << 5) | 26] : exitColor);
         }
     }
 
     if (mapGetCurrentMap() != -1) {
         if (const char* area = mapGetCityName(mapGetCurrentMap())) {
-            windowDrawText(window, area, 144, 480, 53, rgb(28, 25, 19) | 0x2000000);
+            windowDrawText(window, area, 144, controlsX, mapY + 53, rgb(28, 25, 19) | 0x2000000);
         }
         if (const char* district = mapGetName(mapGetCurrentMap(), elevation)) {
-            windowDrawText(window, district, 144, 480, 74, rgb(24, 22, 16) | 0x2000000);
+            windowDrawText(window, district, 144, controlsX, mapY + 74, rgb(24, 22, 16) | 0x2000000);
         }
     }
 

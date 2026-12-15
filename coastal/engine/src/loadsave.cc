@@ -1,3 +1,4 @@
+#include <vector>
 #include "maine/menu-button.h"
 #include "loadsave.h"
 #include "maine/native.h"
@@ -70,7 +71,9 @@ namespace fallout {
 
 #define LSGAME_MSG_NAME "LSGAME.MSG"
 
-#define LS_WINDOW_WIDTH 640
+static int gSaveWindowWidth = 640;
+static int gSaveWindowHeight = 480;
+static int saveDetailsX() { return (gSaveWindowWidth - 640) / 2; }
 
 constexpr int kSaveSlots = 10;
 constexpr int kSaveColumns = 2;
@@ -92,7 +95,6 @@ static int saveSlotAtPoint(int x, int y)
     return y / (kSaveSlotHeight + kSaveSlotGap) * kSaveColumns
         + x / (kSaveSlotWidth + kSaveSlotGap);
 }
-#define LS_WINDOW_HEIGHT 480
 
 #define LS_PREVIEW_WIDTH 224
 #define LS_PREVIEW_HEIGHT 133
@@ -319,7 +321,7 @@ static char _str[COMPAT_MAX_PATH];
 
 // 0x614700
 static unsigned char* gLoadSaveWindowBuffer;
-static unsigned char gLoadSavePanelBackground[LS_WINDOW_WIDTH * LS_WINDOW_HEIGHT];
+static std::vector<unsigned char> gLoadSavePanelBackground;
 
 // 0x614704
 static char _gmpath[COMPAT_MAX_PATH];
@@ -491,8 +493,8 @@ int lsgSaveGame(int mode)
             LS_PREVIEW_WIDTH - 1,
             LS_PREVIEW_HEIGHT - 1,
             LS_PREVIEW_WIDTH,
-            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-            LS_WINDOW_WIDTH);
+            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+            gSaveWindowWidth);
         break;
     default:
         _LoadTumbSlot(_slot_cursor);
@@ -500,8 +502,8 @@ int lsgSaveGame(int mode)
             LS_PREVIEW_WIDTH - 1,
             LS_PREVIEW_HEIGHT - 1,
             LS_PREVIEW_WIDTH,
-            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-            LS_WINDOW_WIDTH);
+            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+            gSaveWindowWidth);
         break;
     }
 
@@ -660,8 +662,8 @@ int lsgSaveGame(int mode)
                             LS_PREVIEW_WIDTH - 1,
                             LS_PREVIEW_HEIGHT - 1,
                             LS_PREVIEW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                            LS_WINDOW_WIDTH);
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                            gSaveWindowWidth);
                         break;
                     default:
                         _LoadTumbSlot(_slot_cursor);
@@ -669,8 +671,8 @@ int lsgSaveGame(int mode)
                             LS_PREVIEW_WIDTH - 1,
                             LS_PREVIEW_HEIGHT - 1,
                             LS_PREVIEW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                            LS_WINDOW_WIDTH);
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                            gSaveWindowWidth);
                         break;
                     }
 
@@ -700,8 +702,8 @@ int lsgSaveGame(int mode)
                         LS_PREVIEW_WIDTH - 1,
                         LS_PREVIEW_HEIGHT - 1,
                         LS_PREVIEW_WIDTH,
-                        gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                        LS_WINDOW_WIDTH);
+                        gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                        gSaveWindowWidth);
                     break;
                 default:
                     _LoadTumbSlot(_slot_cursor);
@@ -709,8 +711,8 @@ int lsgSaveGame(int mode)
                         LS_PREVIEW_WIDTH - 1,
                         LS_PREVIEW_HEIGHT - 1,
                         LS_PREVIEW_WIDTH,
-                        gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                        LS_WINDOW_WIDTH);
+                        gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                        gSaveWindowWidth);
                     break;
                 }
 
@@ -800,8 +802,8 @@ int lsgSaveGame(int mode)
                             LS_PREVIEW_WIDTH - 1,
                             LS_PREVIEW_HEIGHT - 1,
                             LS_PREVIEW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                            LS_WINDOW_WIDTH);
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                            gSaveWindowWidth);
                         break;
                     default:
                         _LoadTumbSlot(_slot_cursor);
@@ -809,8 +811,8 @@ int lsgSaveGame(int mode)
                             LS_PREVIEW_WIDTH - 1,
                             LS_PREVIEW_HEIGHT - 1,
                             LS_PREVIEW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                            LS_WINDOW_WIDTH);
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                            gSaveWindowWidth);
                         break;
                     }
 
@@ -904,17 +906,14 @@ int lsgLoadGame(int mode)
     _patches = settings.system.master_patches_path.c_str();
 
     if (mode == LOAD_SAVE_MODE_QUICK && _quick_done) {
-        int quickSaveWindowX = (screenGetWidth() - LS_WINDOW_WIDTH) / 2;
-        int quickSaveWindowY = (screenGetHeight() - LS_WINDOW_HEIGHT) / 2;
-        int window = windowCreate(quickSaveWindowX,
-            quickSaveWindowY,
-            LS_WINDOW_WIDTH,
-            LS_WINDOW_HEIGHT,
+        const int width = screenGetWidth();
+        const int height = screenGetHeight();
+        int window = windowCreate(0, 0, width, height,
             256,
             WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
         if (window != -1) {
             unsigned char* windowBuffer = windowGetBuffer(window);
-            bufferFill(windowBuffer, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, LS_WINDOW_WIDTH, _colorTable[0]);
+            bufferFill(windowBuffer, width, height, width, _colorTable[0]);
             windowRefresh(window);
             renderPresent();
         }
@@ -993,12 +992,12 @@ int lsgLoadGame(int mode)
     case SLOT_STATE_EMPTY:
     case SLOT_STATE_ERROR:
     case SLOT_STATE_UNSUPPORTED_VERSION:
-        blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
+        blitBufferToBuffer(gLoadSavePanelBackground.data() + gSaveWindowWidth * 39 + saveDetailsX() + 340,
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
-            LS_WINDOW_WIDTH,
-            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
-            LS_WINDOW_WIDTH);
+            gSaveWindowWidth,
+            gLoadSaveWindowBuffer + gSaveWindowWidth * 39 + saveDetailsX() + 340,
+            gSaveWindowWidth);
         break;
     default:
         _LoadTumbSlot(_slot_cursor);
@@ -1006,8 +1005,8 @@ int lsgLoadGame(int mode)
             LS_PREVIEW_WIDTH - 1,
             LS_PREVIEW_HEIGHT - 1,
             LS_PREVIEW_WIDTH,
-            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-            LS_WINDOW_WIDTH);
+            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+            gSaveWindowWidth);
         break;
     }
 
@@ -1154,27 +1153,27 @@ int lsgLoadGame(int mode)
                     case SLOT_STATE_EMPTY:
                     case SLOT_STATE_ERROR:
                     case SLOT_STATE_UNSUPPORTED_VERSION:
-                        blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
+                        blitBufferToBuffer(gLoadSavePanelBackground.data() + gSaveWindowWidth * 39 + saveDetailsX() + 340,
                             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
                             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
-                            LS_WINDOW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
-                            LS_WINDOW_WIDTH);
+                            gSaveWindowWidth,
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 39 + saveDetailsX() + 340,
+                            gSaveWindowWidth);
                         break;
                     default:
                         _LoadTumbSlot(_slot_cursor);
-                        blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
+                        blitBufferToBuffer(gLoadSavePanelBackground.data() + gSaveWindowWidth * 39 + saveDetailsX() + 340,
                             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
                             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
-                            LS_WINDOW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
-                            LS_WINDOW_WIDTH);
+                            gSaveWindowWidth,
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 39 + saveDetailsX() + 340,
+                            gSaveWindowWidth);
                         blitBufferToBuffer(_thumbnail_image,
                             LS_PREVIEW_WIDTH - 1,
                             LS_PREVIEW_HEIGHT - 1,
                             LS_PREVIEW_WIDTH,
-                            gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                            LS_WINDOW_WIDTH);
+                            gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                            gSaveWindowWidth);
                         break;
                     }
 
@@ -1200,27 +1199,27 @@ int lsgLoadGame(int mode)
                 case SLOT_STATE_EMPTY:
                 case SLOT_STATE_ERROR:
                 case SLOT_STATE_UNSUPPORTED_VERSION:
-                    blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
+                    blitBufferToBuffer(gLoadSavePanelBackground.data() + gSaveWindowWidth * 39 + saveDetailsX() + 340,
                         _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
                         _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
-                        LS_WINDOW_WIDTH,
-                        gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
-                        LS_WINDOW_WIDTH);
+                        gSaveWindowWidth,
+                        gLoadSaveWindowBuffer + gSaveWindowWidth * 39 + saveDetailsX() + 340,
+                        gSaveWindowWidth);
                     break;
                 default:
                     _LoadTumbSlot(_slot_cursor);
-                    blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
+                    blitBufferToBuffer(gLoadSavePanelBackground.data() + gSaveWindowWidth * 39 + saveDetailsX() + 340,
                         _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
                         _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
-                        LS_WINDOW_WIDTH,
-                        gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
-                        LS_WINDOW_WIDTH);
+                        gSaveWindowWidth,
+                        gLoadSaveWindowBuffer + gSaveWindowWidth * 39 + saveDetailsX() + 340,
+                        gSaveWindowWidth);
                     blitBufferToBuffer(_thumbnail_image,
                         LS_PREVIEW_WIDTH - 1,
                         LS_PREVIEW_HEIGHT - 1,
                         LS_PREVIEW_WIDTH,
-                        gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 58 + 366,
-                        LS_WINDOW_WIDTH);
+                        gLoadSaveWindowBuffer + gSaveWindowWidth * 58 + saveDetailsX() + 366,
+                        gSaveWindowWidth);
                     break;
                 }
 
@@ -1371,12 +1370,11 @@ static int lsgWindowInit(int windowType)
         }
     }
 
-    int lsWindowX = (screenGetWidth() - LS_WINDOW_WIDTH) / 2;
-    int lsWindowY = (screenGetHeight() - LS_WINDOW_HEIGHT) / 2;
-    gLoadSaveWindow = windowCreate(lsWindowX,
-        lsWindowY,
-        LS_WINDOW_WIDTH,
-        LS_WINDOW_HEIGHT,
+    gSaveWindowWidth = screenGetWidth();
+    gSaveWindowHeight = screenGetHeight();
+    gLoadSaveWindow = windowCreate(0, 0,
+        gSaveWindowWidth,
+        gSaveWindowHeight,
         256,
         WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (gLoadSaveWindow == -1) {
@@ -1402,17 +1400,18 @@ static int lsgWindowInit(int windowType)
         rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
         rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
-    ::maine::material_ui::texture(gLoadSavePanelBackground, LS_WINDOW_WIDTH,
-        LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, {0, 0, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT}, metal, false);
-    mainePaintWindow(gLoadSavePanelBackground, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT);
-    ::maine::material_ui::texture(gLoadSavePanelBackground, LS_WINDOW_WIDTH,
-        LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, {340, 39,
+    gLoadSavePanelBackground.resize(static_cast<size_t>(gSaveWindowWidth) * gSaveWindowHeight);
+    ::maine::material_ui::texture(gLoadSavePanelBackground.data(), gSaveWindowWidth,
+        gSaveWindowWidth, gSaveWindowHeight, {0, 0, gSaveWindowWidth, gSaveWindowHeight}, metal, false);
+    mainePaintWindow(gLoadSavePanelBackground.data(), gSaveWindowWidth, gSaveWindowHeight);
+    ::maine::material_ui::texture(gLoadSavePanelBackground.data(), gSaveWindowWidth,
+        gSaveWindowWidth, gSaveWindowHeight, {saveDetailsX() + 340, 39,
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight()}, metal, false, true);
-    memcpy(gLoadSaveWindowBuffer, gLoadSavePanelBackground, sizeof(gLoadSavePanelBackground));
-    if (maineWindowTrueColor(gLoadSaveWindow, gLoadSaveWindowBuffer, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT)) {
+    memcpy(gLoadSaveWindowBuffer, gLoadSavePanelBackground.data(), gLoadSavePanelBackground.size());
+    if (maineWindowTrueColor(gLoadSaveWindow, gLoadSaveWindowBuffer, gSaveWindowWidth, gSaveWindowHeight)) {
         // Save previews and their cover must keep their own pixels.
-        ::maine::hd_ui::eraseRect(gLoadSaveWindow, 340, 39,
+        ::maine::hd_ui::eraseRect(gLoadSaveWindow, saveDetailsX() + 340, 39,
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
             _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight());
     }
@@ -1443,19 +1442,19 @@ static int lsgWindowInit(int windowType)
     char* msg;
 
     msg = getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, messageId);
-    fontDrawText(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 25 + kSaveSlotX, msg, 295, LS_WINDOW_WIDTH, rgb(30, 27, 21));
+    fontDrawText(gLoadSaveWindowBuffer + gSaveWindowWidth * 25 + kSaveSlotX, msg, 295, gSaveWindowWidth, rgb(30, 27, 21));
 
     static MaineMenuButtonArt doneArt;
     static MaineMenuButtonArt cancelArt;
-    maineMenuButton(gLoadSaveWindow, {342, 396, 126, 47},
+    maineMenuButton(gLoadSaveWindow, {saveDetailsX() + 342, gSaveWindowHeight - 84, 126, 47},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 104), 500, doneArt);
-    maineMenuButton(gLoadSaveWindow, {476, 396, 126, 47},
+    maineMenuButton(gLoadSaveWindow, {saveDetailsX() + 476, gSaveWindowHeight - 84, 126, 47},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 105), 501, cancelArt);
 
     static MaineMenuButtonArt previousArt;
     static MaineMenuButtonArt nextArt;
-    maineMenuButton(gLoadSaveWindow, {22, 396, 144, 47}, "Previous slot", KEY_ARROW_UP, previousArt);
-    maineMenuButton(gLoadSaveWindow, {172, 396, 144, 47}, "Next slot", KEY_ARROW_DOWN, nextArt);
+    maineMenuButton(gLoadSaveWindow, {22, gSaveWindowHeight - 84, 144, 47}, "Previous slot", KEY_ARROW_UP, previousArt);
+    maineMenuButton(gLoadSaveWindow, {172, gSaveWindowHeight - 84, 144, 47}, "Next slot", KEY_ARROW_DOWN, nextArt);
 
     buttonCreate(gLoadSaveWindow, kSaveSlotX, kSaveSlotY, kSaveGridWidth, kSaveGridHeight,
         -1, -1, -1, 502, nullptr, nullptr, nullptr, BUTTON_FLAG_TRANSPARENT);
@@ -1468,6 +1467,7 @@ static int lsgWindowInit(int windowType)
 static int lsgWindowFree(int windowType)
 {
     windowDestroy(gLoadSaveWindow);
+    gLoadSavePanelBackground.clear();
     fontSetCurrent(gLoadSaveWindowOldFont);
     messageListFree(&gLoadSaveMessageList);
 
@@ -2012,16 +2012,16 @@ static void _ShowSlotList(int windowType)
         const int x = kSaveSlotX + index % kSaveColumns * (kSaveSlotWidth + kSaveSlotGap);
         const int y = kSaveSlotY + index / kSaveColumns * (kSaveSlotHeight + kSaveSlotGap);
         const bool selected = index == _slot_cursor;
-        auto* card = gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * y + x;
-        bufferFill(card, kSaveSlotWidth, kSaveSlotHeight, LS_WINDOW_WIDTH,
+        auto* card = gLoadSaveWindowBuffer + gSaveWindowWidth * y + x;
+        bufferFill(card, kSaveSlotWidth, kSaveSlotHeight, gSaveWindowWidth,
             selected ? rgb(11, 12, 7) : rgb(6, 5, 4));
-        ::maine::true_color_ui::panel(gLoadSaveWindow, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT,
-            x, y, kSaveSlotWidth, kSaveSlotHeight, card, LS_WINDOW_WIDTH,
+        ::maine::true_color_ui::panel(gLoadSaveWindow, gSaveWindowWidth, gSaveWindowHeight,
+            x, y, kSaveSlotWidth, kSaveSlotHeight, card, gSaveWindowWidth,
             selected ? ::maine::true_color_ui::olive : ::maine::true_color_ui::wood);
         int color = rgb(29, 27, 21);
         const char* text = getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, windowType != 0 ? 110 : 109);
         snprintf(_str, sizeof(_str), "%s %02d", text, index + 1);
-        fontDrawText(card + LS_WINDOW_WIDTH * 9 + 8, _str, kSaveSlotWidth - 16, LS_WINDOW_WIDTH, color);
+        fontDrawText(card + gSaveWindowWidth * 9 + 8, _str, kSaveSlotWidth - 16, gSaveWindowWidth, color);
 
         switch (_LSstatus[index]) {
         case SLOT_STATE_OCCUPIED:
@@ -2046,7 +2046,7 @@ static void _ShowSlotList(int windowType)
             break;
         }
 
-        fontDrawText(card + LS_WINDOW_WIDTH * (13 + lineHeight) + 8, _str, kSaveSlotWidth - 16, LS_WINDOW_WIDTH, color);
+        fontDrawText(card + gSaveWindowWidth * (13 + lineHeight) + 8, _str, kSaveSlotWidth - 16, gSaveWindowWidth, color);
     }
     fontSetCurrent(oldFont);
 }
@@ -2054,7 +2054,7 @@ static void _ShowSlotList(int windowType)
 // 0x47E8E0
 static void _DrawInfoBox(int slot)
 {
-    constexpr int panelX = 387;
+    const int panelX = saveDetailsX() + 387;
     constexpr int panelY = 247;
     constexpr int panelWidth = 191;
     constexpr int panelHeight = 80;
@@ -2063,16 +2063,16 @@ static void _DrawInfoBox(int slot)
         rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
         rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
-    ::maine::material_ui::texture(gLoadSaveWindowBuffer, LS_WINDOW_WIDTH,
-        LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, {panelX, panelY, panelWidth, panelHeight}, metal, false);
+    ::maine::material_ui::texture(gLoadSaveWindowBuffer, gSaveWindowWidth,
+        gSaveWindowWidth, gSaveWindowHeight, {panelX, panelY, panelWidth, panelHeight}, metal, false);
 
     const int lineHeight = fontGetLineHeight();
     const int textWidth = panelWidth - 18;
     int y = panelY + 8;
     const auto drawLine = [&](const char* text, int color) {
         if (text != nullptr && y + lineHeight <= panelY + panelHeight - 4) {
-            fontDrawText(gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * y + panelX + 9,
-                text, textWidth, LS_WINDOW_WIDTH, color);
+            fontDrawText(gLoadSaveWindowBuffer + gSaveWindowWidth * y + panelX + 9,
+                text, textWidth, gSaveWindowWidth, color);
             y += lineHeight + 2;
         }
     };
