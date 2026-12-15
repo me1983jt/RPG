@@ -7,6 +7,9 @@
 
 #include <array>
 #include "interface.h"
+#include "maine/hud-control-art.h"
+
+#include <string>
 
 #include <stdio.h>
 #include <string.h>
@@ -187,8 +190,8 @@ static InterfaceItemState gInterfaceItemStates[HAND_COUNT];
 static bool gIndicatorBarIsVisible;
 
 constexpr int kEquipmentWidth = 188;
-constexpr int kEquipmentHeight = 67;
-constexpr int kCombatActionHeight = 46;
+constexpr int kEquipmentHeight = 58;
+constexpr int kCombatActionHeight = 36;
 constexpr int kEndTurnWidth = 144;
 constexpr int kEndFightWidth = 100;
 
@@ -198,7 +201,7 @@ template <int Width, int Height>
 using HudButtonArt = std::array<std::array<unsigned char, Width * Height>, 3>;
 
 static HudButtonArt<kEquipmentWidth, kEquipmentHeight> gEquipmentArt;
-constexpr int kCombatStartWidth = 90;
+constexpr int kCombatStartWidth = 82;
 static HudButtonArt<kCombatStartWidth, kEquipmentHeight> gCombatStartArt;
 static HudButtonArt<kEndTurnWidth, kCombatActionHeight> gEndTurnButtonArt;
 static HudButtonArt<kEndFightWidth, kCombatActionHeight> gEndCombatButtonArt;
@@ -208,6 +211,9 @@ static int gMaineCombatWindow = -1;
 static int gMaineCombatStartButton = -1;
 static int gMaineItemModeButton = -1;
 static int gMaineShortcutsWindow = -1;
+static int gMaineDrawerWindow = -1;
+static int gMaineDrawerButton = -1;
+static bool gMaineDrawerOpen = false;
 static int gMaineMinimapWindow = -1;
 static int gMaineQuickActionsWindow = -1;
 static bool gMinimapArtworkCurrent = false;
@@ -216,12 +222,15 @@ static int gMaineVitalsWindow = -1;
 constexpr int kHudMapSize = 120;
 constexpr int kHudMapHeight = kHudMapSize + 56;
 constexpr int kHudShortcutWidth = 96;
-constexpr int kHudShortcutRow = 46;
+constexpr int kHudShortcutRow = 34;
+constexpr int kHudDrawerWidth = 36;
+constexpr int kHudQuickWidth = 59;
 constexpr int kEquipmentControlWidth = 91;
-constexpr int kEquipmentControlHeight = 38;
+constexpr int kEquipmentControlHeight = 32;
 constexpr int kHudGap = 6;
 constexpr int kHudMargin = 8;
-constexpr int kVitalsWidth = 208;
+constexpr int kVitalsWidth = 166;
+constexpr int kVitalsHeight = 90;
 
 struct MaineCompanionCard {
     int window = -1;
@@ -437,25 +446,12 @@ static void maineHudRenderCompanions()
     }
 }
 
-static std::vector<uint8_t> maineLoadHudIcon(const char* name)
-{
-    if (name == nullptr) return {};
-    char path[100];
-    snprintf(path, sizeof(path), "maine/art/ui/icons/%s.rgba", name);
-    std::vector<uint8_t> art(48 * 48 * 4);
-    if (!::maine::true_color_ui::readArtwork(path, art)) art.clear();
-    return art;
-}
-
 static void maineHudRenderVitals(bool redraw)
 {
     if (gMaineVitalsWindow == -1 || gDude == nullptr) {
         return;
     }
 
-    constexpr int panelWidth = 208;
-    constexpr int panelHeight = 108;
-    constexpr int pitch = panelWidth;
     auto* pixels = windowGetBuffer(gMaineVitalsWindow);
     if (pixels == nullptr) {
         return;
@@ -466,7 +462,7 @@ static void maineHudRenderVitals(bool redraw)
         critterGetHitPoints(gDude), critterGetStat(gDude, STAT_MAXIMUM_HIT_POINTS),
         isInCombat() ? gDude->data.critter.combat.ap : maxAP, maxAP,
         pcGetStat(PC_STAT_EXPERIENCE), pcGetExperienceForNextLevel(),
-        critterGetStat(gDude, STAT_ARMOR_CLASS), pcGetExperienceForLevel(level),
+        critterGetStat(gDude, STAT_ARMOR_CLASS), pcGetExperienceForLevel(level), level,
     };
     static std::array<int, values.size()> previous{};
     if (!redraw && values == previous) {
@@ -474,71 +470,54 @@ static void maineHudRenderVitals(bool redraw)
     }
     previous = values;
 
-    static const auto panel = [] {
-        std::vector<uint8_t> art(300 * 148 * 4);
-        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/vitals.rgba", art)) {
-            art.clear();
+    constexpr int width = 2 * kVitalsWidth;
+    constexpr int height = 2 * kVitalsHeight;
+    constexpr int pad = 18;
+    constexpr int trackWidth = width - 2 * pad;
+    auto rgba = maine::hudControlFace(kVitalsWidth, kVitalsHeight, 0);
+    const auto fillRect = [&](int x, int y, int w, int h, maine::HudColor color) {
+        for (int row = y; row < y + h; ++row) {
+            for (int col = x; col < x + w; ++col) {
+                maine::hudBlend(rgba.data() + (size_t(row) * width + col) * 4, color, 255);
+            }
         }
-        return art;
-    }();
-    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    bufferFill(pixels, panelWidth, panelHeight, pitch, rgb(5, 4, 3));
-    mainePaintIndexedArtwork(pixels, panelWidth, panelHeight, pitch, panel, 300, 148, 28, 20);
-    if (!panel.empty()) {
-        mainePanelArtwork(gMaineVitalsWindow, panelWidth, panelHeight,
-            0, 0, panelWidth, panelHeight, pixels, pitch, panel, 300, 148, 28, 20);
-    }
-
-
-    const int oldFont = fontGetCurrent();
-    fontSetCurrent(103);
-    const int xpBase = values[7];
-    const int xpSpan = values[5] - xpBase;
-    const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10), rgb(26, 18, 6)};
-    const std::array highlights{rgb(31, 18, 13), rgb(27, 30, 15), rgb(31, 25, 12)};
+    };
+    constexpr std::array<maine::HudColor, 3> accents{{
+        {228, 119, 93}, {156, 197, 119}, {225, 176, 91}
+    }};
     constexpr std::array labels{"HP", "AP", "XP"};
-    static const std::array icons{maineLoadHudIcon("health"), maineLoadHudIcon("action"),
-        maineLoadHudIcon("experience")};
+    constexpr maine::HudColor cream{239, 225, 194};
+    const int xpBase = values[7];
+
     for (int row = 0; row < 3; ++row) {
-        char value[32];
+        const int y = 5 + row * 41;
         const int current = values[row * 2];
         const int maximum = values[row * 2 + 1];
-        if (row == 2 && xpSpan <= 0) {
-            snprintf(value, sizeof(value), "%d", current);
-        } else {
-            snprintf(value, sizeof(value), "%d/%d", current, maximum);
-        }
-        auto* line = pixels + (7 + row * 24) * pitch;
-        const auto& icon = icons[row];
-        mainePaintIndexedArtwork(line + 9, 16, 16, pitch, icon, 48, 48, 0, 0);
-        fontDrawText(line + (icon.empty() ? 9 : 29), labels[row], 26, pitch, highlights[row]);
-        const int valueWidth = std::min(panelWidth - 47, fontGetStringWidth(value));
-        fontDrawText(line + panelWidth - 9 - valueWidth, value, valueWidth, pitch, rgb(30, 27, 21));
-        auto* track = line + 16 * pitch + 9;
-        constexpr int trackWidth = panelWidth - 18;
-        bufferFill(track, trackWidth, 6, pitch, rgb(4, 3, 2));
-        bufferFill(track + 2 * pitch, trackWidth, 1, pitch, rgb(10, 8, 6));
         const int base = row == 2 ? xpBase : 0;
         const int span = maximum - base;
+        char value[32];
+        if (row == 2 && span <= 0) snprintf(value, sizeof(value), "%d", current);
+        else snprintf(value, sizeof(value), "%d / %d", current, maximum);
+
+        maine::hudText(rgba, width, height, pad, y, labels[row], accents[row]);
+        maine::hudText(rgba, width, height, width - pad - maine::hudTextWidth(value), y, value, cream);
+        fillRect(pad, y + 30, trackWidth, 4, {25, 23, 19});
         const int fill = span > 0
             ? static_cast<int>(static_cast<long long>(std::clamp(current - base, 0, span)) * trackWidth / span)
             : trackWidth;
-        if (fill > 0) {
-            bufferFill(track + pitch, fill, 4, pitch, barColors[row]);
-            bufferFill(track + pitch, fill, 1, pitch, highlights[row]);
-            if (fill >= 3) bufferFill(track + pitch + fill - 2, 2, 2, pitch, rgb(31, 28, 20));
-        }
+        fillRect(pad, y + 30, fill, 4, accents[row]);
     }
-    bufferFill(pixels + 80 * pitch + 9, panelWidth - 18, 1, pitch, rgb(15, 12, 8));
     char armor[24];
-    snprintf(armor, sizeof(armor), "ARMOR %d", values[6]);
-    fontDrawText(pixels + 86 * pitch + 9, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
     char levelLabel[20];
-    snprintf(levelLabel, sizeof(levelLabel), "LVL %d", level);
-    const int levelWidth = std::min(53, fontGetStringWidth(levelLabel));
-    fontDrawText(pixels + 86 * pitch + panelWidth - 9 - levelWidth, levelLabel,
-        levelWidth, pitch, rgb(24, 23, 17));
-    fontSetCurrent(oldFont);
+    snprintf(armor, sizeof(armor), "Armor %d", values[6]);
+    snprintf(levelLabel, sizeof(levelLabel), "Lvl %d", level);
+    maine::hudText(rgba, width, height, pad, 133, armor, cream);
+    maine::hudText(rgba, width, height, width - pad - maine::hudTextWidth(levelLabel), 133, levelLabel, cream);
+
+    std::vector<::maine::hd_ui::Pixel> hd;
+    maine::hudCapture(rgba, kVitalsWidth, kVitalsHeight, pixels, hd);
+    ::maine::hd_ui::put(gMaineVitalsWindow, kVitalsWidth, kVitalsHeight,
+        0, 0, kVitalsWidth, kVitalsHeight, hd);
     windowRefresh(gMaineVitalsWindow);
 }
 
@@ -689,133 +668,86 @@ static void maineHudRefreshMap()
         gMinimapArtworkCurrent = true;
     }
     constexpr int conditionsHeight = kHudMapHeight - kHudMapSize;
-    auto* priorConditions = windowPixels + kHudMapSize * pitch;
-    static std::array<unsigned char, pitch * conditionsHeight> stagedConditions;
-    auto* conditions = stagedConditions.data();
-    bufferFill(conditions, pitch, conditionsHeight, pitch, rgb(5, 4, 3));
-    static const auto conditionsArt = [] {
-        std::vector<uint8_t> art(160 * 104 * 4);
-        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/conditions.rgba", art)) {
-            art.clear();
-        }
-        return art;
-    }();
-    mainePaintIndexedArtwork(conditions, pitch, conditionsHeight, pitch, conditionsArt, 160, 104, 20, 16);
-    static std::array<unsigned char, pitch * conditionsHeight> conditionsBackground;
-    conditionsBackground = stagedConditions;
-
+    auto* conditions = windowPixels + kHudMapSize * pitch;
     int month, day, year;
     gameTimeGetDate(&month, &day, &year);
     char date[20];
     snprintf(date, sizeof(date), "%02d/%02d/%d", month, day, year);
     const char* location = mapGetName(mapGetCurrentMap(), gDude->elevation);
-
-    const int oldFont = fontGetCurrent();
-    fontSetCurrent(101);
-    const int lineHeight = fontGetLineHeight();
-    if (lineHeight <= 12) {
-        fontDrawText(conditions + 4 * pitch + 5, location ? location : "Local map",
-            pitch - 10, pitch, rgb(29, 26, 19));
-        fontDrawText(conditions + (4 + lineHeight) * pitch + 5, date,
-            pitch - 10, pitch, rgb(29, 26, 19));
-        fontDrawText(conditions + (4 + 2 * lineHeight) * pitch + 5, gameTimeGetTimeString(),
-            pitch - 10, pitch, rgb(29, 26, 19));
-        if (const char* pin = mainePinnedDestination()) {
-            fontDrawText(conditions + (5 + 3 * lineHeight) * pitch + 5, pin,
-                pitch - 10, pitch, rgb(15, 27, 25));
-        }
-    }
-    fontSetCurrent(oldFont);
-    const bool conditionsChanged = firstMapDraw || !std::equal(stagedConditions.begin(), stagedConditions.end(), priorConditions);
+    const char* pin = mainePinnedDestination();
+    const std::array<std::string, 4> lines{
+        location ? location : "Local map", date, gameTimeGetTimeString(), pin ? pin : ""
+    };
+    static std::array<std::string, 4> previousLines;
+    const bool conditionsChanged = firstMapDraw || lines != previousLines;
     if (conditionsChanged) {
-        std::copy(stagedConditions.begin(), stagedConditions.end(), priorConditions);
-        mainePanelArtwork(gMaineMinimapWindow, pitch, kHudMapHeight, 0, kHudMapSize,
-            pitch, conditionsHeight, conditionsBackground.data(), pitch, conditionsArt, 160, 104, 20, 16);
+        previousLines = lines;
+        auto rgba = maine::hudControlFace(pitch, conditionsHeight, 0);
+        for (int row = 0; row < 4; ++row) {
+            std::string label = lines[row];
+            while (maine::hudTextWidth(label) > 2 * pitch - 24) label.pop_back();
+            maine::hudText(rgba, 2 * pitch, 2 * conditionsHeight, 12, 1 + 25 * row, label,
+                row == 3 ? maine::HudColor{137, 214, 200} : maine::HudColor{239, 225, 194});
+        }
+        std::vector<::maine::hd_ui::Pixel> hd;
+        maine::hudCapture(rgba, pitch, conditionsHeight, conditions, hd);
+        ::maine::hd_ui::put(gMaineMinimapWindow, pitch, kHudMapHeight,
+            0, kHudMapSize, pitch, conditionsHeight, hd);
     }
     if (mapChanged || conditionsChanged) windowRefresh(gMaineMinimapWindow);
 }
 
-static HudButtonArt<96, kHudShortcutRow> gOptionsButtonArt;
-static HudButtonArt<96, kHudShortcutRow> gSkilldexButtonArt;
+static HudButtonArt<kHudShortcutWidth, kHudShortcutRow> gOptionsButtonArt;
+static HudButtonArt<kHudShortcutWidth, kHudShortcutRow> gSkilldexButtonArt;
+static HudButtonArt<kHudDrawerWidth, kHudShortcutRow> gDrawerButtonArt;
+static std::array<HudButtonArt<kHudQuickWidth, kHudShortcutRow>, 3> gQuickActionArt;
 static HudButtonArt<kEquipmentControlWidth, kEquipmentControlHeight> gChangeHandsButtonArt;
 static HudButtonArt<kEquipmentControlWidth, kEquipmentControlHeight> gItemModeArt;
 
 template <int Width, int Height>
-static int maineHudButton(int x, int y, const char* label, int key, HudButtonArt<Width, Height>& art, int window, bool contextFace = false, const char* iconName = nullptr)
+static ::maine::hd_ui::ButtonArtwork hudButtonArtwork(int window, int x, int y,
+    const char* label, HudButtonArt<Width, Height>& art, bool accent, bool expanded = false)
 {
-    auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
-    const ::maine::material_ui::Colors colors{
-        rgb(4, 3, 2), rgb(9, 9, 5), rgb(14, 13, 8), rgb(6, 6, 4),
-        rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
-    };
-    const int oldFont = fontGetCurrent();
-    fontSetCurrent(103);
-    if (fontGetStringWidth(label) > Width - 16) fontSetCurrent(101);
-    const auto icon = maineLoadHudIcon(iconName);
-    const bool rail = window == gMaineShortcutsWindow && !icon.empty();
-    constexpr int railLabelX = 33;
-    if (rail) fontSetCurrent(101);
-    const bool stacked = !rail && !icon.empty() && Height >= 38 && fontGetLineHeight() <= Height - 32;
-    const int labelX = rail ? railLabelX : (Width - fontGetStringWidth(label)) / 2;
-    const int labelY = stacked ? Height - fontGetLineHeight() - 6 : (Height - fontGetLineHeight()) / 2;
-    static const auto context = [] {
-        std::vector<uint8_t> pixels(144 * 108 * 4);
-        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/context-action.rgba", pixels)) {
-            pixels.clear();
-        }
-        return pixels;
-    }();
     ::maine::hd_ui::ButtonArtwork faces;
     faces.owner = window;
     faces.x = x;
     faces.y = y;
     faces.width = Width;
     faces.height = Height;
-    std::array<uint8_t, Width * Height> background;
-    for (int pressed = 0; pressed < 3; ++pressed) {
-        auto* pixels = art[pressed].data();
-        ::maine::material_ui::texture(pixels, Width, Width, Height, {0, 0, Width, Height}, colors, false, pressed == 1, false, pressed != 2);
-        const bool paintedContext = contextFace && pressed == 0 && !context.empty();
-        if (paintedContext) {
-            mainePaintIndexedArtwork(pixels, Width, Height, Width, context, 144, 108, 20, 16);
-        } else {
-            mainePaintButton(pixels, Width, Height, static_cast<MaineButtonState>(pressed));
-        }
-        std::copy_n(pixels, Width * Height, background.data());
-        if (contextFace && pressed == 0) {
-            const int ruleWidth = Width - 30;
-            bufferFill(pixels + (Height - 7) * Width + 15, ruleWidth, 2, Width, rgb(25, 17, 7));
-            bufferFill(pixels + (Height - 7) * Width + 15, ruleWidth, 1, Width, rgb(30, 24, 12));
-        }
-        const int move = pressed == 1 ? 1 : 0;
-        if (rail && pressed != 2) {
-            constexpr int iconSize = 20;
-            mainePaintIndexedArtwork(pixels + ((Height - iconSize) / 2 + move) * Width + 8 + move,
-                iconSize, iconSize, Width, icon, 48, 48, 0, 0);
-        } else if (stacked && pressed != 2) {
-            mainePaintIndexedArtwork(pixels + (5 + move) * Width + (Width - 26) / 2 + move,
-                26, 26, Width, icon, 48, 48, 0, 0);
-        }
-        if (labelX >= 0 && labelY >= 0 && labelY + move + fontGetLineHeight() < Height) {
-            const int x = labelX + move;
-            const int y = labelY + move;
-            fontDrawText(pixels + (y + 1) * Width + x + 1, label, Width - x - 1, Width, rgb(4, 3, 2));
-            fontDrawText(pixels + y * Width + x, label, Width - x, Width,
-                pressed == 2 ? rgb(16, 17, 14) : rgb(31, 29, 22));
-        }
-        faces.states[pressed] = paintedContext
-            ? maineArtworkPixels(Width, Height, pixels, Width, context, 144, 108, 20, 16, background.data())
-            : maineButtonPixels(Width, Height, static_cast<MaineButtonState>(pressed), pixels, background.data());
+    for (int state = 0; state < 3; ++state) {
+        auto rgba = maine::hudControlFace(Width, Height, state, accent);
+        if (label != nullptr) maine::hudControlLabel(rgba, Width, Height, state, label);
+        else maine::hudChevron(rgba, Width, Height, state, expanded);
+        maine::hudCapture(rgba, Width, Height, art[state].data(), faces.states[state]);
     }
-    fontSetCurrent(oldFont);
+    return faces;
+}
 
-    const int id = buttonCreate(window, x, y, Width, Height, -1, -1, -1, key, art[0].data(), art[1].data(), nullptr, 0);
+template <int Width, int Height>
+static int maineHudButton(int x, int y, const char* label, int key,
+    HudButtonArt<Width, Height>& art, int window, bool accent = false)
+{
+    auto faces = hudButtonArtwork<Width, Height>(window, x, y, label, art, accent);
+    const int id = buttonCreate(window, x, y, Width, Height, -1, -1, -1, key,
+        art[0].data(), art[1].data(), nullptr, 0);
     if (id != -1) {
         _win_register_button_disable(id, art[2].data(), art[2].data(), art[2].data());
         ::maine::hd_ui::buttons.insert_or_assign(id, std::move(faces));
+        ::maine::hd_ui::drawButton(id, windowGetWidth(window), windowGetHeight(window), 0);
         buttonSetCallbacks(id, _gsound_med_butt_press, _gsound_med_butt_release);
     }
     return id;
+}
+
+static void toggleMaineDrawer(int id, int)
+{
+    gMaineDrawerOpen = !gMaineDrawerOpen;
+    auto faces = hudButtonArtwork<kHudDrawerWidth, kHudShortcutRow>(
+        gMaineDrawerWindow, 0, 0, nullptr, gDrawerButtonArt, false, gMaineDrawerOpen);
+    ::maine::hd_ui::buttons.insert_or_assign(id, std::move(faces));
+    _win_register_button_image(id, gDrawerButtonArt[0].data(), gDrawerButtonArt[1].data(), nullptr, true);
+    if (gMaineDrawerOpen) windowShow(gMaineShortcutsWindow);
+    else windowHide(gMaineShortcutsWindow);
 }
 
 int interfaceInit()
@@ -845,11 +777,18 @@ int interfaceInit()
     }
 
     const int minimapX = screenGetWidth() - kHudMapSize - kHudMargin;
-    gMaineShortcutsWindow = windowCreate(kHudMargin, kHudMargin,
-        2 * kHudShortcutWidth, kHudShortcutRow, rgb(5, 5, 4), WINDOW_HIDDEN);
-    if (gMaineShortcutsWindow == -1) {
+    gMaineDrawerOpen = false;
+    gMaineDrawerWindow = windowCreate(kHudMargin, kHudMargin,
+        kHudDrawerWidth, kHudShortcutRow, rgb(3, 3, 2), WINDOW_HIDDEN);
+    gMaineShortcutsWindow = windowCreate(kHudMargin, kHudMargin + kHudShortcutRow + kHudGap,
+        kHudShortcutWidth, 2 * kHudShortcutRow, rgb(3, 3, 2), WINDOW_HIDDEN);
+    if (gMaineDrawerWindow == -1 || gMaineShortcutsWindow == -1) {
         return intface_fatal_error(-1);
     }
+    gMaineDrawerButton = maineHudButton<kHudDrawerWidth, kHudShortcutRow>(
+        0, 0, nullptr, -1, gDrawerButtonArt, gMaineDrawerWindow);
+    if (gMaineDrawerButton == -1) return intface_fatal_error(-1);
+    buttonSetMouseCallbacks(gMaineDrawerButton, nullptr, nullptr, nullptr, toggleMaineDrawer);
 
     gMaineMinimapWindow = windowCreate(minimapX, kHudMargin,
         kHudMapSize, kHudMapHeight, rgb(8, 9, 6), WINDOW_HIDDEN);
@@ -857,25 +796,23 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gMaineQuickActionsWindow = windowCreate(minimapX - kHudGap - 198, kHudMargin,
-        198, 38, rgb(5, 4, 3), WINDOW_HIDDEN);
-    if (gMaineQuickActionsWindow == -1) {
-        return intface_fatal_error(-1);
-    }
-    static MaineMenuButtonArt quickActions[3];
-    gCharacterButton = maineMenuButton(gMaineQuickActionsWindow,
-        {0, 0, 64, 38}, "Stats", KEY_LOWERCASE_C, quickActions[0]);
-    gPipboyButton = maineMenuButton(gMaineQuickActionsWindow,
-        {67, 0, 64, 38}, "Journal", KEY_LOWERCASE_P, quickActions[1]);
-    gInventoryButton = maineMenuButton(gMaineQuickActionsWindow,
-        {134, 0, 64, 38}, "Pack", KEY_LOWERCASE_I, quickActions[2]);
+    constexpr int quickWidth = 3 * kHudQuickWidth + 2 * 3;
+    gMaineQuickActionsWindow = windowCreate(minimapX - kHudGap - quickWidth, kHudMargin,
+        quickWidth, kHudShortcutRow, rgb(3, 3, 2), WINDOW_HIDDEN);
+    if (gMaineQuickActionsWindow == -1) return intface_fatal_error(-1);
+    gCharacterButton = maineHudButton<kHudQuickWidth, kHudShortcutRow>(0, 0,
+        "Stats", KEY_LOWERCASE_C, gQuickActionArt[0], gMaineQuickActionsWindow);
+    gPipboyButton = maineHudButton<kHudQuickWidth, kHudShortcutRow>(kHudQuickWidth + 3, 0,
+        "Journal", KEY_LOWERCASE_P, gQuickActionArt[1], gMaineQuickActionsWindow);
+    gInventoryButton = maineHudButton<kHudQuickWidth, kHudShortcutRow>(2 * (kHudQuickWidth + 3), 0,
+        "Pack", KEY_LOWERCASE_I, gQuickActionArt[2], gMaineQuickActionsWindow);
     if (gCharacterButton == -1 || gPipboyButton == -1 || gInventoryButton == -1) {
         return intface_fatal_error(-1);
     }
 
     const int vitalsX = kHudMargin;
-    const int vitalsY = bottom - 108;
-    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, kVitalsWidth, 108, rgb(5, 4, 3),
+    const int vitalsY = bottom - kVitalsHeight;
+    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, kVitalsWidth, kVitalsHeight, rgb(5, 4, 3),
         WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
     if (gMaineVitalsWindow == -1) {
         return intface_fatal_error(-1);
@@ -887,10 +824,10 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gSkilldexButton = maineHudButton<96, kHudShortcutRow>(0, 0, "Skills",
-        KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
-    gOptionsButton = maineHudButton<96, kHudShortcutRow>(kHudShortcutWidth, 0, "Settings",
-        KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow, false, "settings");
+    gSkilldexButton = maineHudButton<kHudShortcutWidth, kHudShortcutRow>(0, 0, "Skills",
+        KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow);
+    gOptionsButton = maineHudButton<kHudShortcutWidth, kHudShortcutRow>(0, kHudShortcutRow, "Settings",
+        KEY_LOWERCASE_O, gOptionsButtonArt, gMaineShortcutsWindow);
     if (gSkilldexButton == -1 || gOptionsButton == -1) {
         return intface_fatal_error(-1);
     }
@@ -905,11 +842,11 @@ int interfaceInit()
     buttonSetRightMouseCallbacks(gSingleAttackButton, -1, KEY_LOWERCASE_N, nullptr, nullptr);
     buttonSetCallbacks(gSingleAttackButton, _gsound_lrg_butt_press, _gsound_lrg_butt_release);
 
-    gChangeHandsButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(0, 0, "SWAP SLOT", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
-    gMaineItemModeButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(kEquipmentControlWidth + kHudGap, 0, "ITEM MODE", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
-    gMaineCombatStartButton = maineHudButton<kCombatStartWidth, kEquipmentHeight>(0, 0, "Combat", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true, "skills");
-    gEndTurnButton = maineHudButton<kEndTurnWidth, kCombatActionHeight>(0, 0, "END TURN", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow, true);
-    gEndCombatButton = maineHudButton<kEndFightWidth, kCombatActionHeight>(kEndTurnWidth + kHudGap, 0, "END FIGHT", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
+    gChangeHandsButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(0, 0, "Swap slot", KEY_LOWERCASE_B, gChangeHandsButtonArt, gMaineEquipmentControlsWindow);
+    gMaineItemModeButton = maineHudButton<kEquipmentControlWidth, kEquipmentControlHeight>(kEquipmentControlWidth + kHudGap, 0, "Item mode", KEY_LOWERCASE_N, gItemModeArt, gMaineEquipmentControlsWindow);
+    gMaineCombatStartButton = maineHudButton<kCombatStartWidth, kEquipmentHeight>(0, 0, "Combat", KEY_LOWERCASE_A, gCombatStartArt, gMaineCombatStartWindow, true);
+    gEndTurnButton = maineHudButton<kEndTurnWidth, kCombatActionHeight>(0, 0, "End turn", KEY_SPACE, gEndTurnButtonArt, gMaineCombatWindow, true);
+    gEndCombatButton = maineHudButton<kEndFightWidth, kCombatActionHeight>(kEndTurnWidth + kHudGap, 0, "End fight", KEY_RETURN, gEndCombatButtonArt, gMaineCombatWindow);
     if (gChangeHandsButton == -1 || gMaineItemModeButton == -1 || gMaineCombatStartButton == -1
         || gEndTurnButton == -1 || gEndCombatButton == -1) {
         return intface_fatal_error(-1);
@@ -1028,6 +965,11 @@ void interfaceFree()
             gMaineVitalsWindow = -1;
         }
 
+        if (gMaineDrawerWindow != -1) {
+            windowDestroy(gMaineDrawerWindow);
+            gMaineDrawerWindow = -1;
+            gMaineDrawerButton = -1;
+        }
         if (gMaineShortcutsWindow != -1) {
             windowDestroy(gMaineShortcutsWindow);
             gMaineShortcutsWindow = -1;
@@ -1130,6 +1072,7 @@ void interfaceBarHide()
             displayMonitorHide();
             if (gMaineVitalsWindow != -1) windowHide(gMaineVitalsWindow);
             maineHudClearCompanions();
+            if (gMaineDrawerWindow != -1) windowHide(gMaineDrawerWindow);
             if (gMaineShortcutsWindow != -1) {
                 windowHide(gMaineShortcutsWindow);
             }
@@ -1157,7 +1100,8 @@ void interfaceBarShow()
             windowShow(gInterfaceBarEndButtonsIsVisible ? gMaineCombatWindow : gMaineCombatStartWindow);
             displayMonitorShow();
             if (gMaineVitalsWindow != -1) windowShow(gMaineVitalsWindow);
-            if (gMaineShortcutsWindow != -1) {
+            if (gMaineDrawerWindow != -1) windowShow(gMaineDrawerWindow);
+            if (gMaineDrawerOpen && gMaineShortcutsWindow != -1) {
                 windowShow(gMaineShortcutsWindow);
             }
             if (gMaineMinimapWindow != -1) {
@@ -1179,6 +1123,7 @@ void interfaceBarEnable()
         buttonEnable(gInventoryButton);
         buttonEnable(gOptionsButton);
         buttonEnable(gSkilldexButton);
+        buttonEnable(gMaineDrawerButton);
         buttonEnable(gMaineMinimapButton);
         buttonEnable(gPipboyButton);
         buttonEnable(gCharacterButton);
@@ -1208,6 +1153,7 @@ void interfaceBarDisable()
         buttonDisable(gInventoryButton);
         buttonDisable(gOptionsButton);
         buttonDisable(gSkilldexButton);
+        buttonDisable(gMaineDrawerButton);
         buttonDisable(gMaineMinimapButton);
         buttonDisable(gPipboyButton);
         buttonDisable(gCharacterButton);
@@ -1748,58 +1694,37 @@ static int interfaceBarRefreshMainAction()
         }
     }
 
-    static const auto panel = [] {
-        std::vector<uint8_t> pixels(152 * 108 * 4);
-        if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/equipment.rgba", pixels)) {
-            pixels.clear();
-        }
-        return pixels;
-    }();
-
-    const int oldFont = fontGetCurrent();
-    fontSetCurrent(101);
     ::maine::hd_ui::ButtonArtwork faces;
     faces.owner = gInterfaceBarWindow;
     faces.width = kEquipmentWidth;
     faces.height = kEquipmentHeight;
-    std::array<uint8_t, kEquipmentWidth * kEquipmentHeight> background;
     for (int state = 0; state < 3; ++state) {
-        auto* pixels = gEquipmentArt[state].data();
-        const int shift = state == 1 ? 1 : 0;
-        bufferFill(pixels, kEquipmentWidth, kEquipmentHeight, kEquipmentWidth, _colorTable[(5 << 10) | (4 << 5) | 3]);
-        if (state == 0 && !panel.empty()) {
-            mainePaintIndexedArtwork(pixels, kEquipmentWidth, kEquipmentHeight, kEquipmentWidth, panel, 152, 108, 20, 16);
-        } else {
-            mainePaintButton(pixels, kEquipmentWidth, kEquipmentHeight, static_cast<MaineButtonState>(state));
-        }
-
-        std::copy_n(pixels, background.size(), background.data());
-
-        const auto textColor = _colorTable[state == 2 ? ((17 << 10) | (17 << 5) | 14) : ((29 << 10) | (28 << 5) | 22)];
-        const auto drawLabel = [&](int x, int y, const char* label) {
-            fontDrawText(pixels + (y + shift) * kEquipmentWidth + x + shift,
-                label, kEquipmentWidth - x - shift - 9, kEquipmentWidth, textColor);
-        };
-        if (equipped.itemFid != -1) {
-            artRender(equipped.itemFid, pixels + (11 + shift) * kEquipmentWidth + 9 + shift, 58, 45, kEquipmentWidth);
-        }
-        drawLabel(73, 12, action);
+        auto rgba = maine::hudControlFace(kEquipmentWidth, kEquipmentHeight, state);
+        const int labelX = equipped.itemFid != -1 ? 148 : kEquipmentWidth - maine::hudTextWidth(action) / 2;
+        maine::hudControlLabel(rgba, kEquipmentWidth, kEquipmentHeight, state, action, labelX, 12);
         char value[32];
         if (actionPoints >= 0) {
             snprintf(value, sizeof(value), aimed ? "%d AP / aimed" : "%d AP", actionPoints);
-            drawLabel(73, 29, value);
+            const int x = equipped.itemFid != -1 ? labelX : kEquipmentWidth - maine::hudTextWidth(value) / 2;
+            maine::hudControlLabel(rgba, kEquipmentWidth, kEquipmentHeight, state, value, x, 44);
         }
         if (capacity > 0) {
             snprintf(value, sizeof(value), "%d/%d", quantity, capacity);
-            drawLabel(73, 46, value);
+            maine::hudControlLabel(rgba, kEquipmentWidth, kEquipmentHeight, state, value, labelX, 76);
         }
-        faces.states[state] = state == 0 && !panel.empty()
-            ? maineArtworkPixels(kEquipmentWidth, kEquipmentHeight, pixels, kEquipmentWidth,
-                panel, 152, 108, 20, 16, background.data())
-            : maineButtonPixels(kEquipmentWidth, kEquipmentHeight,
-                static_cast<MaineButtonState>(state), pixels, background.data());
+        auto* pixels = gEquipmentArt[state].data();
+        auto& hd = faces.states[state];
+        maine::hudCapture(rgba, kEquipmentWidth, kEquipmentHeight, pixels, hd);
+        if (equipped.itemFid != -1) {
+            const int shift = state == 1 ? 1 : 0;
+            artRender(equipped.itemFid, pixels + (9 + shift) * kEquipmentWidth + 9 + shift,
+                58, 40, kEquipmentWidth);
+            // The inventory item is still drawn through the indexed art cache.
+            for (size_t index = 0; index < hd.size(); ++index) {
+                if (hd[index].expected != pixels[index]) hd[index] = {};
+            }
+        }
     }
-    fontSetCurrent(oldFont);
     ::maine::hd_ui::buttons.insert_or_assign(gSingleAttackButton, std::move(faces));
 
     if (equipped.isDisabled || !gInterfaceBarEnabled) {
