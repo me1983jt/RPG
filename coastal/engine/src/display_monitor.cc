@@ -16,6 +16,7 @@
 #include "input.h"
 #include "interface.h"
 #include "maine/material-ui.h"
+#include "maine/hud-control-art.h"
 #include "maine/painted-button.h"
 #include "maine/true-color-ui.h"
 #include "memory.h"
@@ -33,8 +34,10 @@ namespace fallout {
 // The maximum length of a string in display monitor (in characters).
 #define DISPLAY_MONITOR_LINE_LENGTH (80)
 
-#define DISPLAY_MONITOR_MAX_WIDTH (200)
-#define DISPLAY_MONITOR_HEIGHT (60)
+#define DISPLAY_MONITOR_MAX_WIDTH (248)
+#define DISPLAY_MONITOR_STRIP_HEIGHT (27)
+#define DISPLAY_MONITOR_FOOTER_HEIGHT (21)
+#define DISPLAY_MONITOR_HEIGHT (113)
 #define DISPLAY_MONITOR_TEXT_INSETS (38)
 
 #define DISPLAY_MONITOR_HALF_HEIGHT (DISPLAY_MONITOR_HEIGHT / 2)
@@ -51,6 +54,7 @@ static void displayMonitorScrollUpOnMouseEnter(int btn, int keyCode);
 static void displayMonitorScrollDownOnMouseEnter(int btn, int keyCode);
 static void displayMonitorOnMouseExit(int btn, int keyCode);
 
+static void displayMonitorToggle(int, int);
 static void consoleFileInit();
 static void consoleFileReset();
 static void consoleFileExit();
@@ -60,6 +64,10 @@ static void consoleFileFlush();
 // 0x51850C
 static bool gDisplayMonitorInitialized = false;
 static int gDisplayMonitorWindow = -1;
+static int gDisplayMonitorStrip = -1;
+static int gDisplayMonitorOpen = -1;
+static int gDisplayMonitorClose = -1;
+static bool gDisplayMonitorExpanded = false;
 
 // The rectangle that display monitor occupies in the main interface window.
 //
@@ -114,6 +122,14 @@ int displayMonitorInit(int x, int availableWidth, int bottom)
         if (gDisplayMonitorWindow == -1) {
             return -1;
         }
+        gDisplayMonitorStrip = windowCreate(x, bottom - DISPLAY_MONITOR_STRIP_HEIGHT,
+            _intface_full_width, DISPLAY_MONITOR_STRIP_HEIGHT, _colorTable[0], WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
+        if (gDisplayMonitorStrip == -1) {
+            windowDestroy(gDisplayMonitorWindow);
+            gDisplayMonitorWindow = -1;
+            return -1;
+        }
+        gDisplayMonitorExpanded = false;
         gDisplayMonitorRect = {
             0,
             0,
@@ -125,7 +141,7 @@ int displayMonitorInit(int x, int availableWidth, int bottom)
         fontSetCurrent(DISPLAY_MONITOR_FONT);
 
         gDisplayMonitorLinesCapacity = DISPLAY_MONITOR_LINES_CAPACITY;
-        _max_disp = (DISPLAY_MONITOR_HEIGHT - 18) / std::max(1, fontGetLineHeight());
+        _max_disp = (DISPLAY_MONITOR_HEIGHT - DISPLAY_MONITOR_FOOTER_HEIGHT - 9) / std::max(1, fontGetLineHeight());
         _disp_start = 0;
         _disp_curr = 0;
         fontSetCurrent(oldFont);
@@ -133,14 +149,16 @@ int displayMonitorInit(int x, int availableWidth, int bottom)
         gDisplayMonitorBackgroundFrmData = (unsigned char*)internal_malloc(_intface_full_width * DISPLAY_MONITOR_HEIGHT);
         if (gDisplayMonitorBackgroundFrmData == nullptr) {
             windowDestroy(gDisplayMonitorWindow);
-            gDisplayMonitorWindow = -1;
+            windowDestroy(gDisplayMonitorStrip);
+            gDisplayMonitorWindow = gDisplayMonitorStrip = -1;
             return -1;
         }
 
         auto* background = windowGetBuffer(gDisplayMonitorWindow);
         if (background == nullptr) {
             windowDestroy(gDisplayMonitorWindow);
-            gDisplayMonitorWindow = -1;
+            windowDestroy(gDisplayMonitorStrip);
+            gDisplayMonitorWindow = gDisplayMonitorStrip = -1;
             internal_free(gDisplayMonitorBackgroundFrmData);
             gDisplayMonitorBackgroundFrmData = nullptr;
             return -1;
@@ -162,6 +180,21 @@ int displayMonitorInit(int x, int availableWidth, int bottom)
         }
         blitBufferToBuffer(background, _intface_full_width, DISPLAY_MONITOR_HEIGHT,
             _intface_full_width, gDisplayMonitorBackgroundFrmData, _intface_full_width);
+
+        gDisplayMonitorOpen = buttonCreate(gDisplayMonitorStrip, 0, 0, _intface_full_width,
+            DISPLAY_MONITOR_STRIP_HEIGHT, -1, -1, -1, -1, nullptr, nullptr, nullptr, 0);
+        gDisplayMonitorClose = buttonCreate(gDisplayMonitorWindow, 0, DISPLAY_MONITOR_HEIGHT - DISPLAY_MONITOR_FOOTER_HEIGHT,
+            _intface_full_width, DISPLAY_MONITOR_FOOTER_HEIGHT, -1, -1, -1, -1, nullptr, nullptr, nullptr, 0);
+        if (gDisplayMonitorOpen == -1 || gDisplayMonitorClose == -1) {
+            windowDestroy(gDisplayMonitorWindow);
+            windowDestroy(gDisplayMonitorStrip);
+            gDisplayMonitorWindow = gDisplayMonitorStrip = -1;
+            internal_free(gDisplayMonitorBackgroundFrmData);
+            gDisplayMonitorBackgroundFrmData = nullptr;
+            return -1;
+        }
+        buttonSetMouseCallbacks(gDisplayMonitorOpen, nullptr, nullptr, nullptr, displayMonitorToggle);
+        buttonSetMouseCallbacks(gDisplayMonitorClose, nullptr, nullptr, nullptr, displayMonitorToggle);
 
         gDisplayMonitorScrollUpButton = buttonCreate(gDisplayMonitorWindow,
             0,
@@ -188,7 +221,7 @@ int displayMonitorInit(int x, int availableWidth, int bottom)
             0,
             DISPLAY_MONITOR_HALF_HEIGHT,
             _intface_full_width,
-            DISPLAY_MONITOR_HEIGHT - DISPLAY_MONITOR_HALF_HEIGHT,
+            DISPLAY_MONITOR_HEIGHT - DISPLAY_MONITOR_HALF_HEIGHT - DISPLAY_MONITOR_FOOTER_HEIGHT,
             -1,
             -1,
             -1,
@@ -243,6 +276,8 @@ void displayMonitorExit()
             windowDestroy(gDisplayMonitorWindow);
             gDisplayMonitorWindow = -1;
         }
+        windowDestroy(gDisplayMonitorStrip);
+        gDisplayMonitorStrip = gDisplayMonitorOpen = gDisplayMonitorClose = -1;
         gDisplayMonitorScrollUpButton = -1;
         gDisplayMonitorScrollDownButton = -1;
         gDisplayMonitorInitialized = false;
@@ -330,6 +365,23 @@ static void displayMonitorRefresh()
         return;
     }
 
+    const int stripWidth = _intface_full_width;
+    auto rgba = maine::hudControlFace(stripWidth, DISPLAY_MONITOR_STRIP_HEIGHT, 0);
+    std::string_view newest(gDisplayMonitorLines[(_disp_start + gDisplayMonitorLinesCapacity - 1) % gDisplayMonitorLinesCapacity]);
+    if (!newest.empty() && static_cast<unsigned char>(newest.front()) == 0x95) newest.remove_prefix(1);
+    std::string_view strip = newest.empty() ? std::string_view("...") : newest;
+    while (maine::hudTextWidth(strip) > 2 * stripWidth - 24) strip.remove_suffix(1);
+    maine::hudText(rgba, 2 * stripWidth, 2 * DISPLAY_MONITOR_STRIP_HEIGHT,
+        12, 10, strip, {182, 211, 146});
+    std::vector<::maine::hd_ui::Pixel> hd;
+    maine::hudCapture(rgba, stripWidth, DISPLAY_MONITOR_STRIP_HEIGHT, windowGetBuffer(gDisplayMonitorStrip), hd);
+    ::maine::hd_ui::put(gDisplayMonitorStrip, stripWidth, DISPLAY_MONITOR_STRIP_HEIGHT,
+        0, 0, stripWidth, DISPLAY_MONITOR_STRIP_HEIGHT, hd);
+    if (!gDisplayMonitorExpanded) {
+        windowRefresh(gDisplayMonitorStrip);
+        return;
+    }
+
     unsigned char* buf = windowGetBuffer(gDisplayMonitorWindow);
     if (buf == nullptr) {
         return;
@@ -354,6 +406,9 @@ static void displayMonitorRefresh()
             _intface_full_width, _colorTable[color]);
     }
 
+    const int footerY = DISPLAY_MONITOR_HEIGHT - DISPLAY_MONITOR_FOOTER_HEIGHT + 2;
+    fontDrawText(buf + footerY * _intface_full_width + 19, "Collapse",
+        _intface_full_width - DISPLAY_MONITOR_TEXT_INSETS, _intface_full_width, _colorTable[30102]);
     windowRefreshRect(gDisplayMonitorWindow, &gDisplayMonitorRect);
     fontSetCurrent(oldFont);
 }
@@ -398,6 +453,8 @@ static void displayMonitorOnMouseExit(int btn, int keyCode)
 void displayMonitorDisable()
 {
     if (gDisplayMonitorEnabled) {
+        buttonDisable(gDisplayMonitorOpen);
+        buttonDisable(gDisplayMonitorClose);
         buttonDisable(gDisplayMonitorScrollDownButton);
         buttonDisable(gDisplayMonitorScrollUpButton);
         gDisplayMonitorEnabled = false;
@@ -408,6 +465,8 @@ void displayMonitorDisable()
 void displayMonitorEnable()
 {
     if (!gDisplayMonitorEnabled) {
+        buttonEnable(gDisplayMonitorOpen);
+        buttonEnable(gDisplayMonitorClose);
         buttonEnable(gDisplayMonitorScrollDownButton);
         buttonEnable(gDisplayMonitorScrollUpButton);
         gDisplayMonitorEnabled = true;
@@ -416,17 +475,25 @@ void displayMonitorEnable()
 
 void displayMonitorHide()
 {
-    if (gDisplayMonitorWindow != -1) {
+    if (gDisplayMonitorInitialized) {
         windowHide(gDisplayMonitorWindow);
+        windowHide(gDisplayMonitorStrip);
     }
 }
 
 void displayMonitorShow()
 {
-    if (gDisplayMonitorWindow != -1) {
-        windowShow(gDisplayMonitorWindow);
+    if (gDisplayMonitorInitialized) {
+        windowShow(gDisplayMonitorExpanded ? gDisplayMonitorWindow : gDisplayMonitorStrip);
         displayMonitorRefresh();
     }
+}
+
+static void displayMonitorToggle(int, int)
+{
+    displayMonitorHide();
+    gDisplayMonitorExpanded = !gDisplayMonitorExpanded;
+    displayMonitorShow();
 }
 
 static void consoleFileInit()

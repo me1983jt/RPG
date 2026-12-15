@@ -19,6 +19,7 @@
 #include "debug.h"
 #include "draw.h"
 #include "game.h"
+#include "scripts.h"
 #include "game_mouse.h"
 #include "game_sound.h"
 #include "graph_lib.h"
@@ -1188,6 +1189,17 @@ static void automapRenderInMapWindow(int window, int elevation, int flags, bool 
         }
         if (const char* district = mapGetName(mapGetCurrentMap(), elevation)) {
             windowDrawText(window, district, 144, controlsX, mapY + 74, rgb(24, 22, 16) | 0x2000000);
+        }
+    }
+
+    if ((flags & AUTOMAP_IN_GAME) != 0) {
+        int month, day, year;
+        gameTimeGetDate(&month, &day, &year);
+        char conditions[40];
+        snprintf(conditions, sizeof(conditions), "%02d/%02d/%d  %s", month, day, year, gameTimeGetTimeString());
+        windowDrawText(window, conditions, 144, controlsX, mapY + 89, rgb(29, 26, 20) | 0x2000000);
+        if (const char* pin = mainePinnedDestination()) {
+            windowDrawText(window, pin, 144, controlsX, mapY + 337, rgb(16, 28, 26) | 0x2000000);
         }
     }
 

@@ -69,22 +69,31 @@ inline std::vector<uint8_t> hudControlFace(int width, int height, int state, boo
         for (int x = 0; x < w; ++x) {
             auto* p = pixels.data() + (size_t(y) * w + x) * 4;
             const float d = distance(x + .5f, y + .5f);
-            const int shade = std::max(0, (h / 2 - y) * 31 / h);
-            const int shadow = distance(x + .5f, y - 3.5f) <= 0 ? 7 : 0;
+            const int falloff = std::max(0, (h - y) * 31 / h);
+            const int grain = int((unsigned(x) * 73U ^ unsigned(y) * 179U
+                ^ ((unsigned(x) * unsigned(y)) >> 2)) % 11U) - 5;
+            const float shadowDistance = distance(x - .5f, y - 4.5f);
+            const int shadow = int(std::clamp(1.0f - shadowDistance * .38f, 0.0f, 1.0f) * 12);
             p[0] = 23 - shadow;
             p[1] = 22 - shadow;
             p[2] = 18 - shadow;
             p[3] = 255;
             if (d >= .5f) continue;
-            const float bevel = std::clamp((d + 4.0f) / 4.0f, 0.0f, 1.0f);
-            const int press = state == 1 ? 10 : 0;
-            const HudColor face = state == 2 ? HudColor{42, 42, 38}
-                : accent ? HudColor{uint8_t(89 + shade - press), uint8_t(60 + shade - press), uint8_t(40 + shade - press)}
-                         : HudColor{uint8_t(49 + shade - press), uint8_t(52 + shade - press), uint8_t(43 + shade - press)};
-            const HudColor edge = y < h / 2 ? HudColor{154, 126, 87} : HudColor{77, 62, 47};
-            const HudColor rim = state == 2 ? HudColor{79, 76, 67} : edge;
+
+            const bool pressed = state == 1;
+            const int warmth = accent ? 21 : 0;
+            const int shade = falloff + grain - (pressed ? 12 : 0);
+            const int bevelLight = std::max(0, (h - y) * (pressed ? 65 : 132) / h);
+            const HudColor surface = state == 2 ? HudColor{44, 41, 35} : HudColor{
+                uint8_t(42 + shade + warmth), uint8_t(37 + shade + warmth / 2), uint8_t(30 + shade)};
+            const HudColor metal = state == 2 ? HudColor{78, 71, 58} : HudColor{
+                uint8_t(90 + bevelLight + grain), uint8_t(66 + bevelLight * 3 / 4 + grain),
+                uint8_t(43 + bevelLight / 2 + grain)};
+            const float bevel = std::clamp((d + 6.0f) / 4.0f, 0.0f, 1.0f);
+            const int lip = d > -2.0f ? 22 : (d < -5.0f && d > -7.0f ? 13 : 0);
             HudColor color{};
-            for (int k = 0; k < 3; ++k) color[k] = uint8_t(face[k] + (rim[k] - face[k]) * bevel);
+            for (int k = 0; k < 3; ++k)
+                color[k] = uint8_t(std::max(0, int(surface[k] + (metal[k] - surface[k]) * bevel) - lip));
             hudBlend(p, color, int(std::clamp(.5f - d, 0.0f, 1.0f) * 255));
         }
     }
