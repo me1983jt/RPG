@@ -167,7 +167,12 @@ inline int yorkSurface(int material, int texture, int x, int y, unsigned seed, s
  int result=0;
  for(int channel=0;channel<3;++channel){
   const int shift=10-5*channel;
-  const int detail=hardSurface ? (((texture>>shift)&31)-15)/(material==7?2:4) : (district.empty() || district == "y1vill" ? 0 : (yorkDrift(x,y,5,seed^0x891u)-128)/48);
+  // Village soil previously discarded all texture detail. Use continuous world-space
+  // pigment variation instead of repeating a tile-local noise pattern.
+  const int detail=hardSurface ? (((texture>>shift)&31)-15)/(material==7?2:4)
+      : district == "y1vill" ? (yorkDrift(x,y,13,seed^0x891u)-128)/32
+          + (yorkDrift(x,y,5,seed^0x391u)-128)/48
+      : district.empty() ? 0 : (yorkDrift(x,y,5,seed^0x891u)-128)/48;
   const int bed=soil[channel]+detail+grit;
   const int value=(bed*(256-snow)+(frost[channel]+grit/2)*snow+128)/256;
   result|=std::clamp(value,0,31)<<shift;
