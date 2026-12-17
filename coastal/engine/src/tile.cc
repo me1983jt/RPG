@@ -1835,8 +1835,8 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
                 // material on the nearest side within the outer fifth.
                 const int u = 32*py - 24*(px-48);
                 const int v = 48*py + 12*(px-48);
-                // u follows the gy axis; v follows gx. Match the neighbor order.
-                const std::array<int,4> edge{v,1536-v,u,1536-u};
+                // u increases by 1536 along gx; v increases by 1536 along gy.
+                const std::array<int,4> edge{u,1536-u,v,1536-v};
                 int side = -1;
                 int distance = 320;
                 for (int i = 0; i < 4; ++i) {
