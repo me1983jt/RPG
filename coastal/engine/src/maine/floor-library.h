@@ -143,7 +143,7 @@ inline int yorkDrift(int x, int y, int span, unsigned seed)
  const int bottom = terrainHash(a,b+1,seed)*(span-u) + terrainHash(a+1,b+1,seed)*u;
  return (top*(span-v)+bottom*v)/(span*span);
 }
-inline int yorkSurface(int material, int texture, int x, int y, unsigned seed)
+inline int yorkSurface(int material, int texture, int x, int y, unsigned seed, std::string_view district = {})
 {
  // Projected coordinates are shifted to stay positive over the whole map.
  const int drift = (yorkDrift(x,y,73,seed)*5 + yorkDrift(x,y,21,seed^0x511u)*2
@@ -152,15 +152,22 @@ inline int yorkSurface(int material, int texture, int x, int y, unsigned seed)
  const bool hardSurface = material == 4 || material == 5 || material == 7;
  const int snow = hardSurface ? std::clamp((drift-148)*3,0,145)
                               : std::clamp((drift-85)*6,0,256);
- const std::array<int,3> soil = material == 4 ? std::array<int,3>{10,10,10}
+ std::array<int,3> soil = material == 4 ? std::array<int,3>{10,10,10}
      : material == 5 ? std::array<int,3>{14,14,13}
      : material == 7 ? std::array<int,3>{15,12,9}
      : std::array<int,3>{14,14,11};
+ // District-specific ground pigments, with shared road geometry.
+ if (!hardSurface) {
+  if (district == "y2beach") soil = {19,17,13};
+  else if (district == "y3rtext") soil = {13,12,11};
+  else if (district == "y4cape") soil = {15,16,16};
+  else if (district == "y5out") soil = {12,13,8};
+ }
  const std::array<int,3> frost{24,25,26};
  int result=0;
  for(int channel=0;channel<3;++channel){
   const int shift=10-5*channel;
-  const int detail=hardSurface ? (((texture>>shift)&31)-15)/(material==7?2:4) : 0;
+  const int detail=hardSurface ? (((texture>>shift)&31)-15)/(material==7?2:4) : (district.empty() || district == "y1vill" ? 0 : (yorkDrift(x,y,5,seed^0x891u)-128)/48);
   const int bed=soil[channel]+detail+grit;
   const int value=(bed*(256-snow)+(frost[channel]+grit/2)*snow+128)/256;
   result|=std::clamp(value,0,31)<<shift;
