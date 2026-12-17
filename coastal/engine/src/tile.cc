@@ -1830,7 +1830,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
                 const int wx = 8192 - gx * 48 + gy * 32 + px;
                 const int wy = 8192 + gx * 12 + gy * 24 + py;
                 const int pattern = rgb[patternIndex][offset];
-                const int primary = yorkSurface(material, pattern, wx, wy, seed);
+                const int primary = yorkSurface(material, pattern, wx, wy, seed, yorkMap);
                 // Inverse of the square projection. Blend to the adjacent
                 // material on the nearest side within the outer fifth.
                 const int u = 32*py - 24*(px-48);
@@ -1846,7 +1846,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
                     }
                 }
                 const int blended = side < 0 ? primary : mixColor(primary,
-                    yorkSurface(neighbors[side], rgb[patternFor(neighbors[side])][offset], wx, wy, seed),
+                    yorkSurface(neighbors[side], rgb[patternFor(neighbors[side])][offset], wx, wy, seed, yorkMap),
                     (320-std::clamp(distance,0,320))*128/320);
                 yorkColors[offset] = yorkMap != "y1vill" ? blended : ::maine::coastal_streets::yorkFrontage(
                     blended, material, gx * 1536 + u, gy * 1536 + v, wx, wy, seed);
