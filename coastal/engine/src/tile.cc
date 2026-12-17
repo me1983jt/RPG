@@ -1796,7 +1796,10 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
         }
         const auto authored = ::maine::coastal_streets::apply(blend, mapName, elev, indoor, fid & 0xFFF, gx, gy, seed, squareTile);
         const bool cropBed = ::maine::coastal_streets::isCropBed(mapName, elev, indoor, tileArt, gx, gy);
-        yorkTerrain = !indoor && (mapName == "y1vill.map" || mapName == "y1vill")
+        const auto yorkMap = mapName.substr(0, mapName.find('.'));
+        const bool yorkDistrict = yorkMap == "y1vill" || yorkMap == "y2beach"
+            || yorkMap == "y3rtext" || yorkMap == "y4cape" || yorkMap == "y5out";
+        yorkTerrain = !indoor && yorkDistrict
             && (tileArt == 2289 || tileArt == 18) && authored.first >= 0 && authored.first < 600;
         if (yorkTerrain) {
             using namespace ::maine::floor_library;
@@ -1845,7 +1848,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
                 const int blended = side < 0 ? primary : mixColor(primary,
                     yorkSurface(neighbors[side], rgb[patternFor(neighbors[side])][offset], wx, wy, seed),
                     (320-std::clamp(distance,0,320))*128/320);
-                yorkColors[offset] = ::maine::coastal_streets::yorkFrontage(
+                yorkColors[offset] = yorkMap != "y1vill" ? blended : ::maine::coastal_streets::yorkFrontage(
                     blended, material, gx * 1536 + u, gy * 1536 + v, wx, wy, seed);
             }
         }
