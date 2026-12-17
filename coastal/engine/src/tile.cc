@@ -1817,7 +1817,10 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
                 surfaceAt(gx-1,gy), surfaceAt(gx+1,gy),
                 surfaceAt(gx,gy-1), surfaceAt(gx,gy+1),
             };
-            const int patternIndex = material == 7 ? variant(7, 0, 18) : authored.first;
+            const auto patternFor = [&](int surface) {
+                return variant(surface, 0, surface == 4 ? 18 : 2289);
+            };
+            const int patternIndex = patternFor(material);
             for (int offset = 0; offset < 2880; ++offset) {
                 const int px = offset % 80;
                 const int py = offset / 80;
@@ -1840,7 +1843,7 @@ static void tileRenderFloor(int fid, int x, int y, Rect* rect, int squareTile,
                     }
                 }
                 const int blended = side < 0 ? primary : mixColor(primary,
-                    yorkSurface(neighbors[side], pattern, wx, wy, seed),
+                    yorkSurface(neighbors[side], rgb[patternFor(neighbors[side])][offset], wx, wy, seed),
                     (320-std::clamp(distance,0,320))*128/320);
                 yorkColors[offset] = ::maine::coastal_streets::yorkFrontage(
                     blended, material, gx * 1536 + u, gy * 1536 + v, wx, wy, seed);
