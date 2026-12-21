@@ -131,22 +131,44 @@ export function combinedView(files: SetFile[], prefix: string, code: string): Fr
   const base = parts[0]!.frm!;
   const directions: FrmFrameData[][] = [[], [], [], [], [], []];
   const shiftX = [0, 0, 0, 0, 0, 0], shiftY = [0, 0, 0, 0, 0, 0];
-  for (const p of parts) { const d = Number(p.ext[2]); directions[d] = p.frm!.directions[0] ?? []; shiftX[d] = p.frm!.shiftX[0]!; shiftY[d] = p.frm!.shiftY[0]!; }
+  for (const part of parts) {
+    const d = Number(part.ext[2]);
+    const frm = part.frm!;
+    const x = frm.shiftX[d]!;
+    const y = frm.shiftY[d]!;
+    // Older Critter Press exports and some editors store the shift in slot 0.
+    const shiftSlot = x || y ? d : 0;
+    directions[d] = frm.directions[d]?.length ? frm.directions[d]! : frm.directions[0] ?? [];
+    shiftX[d] = frm.shiftX[shiftSlot]!;
+    shiftY[d] = frm.shiftY[shiftSlot]!;
+  }
   return { ...base, shiftX, shiftY, directions, dirOffsets: [], dataSize: 0 };
 }
 
 export function splitToFrx(f: SetFile): SetFile[] {
   if (!f.frm || f.ext !== "FRM") return [];
-  return [0, 1, 2, 3, 4, 5].map((d) => {
-    const bytes = encodeFrm({ ...f.frm!, shiftX: [f.frm!.shiftX[d]!, 0, 0, 0, 0, 0], shiftY: [f.frm!.shiftY[d]!, 0, 0, 0, 0, 0],
-      directions: [f.frm!.directions[d]!, [], [], [], [], []] }, true);
+  const frm = f.frm;
+  if (frm.directions.some((track) => track.length !== frm.framesPerDirection)) return [];
+  return frm.directions.map((track, d) => {
+    // All slots share the same frame data in a split file. Keep the origin
+    // available to editors that read slot 0 and CE when it reads rotation d.
+    const shiftX = Array<number>(6).fill(frm.shiftX[d]!);
+    const shiftY = Array<number>(6).fill(frm.shiftY[d]!);
+    const bytes = encodeFrm({ ...frm, shiftX, shiftY, directions: [track] }, true);
     return makeSetFile(`${f.prefix}${f.code}.FR${d}`, bytes)!;
   });
 }
 
 export function joinFrx(files: SetFile[], prefix: string, code: string): SetFile | null {
-  const v = combinedView(files.filter((f) => f.ext !== "FRM"), prefix, code);
-  if (!v || v.directions.some((d) => !d.length)) return null;
+  const parts = files.filter((f) => f.prefix === prefix && f.code === code && f.ext !== "FRM");
+  if (parts.length !== 6 || new Set(parts.map((f) => f.ext)).size !== 6) return null;
+  const v = combinedView(parts, prefix, code);
+  if (!v || v.directions.some((d) => d.length !== v.framesPerDirection)) return null;
+  for (const part of parts) {
+    const frm = part.frm;
+    if (!frm || frm.version !== v.version || frm.fps !== v.fps ||
+        frm.actionFrame !== v.actionFrame || frm.framesPerDirection !== v.framesPerDirection) return null;
+  }
   return makeSetFile(`${prefix}${code}.FRM`, encodeFrm(v));
 }
 
