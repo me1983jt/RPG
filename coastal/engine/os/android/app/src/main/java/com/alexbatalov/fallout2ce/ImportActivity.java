@@ -38,7 +38,7 @@ public class ImportActivity extends Activity {
                 showError("Existing Maine data could not be validated: " + e.getMessage() + " Back up the data before replacing it.", false);
             } else if (!pickerOpen) {
                 new AlertDialog.Builder(this).setTitle("Import Maine game data")
-                    .setMessage("Select the extracted folder containing your original Fallout 2 DAT files, the Maine patch001.dat and ddraw.ini. This creates a separate game folder.")
+                    .setMessage("Select the extracted folder containing your original Fallout 2 DAT files, the Maine patch001.dat and ddraw.ini. Include patch000.dat or the verified consolidated patch002.dat. This creates a separate game folder.")
                     .setPositiveButton("Choose folder", (d, w) -> chooseFolder())
                     .setNegativeButton("Exit", (d, w) -> finish()).setCancelable(false).show();
             }
@@ -189,6 +189,9 @@ public class ImportActivity extends Activity {
                 for (DocumentFile file : tree.listFiles()) {
                     if (!file.isFile() || file.getName() == null) continue;
                     String name = file.getName().toLowerCase(Locale.ROOT);
+                    if (MaineData.ENV_PACK.equals(name) && inputs.put(name, file) != null) {
+                        throw new IOException("Duplicate input: " + name);
+                    }
                     for (String optional : MaineData.OPTIONAL_ARCHIVES) if (optional.equals(name)) {
                         if (inputs.put(name, file) != null) throw new IOException("Duplicate input: " + name);
                     }
@@ -203,6 +206,7 @@ public class ImportActivity extends Activity {
                 for (String optional : MaineData.OPTIONAL_ARCHIVES) {
                     if (inputs.containsKey(optional)) copyNames.add(optional);
                 }
+                if (inputs.containsKey(MaineData.ENV_PACK)) copyNames.add(MaineData.ENV_PACK);
                 for (String name : copyNames) {
                     try (InputStream in = getContentResolver().openInputStream(inputs.get(name).getUri());
                          FileOutputStream out = new FileOutputStream(new File(stage, name))) {
@@ -221,6 +225,7 @@ public class ImportActivity extends Activity {
                 if (stage != null && stage.exists()) {
                     for (String name : MaineData.FILES) new File(stage, name).delete();
                     for (String name : MaineData.OPTIONAL_ARCHIVES) new File(stage, name).delete();
+                    new File(stage, MaineData.ENV_PACK).delete();
                     stage.delete();
                 }
             }

@@ -14,8 +14,9 @@ final class MaineData {
     static final String HD_PACK = "maine-hd.pack";
     static final long MAX_ART_PACK = 32L * 1024 * 1024;
     static final String DIRECTORY = "maine-game";
-    static final String[] OPTIONAL_ARCHIVES = {"f2_res.dat", "maine-indexes.dat", "maine-york-prototypes.dat"};
-    static final String[] FILES = {"master.dat", "critter.dat", "patch000.dat", "patch001.dat", "ddraw.ini"};
+    static final String[] OPTIONAL_ARCHIVES = {"patch000.dat", "patch002.dat", "f2_res.dat", "maine-indexes.dat", "maine-york-prototypes.dat"};
+    static final String[] FILES = {"master.dat", "critter.dat", "patch001.dat", "ddraw.ini"};
+    static final String CONSOLIDATED_PATCH_SHA256 = "acb7fd1085dcd439fc68e0853307822bd48428623b214fc8e8ebcc6f11abb132";
     static final String COASTAL_PATCH_SHA256 = "a536169b5b564eb0b874f14bdb3161ee26975fb7871b370daf04614ca3201eed";
     static final String COASTAL_PREVIOUS_PATCH_SHA256 = "dbcdd42f673bdcf0bf2890fd9fcb69636fa01cc8709d47c827b8251b47343006";
     static final String COASTAL_HOUSES_PATCH_SHA256 = "d079eae0d5d6d6149e54539db88834831d8b1dd8a9c4895d47ae3b49140fd75b";
@@ -140,11 +141,20 @@ final class MaineData {
             File optional = new File(dir, name);
             if (optional.exists()) validateArchive(optional);
         }
+        File environment = new File(dir, ENV_PACK);
+        if (environment.exists()) validateEnvPack(environment);
         String patchHash = sha256(new File(dir, "patch001.dat"));
         if (!COASTAL_PATCH_SHA256.equals(patchHash)
                 && !COASTAL_PREVIOUS_PATCH_SHA256.equals(patchHash)
                 && !COASTAL_HOUSES_PATCH_SHA256.equals(patchHash)) {
             throw new IOException("patch001.dat must be from the Coastal tester or its approved closed-house update.");
+        }
+        if (!new File(dir, "patch000.dat").isFile()) {
+            File consolidated = new File(dir, "patch002.dat");
+            if (!COASTAL_PATCH_SHA256.equals(patchHash) || !consolidated.isFile()
+                    || !CONSOLIDATED_PATCH_SHA256.equals(sha256(consolidated))) {
+                throw new IOException("Include patch000.dat or the verified consolidated patch002.dat for Entrance Fit.");
+            }
         }
     }
     /** Publish an already validated new import as one directory; never overwrite existing saves. */

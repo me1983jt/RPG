@@ -1,5 +1,6 @@
 #pragma once
 #include "maine/hd-ui.h"
+#include "maine/hd-environment.h"
 #include "art.h"
 #include "window_manager.h"
 #include <fstream>
@@ -13,9 +14,20 @@ inline void region(int owner, const fallout::FrmImage& image, int x,int y,int sx
  std::string name(path); auto pos=name.find_last_of("/\\"); if(pos!=std::string::npos)name=name.substr(pos+1);
  for(char& c:name){if(c>='A'&&c<='Z')c+=32;if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'))return;}
  if(name.empty()||name.find("..")!=std::string::npos)return;
- std::ifstream f("maine-hd-ui/"+name+".rgba",std::ios::binary|std::ios::ate);
- size_t size=size_t(w)*h*16;if(!f||f.tellg()!=std::streamoff(size))return;
- std::vector<uint8_t> rgba(size);f.seekg(0);if(!f.read(reinterpret_cast<char*>(rgba.data()),size))return;
+ const size_t size = size_t(w) * h * 16;
+ std::vector<uint8_t> rgba;
+ std::ifstream f("maine-hd-ui/" + name + ".rgba", std::ios::binary | std::ios::ate);
+ if (f) {
+     if (f.tellg() != std::streamoff(size)) return;
+     rgba.resize(size);
+     f.seekg(0);
+     if (!f.read(reinterpret_cast<char*>(rgba.data()), size)) return;
+ } else {
+     if (FID_TYPE(image.getFid()) != fallout::OBJ_TYPE_INVENTORY) return;
+     const std::string key = "maine-hd-env/" + std::to_string(fallout::OBJ_TYPE_INVENTORY)
+         + "/" + name + ".0.0.rgba";
+     if (!maine::hd_environment::readPack(key, rgba, size)) return;
+ }
  std::vector<Pixel> pixels;if(!capture(rgba,w,h,image.getData(),w,pixels))return;
  for(size_t i=0;i<pixels.size();++i) if(transparent && image.getData()[i]==0) for(int j=0;j<4;++j)pixels[i].rgba[j*4+3]=0;
  std::vector<Pixel> clipped;if(!crop(pixels,w,h,sx,sy,cw,ch,clipped))return;
