@@ -13,11 +13,13 @@ final class MaineData {
     static final String ENV_PACK = "maine-env.pack";
     static final String HD_PACK = "maine-hd.pack";
     static final long MAX_ART_PACK = 32L * 1024 * 1024;
+    static final long MAX_ENV_PACK = 64L * 1024 * 1024;
     static final String DIRECTORY = "maine-game";
     static final String[] OPTIONAL_ARCHIVES = {"patch000.dat", "patch002.dat", "f2_res.dat", "maine-indexes.dat", "maine-york-prototypes.dat"};
     static final String[] FILES = {"master.dat", "critter.dat", "patch001.dat", "ddraw.ini"};
     static final String CONSOLIDATED_PATCH_SHA256 = "acb7fd1085dcd439fc68e0853307822bd48428623b214fc8e8ebcc6f11abb132";
     static final String COASTAL_PATCH_SHA256 = "a536169b5b564eb0b874f14bdb3161ee26975fb7871b370daf04614ca3201eed";
+    static final String COASTAL_DRESSED_PATCH_SHA256 = "5b478bef9ae59b3784274592f844c1e8b2b587a83768c544a57be2684608cd67";
     static final String COASTAL_PREVIOUS_PATCH_SHA256 = "dbcdd42f673bdcf0bf2890fd9fcb69636fa01cc8709d47c827b8251b47343006";
     static final String COASTAL_HOUSES_PATCH_SHA256 = "d079eae0d5d6d6149e54539db88834831d8b1dd8a9c4895d47ae3b49140fd75b";
     static final String PATCH_SHA256 = "d496b62ca994a119c2a7e0f2068e362eac91a1842bef3a430a33d780d88398d9";
@@ -99,7 +101,7 @@ final class MaineData {
     }
     static void validateEnvPack(File file) throws IOException {
         try(RandomAccessFile f=new RandomAccessFile(file,"r")) {
-            long end=f.length(); if(end<10||end>MAX_ART_PACK)throw new IOException("Invalid environment pack size");
+            long end=f.length(); if(end<10||end>MAX_ENV_PACK)throw new IOException("Invalid environment pack size");
             byte[] magic=new byte[6];f.readFully(magic);
             if(!java.util.Arrays.equals(magic,new byte[]{'M','E','N','V','1',0}))throw new IOException("Invalid environment pack magic");
             int count=f.readInt();if(count<1||count>8192)throw new IOException("Invalid environment count");
@@ -146,8 +148,17 @@ final class MaineData {
         String patchHash = sha256(new File(dir, "patch001.dat"));
         if (!COASTAL_PATCH_SHA256.equals(patchHash)
                 && !COASTAL_PREVIOUS_PATCH_SHA256.equals(patchHash)
-                && !COASTAL_HOUSES_PATCH_SHA256.equals(patchHash)) {
+                && !COASTAL_HOUSES_PATCH_SHA256.equals(patchHash)
+                && !COASTAL_DRESSED_PATCH_SHA256.equals(patchHash)) {
             throw new IOException("patch001.dat must be from the Coastal tester or its approved closed-house update.");
+        }
+        File additionalPatch = new File(dir, "patch002.dat");
+        if (COASTAL_DRESSED_PATCH_SHA256.equals(patchHash) && additionalPatch.isFile()) {
+            String additionalHash = sha256(additionalPatch);
+            if (CONSOLIDATED_PATCH_SHA256.equals(additionalHash)
+                    || "f525b80cead824c646690e3e3c4da094a832cb13bd4913ad892b5c0776621308".equals(additionalHash)) {
+                throw new IOException("Use a fresh data folder with the dressed map patch and your original patch000.dat. The Entrance Fit patch002.dat overrides its scenery list.");
+            }
         }
         if (!new File(dir, "patch000.dat").isFile()) {
             File consolidated = new File(dir, "patch002.dat");

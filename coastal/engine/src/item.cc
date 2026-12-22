@@ -18,6 +18,7 @@
 #include "light.h"
 #include "map.h"
 #include "memory.h"
+#include "maine/maine32-list.h"
 #include "message.h"
 #include "object.h"
 #include "party_member.h"
@@ -994,6 +995,10 @@ int itemGetInventoryFid(Object* item)
     Proto* proto;
     protoGetProto(item->pid, &proto);
 
+    const int pieArt = ::maine::maine32_list::blueberryPieArtIndex;
+    if (item->pid == 534 && proto->item.inventoryFid == 0x070000F7 && pieArt >= 0) {
+        return buildFid(OBJ_TYPE_INVENTORY, pieArt, 0, 0, 0);
+    }
     return proto->item.inventoryFid;
 }
 

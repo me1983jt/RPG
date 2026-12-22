@@ -17,6 +17,7 @@
 #include "maine/custom-art.h"
 #include "maine/original-scenery.h"
 #include "maine/maine-building-finish.h"
+#include "maine/maine32-list.h"
 #include "debug.h"
 #include "draw.h"
 #include "game.h"
@@ -167,6 +168,11 @@ int artInit()
             debugPrint("art_read_lst failed in art_init\n");
             cacheFree(&gArtCache);
             return -1;
+        }
+        if (objectType == OBJ_TYPE_SCENERY) {
+            ::maine::maine32_list::extendSceneryArt(gArtListDescriptions[objectType].fileNames, gArtListDescriptions[objectType].fileNamesLength);
+        } else if (objectType == OBJ_TYPE_INVENTORY) {
+            ::maine::maine32_list::extendInventoryArt(gArtListDescriptions[objectType].fileNames, gArtListDescriptions[objectType].fileNamesLength);
         }
     }
 

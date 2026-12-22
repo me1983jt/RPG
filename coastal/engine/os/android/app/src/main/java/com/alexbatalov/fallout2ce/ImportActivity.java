@@ -94,7 +94,7 @@ public class ImportActivity extends Activity {
                     if(in==null) throw new IOException("Cannot read artwork pack");
                     byte[] bytes=new byte[65536]; int n; long total=0;
                     while((n=in.read(bytes))!=-1) {
-                        total+=n; if(total>MaineData.MAX_ART_PACK) throw new IOException("Artwork pack is too large");
+                        total+=n; if(total>MaineData.MAX_ENV_PACK) throw new IOException("Artwork pack is too large");
                         out.write(bytes,0,n);
                     }
                     out.getFD().sync();

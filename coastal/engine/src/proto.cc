@@ -1,4 +1,5 @@
 #include "proto.h"
+#include "maine/maine32-list.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -236,6 +237,9 @@ int _proto_list_str(int pid, char* proto_path)
     fileClose(stream);
 
     if (!found) {
+        if (PID_TYPE(pid) == OBJ_TYPE_SCENERY && ::maine::maine32_list::sceneryProtoName(pid & 0xFFFFFF, proto_path, COMPAT_MAX_PATH)) {
+            return 0;
+        }
         return -1;
     }
 
@@ -1610,6 +1614,9 @@ static int _proto_header_load()
         }
 
         fileClose(stream);
+        if (index == OBJ_TYPE_SCENERY) {
+            ptr->max_entries_num += ::maine::maine32_list::extraSceneryProtos(ptr->max_entries_num);
+        }
     }
 
     return 0;

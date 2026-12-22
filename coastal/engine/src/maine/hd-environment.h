@@ -16,7 +16,7 @@ inline bool readPack(const std::string& key, std::vector<uint8_t>& bytes, size_t
  struct Record {std::streamoff offset; unsigned size;};
  static const auto index=[](){std::unordered_map<std::string,Record> result;
   std::ifstream f("maine-env.pack",std::ios::binary|std::ios::ate);if(!f)return result;
-  auto end=f.tellg();if(end<10||end>32*1024*1024)return result;f.seekg(0);
+  auto end=f.tellg();if(end<10||end>64*1024*1024)return result;f.seekg(0);
   unsigned char header[10];if(!f.read((char*)header,10)||memcmp(header,"MENV1\0",6))return result;
   unsigned count=hd_character::be(header+6,4);if(!count||count>8192)return result;
   std::string prev;
