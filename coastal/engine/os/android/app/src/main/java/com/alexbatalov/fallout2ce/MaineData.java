@@ -18,6 +18,7 @@ final class MaineData {
     static final String[] OPTIONAL_ARCHIVES = {"patch000.dat", "patch002.dat", "f2_res.dat", "maine-indexes.dat", "maine-york-prototypes.dat", "maine-civilian-test.dat"};
     static final String[] FILES = {"master.dat", "critter.dat", "patch001.dat", "ddraw.ini"};
     static final String CONSOLIDATED_PATCH_SHA256 = "acb7fd1085dcd439fc68e0853307822bd48428623b214fc8e8ebcc6f11abb132";
+    static final String DRESSED_CONSOLIDATED_PATCH_SHA256 = "02c07b0f0ac105531813a2f32a7679e08919b46a83e426cbca06e505923fc609";
     static final String COASTAL_PATCH_SHA256 = "a536169b5b564eb0b874f14bdb3161ee26975fb7871b370daf04614ca3201eed";
     static final String COASTAL_DRESSED_PATCH_SHA256 = "5b478bef9ae59b3784274592f844c1e8b2b587a83768c544a57be2684608cd67";
     static final String COASTAL_PREVIOUS_PATCH_SHA256 = "dbcdd42f673bdcf0bf2890fd9fcb69636fa01cc8709d47c827b8251b47343006";
@@ -152,20 +153,22 @@ final class MaineData {
                 && !COASTAL_DRESSED_PATCH_SHA256.equals(patchHash)) {
             throw new IOException("patch001.dat must be from the Coastal tester or its approved closed-house update.");
         }
+        boolean dressed = COASTAL_DRESSED_PATCH_SHA256.equals(patchHash);
+        boolean hasStockPatch = new File(dir, "patch000.dat").isFile();
         File additionalPatch = new File(dir, "patch002.dat");
-        if (COASTAL_DRESSED_PATCH_SHA256.equals(patchHash) && additionalPatch.isFile()) {
-            String additionalHash = sha256(additionalPatch);
-            if (CONSOLIDATED_PATCH_SHA256.equals(additionalHash)
-                    || "f525b80cead824c646690e3e3c4da094a832cb13bd4913ad892b5c0776621308".equals(additionalHash)) {
-                throw new IOException("Use a fresh data folder with the dressed map patch and your original patch000.dat. The Entrance Fit patch002.dat overrides its scenery list.");
-            }
+        String additionalHash = additionalPatch.isFile() ? sha256(additionalPatch) : "";
+        if (dressed && (CONSOLIDATED_PATCH_SHA256.equals(additionalHash)
+                || "f525b80cead824c646690e3e3c4da094a832cb13bd4913ad892b5c0776621308".equals(additionalHash))) {
+            throw new IOException("The Entrance Fit patch002.dat overrides the dressed-town scenery list. Use the matching dressed-town patch002.dat or your original patch000.dat.");
         }
-        if (!new File(dir, "patch000.dat").isFile()) {
-            File consolidated = new File(dir, "patch002.dat");
-            if (!COASTAL_PATCH_SHA256.equals(patchHash) || !consolidated.isFile()
-                    || !CONSOLIDATED_PATCH_SHA256.equals(sha256(consolidated))) {
-                throw new IOException("Include patch000.dat or the verified consolidated patch002.dat for Entrance Fit.");
-            }
+        boolean dressedConsolidated = DRESSED_CONSOLIDATED_PATCH_SHA256.equals(additionalHash);
+        if (dressedConsolidated && !dressed) {
+            throw new IOException("This patch002.dat requires the dressed-town patch001.dat.");
+        }
+        boolean entranceFitConsolidated = COASTAL_PATCH_SHA256.equals(patchHash)
+                && CONSOLIDATED_PATCH_SHA256.equals(additionalHash);
+        if (!hasStockPatch && !dressedConsolidated && !entranceFitConsolidated) {
+            throw new IOException("Include patch000.dat or the verified consolidated patch002.dat for your patch001.dat.");
         }
     }
     /** Publish an already validated new import as one directory; never overwrite existing saves. */
