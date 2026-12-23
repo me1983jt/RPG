@@ -15,7 +15,7 @@ final class MaineData {
     static final long MAX_ART_PACK = 32L * 1024 * 1024;
     static final long MAX_ENV_PACK = 64L * 1024 * 1024;
     static final String DIRECTORY = "maine-game";
-    static final String[] OPTIONAL_ARCHIVES = {"patch000.dat", "patch002.dat", "f2_res.dat", "maine-indexes.dat", "maine-york-prototypes.dat"};
+    static final String[] OPTIONAL_ARCHIVES = {"patch000.dat", "patch002.dat", "f2_res.dat", "maine-indexes.dat", "maine-york-prototypes.dat", "maine-civilian-test.dat"};
     static final String[] FILES = {"master.dat", "critter.dat", "patch001.dat", "ddraw.ini"};
     static final String CONSOLIDATED_PATCH_SHA256 = "acb7fd1085dcd439fc68e0853307822bd48428623b214fc8e8ebcc6f11abb132";
     static final String COASTAL_PATCH_SHA256 = "a536169b5b564eb0b874f14bdb3161ee26975fb7871b370daf04614ca3201eed";

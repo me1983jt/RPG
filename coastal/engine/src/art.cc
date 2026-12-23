@@ -110,6 +110,9 @@ int _art_vault_guy_num = 0;
 // 0x5108A8
 int _art_vault_person_nums[DUDE_NATIVE_LOOK_COUNT][GENDER_COUNT];
 
+static int gMaineMaleStarterIndex = -1;
+static int gMaineMaleFallbackIndex = -1;
+
 // Index of "grid001.frm" in tiles.lst.
 //
 // 0x5108B8
@@ -173,6 +176,34 @@ int artInit()
             ::maine::maine32_list::extendSceneryArt(gArtListDescriptions[objectType].fileNames, gArtListDescriptions[objectType].fileNamesLength);
         } else if (objectType == OBJ_TYPE_INVENTORY) {
             ::maine::maine32_list::extendInventoryArt(gArtListDescriptions[objectType].fileNames, gArtListDescriptions[objectType].fileNamesLength);
+        }
+    }
+
+    // The optional test pack carries only original FRMs and an opt-in marker.
+    auto& critterList = gArtListDescriptions[OBJ_TYPE_CRITTER];
+    const int installedCritterCount = critterList.fileNamesLength;
+    gMaineMaleStarterIndex = -1;
+    gMaineMaleFallbackIndex = -1;
+    int testStarterIndex = -1;
+    int fileSize;
+    if (dbGetFileSize("art\\critters\\mf3dcv-start.test", &fileSize) == 0 && fileSize > 0
+        && dbGetFileSize("art\\critters\\mf3dcvaa.frm", &fileSize) == 0 && fileSize > 0
+        && dbGetFileSize("art\\critters\\mf3dcvab.frm", &fileSize) == 0 && fileSize > 0
+        && dbGetFileSize("art\\critters\\mf3dcvat.frm", &fileSize) == 0 && fileSize > 0) {
+        for (int index = 0; index < installedCritterCount; index++) {
+            if (compat_stricmp(critterList.fileNames + index * 13, "mf3dcv") == 0) {
+                testStarterIndex = index;
+                break;
+            }
+        }
+        if (testStarterIndex == -1 && installedCritterCount < 4096) {
+            if (char* names = static_cast<char*>(internal_realloc(critterList.fileNames, (installedCritterCount + 1) * 13))) {
+                critterList.fileNames = names;
+                memset(names + installedCritterCount * 13, 0, 13);
+                memcpy(names + installedCritterCount * 13, "mf3dcv", sizeof("mf3dcv"));
+                critterList.fileNamesLength++;
+                testStarterIndex = installedCritterCount;
+            }
         }
     }
 
@@ -248,7 +279,7 @@ int artInit()
         critterFileNames += 13;
     }
 
-    for (int critterIndex = 0; critterIndex < gArtListDescriptions[OBJ_TYPE_CRITTER].fileNamesLength; critterIndex++) {
+    for (int critterIndex = 0; critterIndex < installedCritterCount; critterIndex++) {
         if (!fileReadString(string, sizeof(string), stream)) {
             break;
         }
@@ -270,6 +301,17 @@ int artInit()
     }
 
     fileClose(stream);
+
+    if (testStarterIndex != -1) {
+        gMaineMaleStarterIndex = testStarterIndex;
+        gMaineMaleFallbackIndex = _art_vault_person_nums[DUDE_NATIVE_LOOK_JUMPSUIT][GENDER_MALE];
+        _anon_alias[testStarterIndex] = testStarterIndex;
+        gArtCritterFidShoudRunData[testStarterIndex] = 1;
+        _art_vault_person_nums[DUDE_NATIVE_LOOK_TRIBAL][GENDER_MALE] = testStarterIndex;
+        _art_vault_person_nums[DUDE_NATIVE_LOOK_JUMPSUIT][GENDER_MALE] = testStarterIndex;
+        _art_vault_guy_num = testStarterIndex;
+        debugPrint("Maine: using MF3DCV for the male starter sprite test.\n");
+    }
 
     char* tileFileNames = gArtListDescriptions[OBJ_TYPE_TILE].fileNames;
     for (int tileIndex = 0; tileIndex < gArtListDescriptions[OBJ_TYPE_TILE].fileNamesLength; tileIndex++) {
@@ -664,6 +706,23 @@ char* artBuildFilePath(int fid)
     if (type == 1) {
         if (_art_get_code(v4, v5, &v11, &v12) == -1) {
             return nullptr;
+        }
+        if (v3 == gMaineMaleStarterIndex) {
+            // Critter Press provides combined files with all six facings.
+            snprintf(_art_name, sizeof(_art_name), "%sart\\critters\\mf3dcv%c%c.frm",
+                _cd_path_base, v11, v12);
+            int size;
+            if (dbGetFileSize(_art_name, &size) == 0 && size > 0) {
+                return _art_name;
+            }
+            if (gMaineMaleFallbackIndex >= 0 && gMaineMaleFallbackIndex != v3) {
+                const int fallback = (fid & ~0xFFF) | gMaineMaleFallbackIndex;
+                const int alias = artAliasFid(fallback);
+                const int fallbackIndex = (alias != -1 ? alias : fallback) & 0xFFF;
+                if (fallbackIndex < gArtListDescriptions[OBJ_TYPE_CRITTER].fileNamesLength) {
+                    v8 = fallbackIndex * 13;
+                }
+            }
         }
         if (v10) {
             snprintf(_art_name, sizeof(_art_name), "%s%s%s\\%s%c%c.fr%c", _cd_path_base, "art\\", gArtListDescriptions[1].name, gArtListDescriptions[1].fileNames + v8, v11, v12, v10 + 47);

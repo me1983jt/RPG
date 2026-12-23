@@ -1414,6 +1414,12 @@ static int gameDbInit()
         dbOpen("f2_res.dat", 0, nullptr, 1);
     }
 
+    if (compat_access("maine-civilian-test.dat", 0) == 0) {
+        if (dbOpen("maine-civilian-test.dat", 0, nullptr, 1) == -1) {
+            debugPrint("Maine: could not mount the optional civilian sprite test pack.\n");
+        }
+    }
+
     return 0;
 }
 
