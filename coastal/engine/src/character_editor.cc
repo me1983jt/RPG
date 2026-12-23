@@ -1,4 +1,3 @@
-#include "maine/hd-ui-art.h"
 #include "character_editor.h"
 
 #include <assert.h>
@@ -7,6 +6,8 @@
 #include <string.h>
 
 #include <algorithm>
+#include <array>
+#include <string>
 #include <vector>
 
 #include "art.h"
@@ -63,15 +64,6 @@ namespace fallout {
 #define TAG_SKILLS_BUTTON_X 347
 #define TAG_SKILLS_BUTTON_Y 26
 #define TAG_SKILLS_BUTTON_CODE 536
-
-#define PRINT_BTN_X 363
-#define PRINT_BTN_Y 454
-
-#define DONE_BTN_X 475
-#define DONE_BTN_Y 454
-
-#define CANCEL_BTN_X 571
-#define CANCEL_BTN_Y 454
 
 #define NAME_BTN_CODE 517
 #define AGE_BTN_CODE 519
@@ -303,59 +295,58 @@ static int customKarmaFolderGetFrmId();
 static void customTownReputationInit();
 static void customTownReputationFree();
 
-// 0x431C40
-static int gCharacterEditorFrmIds[EDITOR_GRAPHIC_COUNT] = {
-    170,
-    175,
-    176,
-    181,
-    182,
-    183,
-    184,
-    185,
-    186,
-    187,
-    188,
-    189,
-    190,
-    191,
-    192,
-    193,
-    194,
-    195,
-    196,
-    197,
-    198,
-    199,
-    200,
-    8,
-    9,
-    204,
-    205,
-    206,
-    207,
-    208,
-    209,
-    210,
-    211,
-    212,
-    213,
-    214,
-    122,
-    123,
-    124,
-    125,
-    219,
-    220,
-    221,
-    222,
-    178,
-    179,
-    180,
-    38,
-    215,
-    216,
-};
+static constexpr std::array<std::array<int, 2>, EDITOR_GRAPHIC_COUNT> kEditorGraphicSize{{
+    {336, 24}, // big_numbers
+    {81, 32}, // age_mask
+    {81, 32}, // age_off
+    {11, 14}, // down_arrow_off
+    {11, 14}, // down_arrow_on
+    {145, 35}, // name_mask
+    {145, 35}, // name_on
+    {145, 35}, // name_off
+    {318, 33}, // folder_mask
+    {80, 32}, // sex_mask
+    {80, 32}, // sex_off
+    {80, 32}, // sex_on
+    {43, 29}, // slider
+    {17, 12}, // slider_minus_off
+    {17, 12}, // slider_minus_on
+    {16, 12}, // slider_plus_off
+    {16, 12}, // slider_plus_on
+    {16, 12}, // slider_trans_minus_off
+    {16, 12}, // slider_trans_minus_on
+    {16, 12}, // slider_trans_plus_off
+    {16, 12}, // slider_trans_plus_on
+    {11, 14}, // up_arrow_off
+    {11, 14}, // up_arrow_on
+    {15, 16}, // little_red_button_up
+    {15, 16}, // lilttle_red_button_down
+    {81, 32}, // age_on
+    {124, 29}, // age_box
+    {308, 129}, // attribox
+    {327, 480}, // attribwn
+    {139, 72}, // charwin
+    {108, 24}, // done_box
+    {45, 42}, // female_off
+    {45, 42}, // female_on
+    {45, 43}, // male_off
+    {45, 43}, // male_on
+    {111, 20}, // name_box
+    {20, 18}, // left_arrow_up
+    {20, 18}, // left_arrow_down
+    {20, 18}, // right_arrow_up
+    {20, 18}, // right_arrow_down
+    {15, 33}, // bararrws
+    {164, 217}, // options_base
+    {137, 34}, // options_button_off
+    {137, 34}, // options_button_on
+    {318, 33}, // karma_folder_selected
+    {318, 33}, // kills_folder_selected
+    {318, 33}, // perks_folder_selected
+    {318, 33}, // karmafdr_placeolder
+    {17, 11}, // tag_skill_button_off
+    {17, 11}, // tag_skill_button_on
+}};
 
 // flags to preload fid
 //
@@ -776,8 +767,186 @@ static unsigned char gCharacterEditorHasFreePerk;
 // 0x570A2A
 static unsigned char gCharacterEditorIsSkillsFirstDraw;
 
-static FrmImage _editorBackgroundFrmImage;
-static FrmImage _editorFrmImages[EDITOR_GRAPHIC_COUNT];
+struct EditorArtwork {
+    int width = 0;
+    int height = 0;
+    std::vector<unsigned char> pixels;
+
+    void allocate(int w, int h)
+    {
+        width = w;
+        height = h;
+        pixels.assign(static_cast<size_t>(w) * h, 0);
+    }
+
+    void unlock() { pixels.clear(); }
+    int getWidth() const { return width; }
+    int getHeight() const { return height; }
+    unsigned char* getData() { return pixels.data(); }
+};
+
+static EditorArtwork _editorBackgroundFrmImage;
+static EditorArtwork _editorFrmImages[EDITOR_GRAPHIC_COUNT];
+static std::array<std::array<EditorArtwork, 2>, 3> gEditorFooterButtons;
+
+static unsigned char editorColor(int r, int g, int b)
+{
+    return _colorTable[(r << 10) | (g << 5) | b];
+}
+
+static ::maine::material_ui::Colors editorColors()
+{
+    return {
+        editorColor(3, 2, 2), editorColor(9, 7, 5), editorColor(14, 11, 7),
+        editorColor(6, 5, 4), editorColor(13, 7, 4), editorColor(18, 12, 7),
+        editorColor(9, 6, 4), editorColor(11, 7, 5), editorColor(6, 4, 3),
+        editorColor(23, 17, 10),
+    };
+}
+
+static void editorFace(EditorArtwork& art, ::maine::material_ui::Rect rect, bool pressed = false, bool selected = false)
+{
+    ::maine::material_ui::texture(art.getData(), art.width, art.width, art.height,
+        rect, editorColors(), false, pressed, selected);
+}
+
+static void editorMark(EditorArtwork& art, int x, int y, int w, int h, unsigned char color)
+{
+    for (int row = std::max(0, y); row < std::min(y + h, art.height); ++row) {
+        auto* start = art.getData() + row * art.width;
+        std::fill(start + std::clamp(x, 0, art.width),
+            start + std::clamp(x + w, 0, art.width), color);
+    }
+}
+
+static void editorBuildGraphics()
+{
+    using ::maine::material_ui::Rect;
+    const auto cream = editorColor(30, 26, 18);
+    for (int id = 0; id < EDITOR_GRAPHIC_COUNT; ++id) {
+        auto& art = _editorFrmImages[id];
+        const auto [w, h] = kEditorGraphicSize[id];
+        art.allocate(w, h);
+        if (id == EDITOR_GRAPHIC_AGE_MASK || id == EDITOR_GRAPHIC_NAME_MASK
+            || id == EDITOR_GRAPHIC_SEX_MASK || id == EDITOR_GRAPHIC_FOLDER_MASK) {
+            std::fill(art.pixels.begin(), art.pixels.end(), 1);
+            continue;
+        }
+
+        if (id == EDITOR_GRAPHIC_BIG_NUMBERS) {
+            static constexpr unsigned digitSegments[]{0x3f, 0x06, 0x5b, 0x4f, 0x66,
+                0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0, 0x40};
+            static constexpr Rect segments[]{
+                {4, 3, 6, 2}, {10, 5, 2, 6}, {10, 13, 2, 6}, {4, 19, 6, 2},
+                {2, 13, 2, 6}, {2, 5, 2, 6}, {4, 11, 6, 2},
+            };
+            std::fill(art.pixels.begin(), art.pixels.end(), editorColor(4, 4, 3));
+            for (int bank = 0; bank < 2; ++bank) {
+                const auto ink = bank == 0 ? cream : editorColor(31, 14, 8);
+                for (int digit = 0; digit < 12; ++digit) {
+                    for (unsigned bit = 0; bit < std::size(segments); ++bit) {
+                        if (digitSegments[digit] & (1U << bit)) {
+                            const auto& r = segments[bit];
+                            editorMark(art, r.x + 14 * (bank * 12 + digit), r.y, r.w, r.h, ink);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
+        if (id >= EDITOR_GRAPHIC_KARMA_FOLDER_SELECTED && id <= EDITOR_GRAPHIC_KARMAFDR_PLACEOLDER) {
+            std::fill(art.pixels.begin(), art.pixels.end(), editorColor(5, 4, 3));
+            const int selected = id == EDITOR_GRAPHIC_PERKS_FOLDER_SELECTED ? 0
+                : id == EDITOR_GRAPHIC_KILLS_FOLDER_SELECTED ? 2 : 1;
+            for (int tab = 0; tab < 3; ++tab) {
+                editorFace(art, {12 + 98 * tab, 1, 98, h - 1}, false, tab == selected);
+            }
+            continue;
+        }
+
+        const bool pressed = id == EDITOR_GRAPHIC_NAME_ON || id == EDITOR_GRAPHIC_AGE_ON
+            || id == EDITOR_GRAPHIC_SEX_ON || id == EDITOR_GRAPHIC_OPTIONS_BUTTON_ON
+            || id == EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN || id == EDITOR_GRAPHIC_TAG_SKILL_BUTTON_ON
+            || id == EDITOR_GRAPHIC_FEMALE_ON || id == EDITOR_GRAPHIC_MALE_ON
+            || id == EDITOR_GRAPHIC_DOWN_ARROW_ON || id == EDITOR_GRAPHIC_UP_ARROW_ON
+            || id == EDITOR_GRAPHIC_LEFT_ARROW_DOWN || id == EDITOR_GRAPHIC_RIGHT_ARROW_DOWN
+            || (id >= EDITOR_GRAPHIC_SLIDER_MINUS_ON && id <= EDITOR_GRAPHIC_SLIDER_TRANS_PLUS_ON
+                && id % 2 == 0);
+        editorFace(art, {0, 0, w, h}, pressed);
+        if (id >= EDITOR_GRAPHIC_SLIDER_MINUS_OFF && id <= EDITOR_GRAPHIC_SLIDER_TRANS_PLUS_ON) {
+            editorMark(art, w / 2 - 3, h / 2, 7, 1, cream);
+            if (id == EDITOR_GRAPHIC_SLIDER_PLUS_OFF || id == EDITOR_GRAPHIC_SLIDER_PLUS_ON
+                || id == EDITOR_GRAPHIC_SLIDER_TRANS_PLUS_OFF || id == EDITOR_GRAPHIC_SLIDER_TRANS_PLUS_ON) {
+                editorMark(art, w / 2, h / 2 - 3, 1, 7, cream);
+            }
+        } else if (id == EDITOR_GRAPHIC_TAG_SKILL_BUTTON_ON || id == EDITOR_GRAPHIC_TAG_SKILL_BUTTON_OFF) {
+            const auto mark = pressed ? cream : editorColor(16, 13, 8);
+            editorMark(art, w / 2 - 2, h / 2 - 2, 5, 5, mark);
+        } else if (id == EDITOR_GRAPHIC_DOWN_ARROW_OFF || id == EDITOR_GRAPHIC_DOWN_ARROW_ON
+            || id == EDITOR_GRAPHIC_UP_ARROW_OFF || id == EDITOR_GRAPHIC_UP_ARROW_ON
+            || (id >= EDITOR_GRAPHIC_LEFT_ARROW_UP && id <= EDITOR_GRAPHIC_RIGHT_ARROW_DOWN)) {
+            for (int row = 0; row < 4; ++row) {
+                const int spread = 2 * row + 1;
+                if (id <= EDITOR_GRAPHIC_DOWN_ARROW_ON || id == EDITOR_GRAPHIC_UP_ARROW_OFF || id == EDITOR_GRAPHIC_UP_ARROW_ON) {
+                    const int y = h / 2 + (id <= EDITOR_GRAPHIC_DOWN_ARROW_ON ? 1 - row : row - 2);
+                    editorMark(art, w / 2 - row, y, spread, 1, cream);
+                } else {
+                    const int direction = id <= EDITOR_GRAPHIC_LEFT_ARROW_DOWN ? 1 : -1;
+                    editorMark(art, w / 2 + direction * (row - 2), h / 2 - row, 1, spread, cream);
+                }
+            }
+        }
+    }
+}
+
+static void editorBuildBackground()
+{
+    auto& background = _editorBackgroundFrmImage;
+    background.allocate(EDITOR_WINDOW_WIDTH, EDITOR_WINDOW_HEIGHT);
+    ::maine::material_ui::texture(background.getData(), background.width, background.width, background.height,
+        {0, 0, background.width, background.height}, editorColors(), true);
+    editorFace(background, {7, 34, 167, 277});
+    editorFace(background, {181, 34, 155, 277});
+    editorFace(background, {343, 2, 289, 250});
+    editorFace(background, {338, 260, 292, 183});
+    editorFace(background, {10, 318, 323, 125});
+    editorFace(background, {10, 446, 620, 30});
+
+    static constexpr const char* labels[]{"STR", "PER", "END", "CHA", "INT", "AGI", "LCK"};
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(103);
+    for (int i = 0; i < 7; ++i) {
+        const int y = gCharacterEditorPrimaryStatY[i] + 8;
+        fontDrawText(background.getData() + y * background.width + 17,
+            labels[i], 38, background.width, editorColor(28, 23, 16));
+    }
+    fontSetCurrent(oldFont);
+}
+
+static void editorBuildFooterButton(int slot, int x, int eventCode, int labelId)
+{
+    constexpr int width = 92;
+    constexpr int height = 24;
+    auto* label = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, labelId);
+    auto& art = gEditorFooterButtons[slot];
+    for (int state = 0; state < 2; ++state) {
+        auto& face = art[state];
+        face.allocate(width, height);
+        editorFace(face, {0, 0, width, height}, state != 0, eventCode == 500);
+        if (label != nullptr) {
+            const int textX = std::max(3, (width - fontGetStringWidth(label)) / 2);
+            const int textY = std::max(0, (height - fontGetLineHeight()) / 2);
+            fontDrawText(face.getData() + textY * width + textX, label,
+                width - textX - 3, width, editorColor(30, 26, 18));
+        }
+    }
+    const int button = buttonCreate(gCharacterEditorWindow, x, 449, width, height,
+        -1, -1, -1, eventCode, art[0].getData(), art[1].getData(), nullptr, 0);
+    if (button != -1) {
+        buttonSetCallbacks(button, _gsound_red_butt_press, _gsound_red_butt_release);
+    }
+}
 static std::array<unsigned char, PERK_WINDOW_WIDTH * PERK_WINDOW_HEIGHT> gPerkDialogBackdrop;
 
 struct CustomKarmaFolderDescription {
@@ -1684,7 +1853,6 @@ static int characterEditorWindowInit()
     int v1;
     int v3;
     char path[COMPAT_MAX_PATH];
-    int fid;
     char* str;
     int len;
     int btn;
@@ -1758,12 +1926,6 @@ static int characterEditorWindowInit()
         return -1;
     }
 
-    fid = buildFid(OBJ_TYPE_INTERFACE, (gCharacterEditorIsCreationMode ? 169 : 177), 0, 0, 0);
-    if (!_editorBackgroundFrmImage.lock(fid)) {
-        messageListFree(&gCharacterEditorMessageList);
-        return -1;
-    }
-
     if (karmaInit() == -1) {
         return -1;
     }
@@ -1780,33 +1942,8 @@ static int characterEditorWindowInit()
 
     soundContinueAll();
 
-    for (i = 0; i < EDITOR_GRAPHIC_COUNT; i++) {
-        fid = buildFid(OBJ_TYPE_INTERFACE, gCharacterEditorFrmIds[i], 0, 0, 0);
-        if (!_editorFrmImages[i].lock(fid)) {
-            break;
-        }
-    }
-
-    if (i != EDITOR_GRAPHIC_COUNT) {
-        while (--i >= 0) {
-            _editorFrmImages[i].unlock();
-        }
-        return -1;
-
-        _editorBackgroundFrmImage.unlock();
-
-        messageListFree(&gCharacterEditorMessageList);
-
-        if (gCharacterEditorIsoWasEnabled) {
-            isoEnable();
-        }
-
-        colorCycleEnable();
-        gameMouseSetCursor(MOUSE_CURSOR_ARROW);
-        return -1;
-    }
-
-    soundContinueAll();
+    editorBuildBackground();
+    editorBuildGraphics();
 
     for (i = 0; i < EDITOR_GRAPHIC_COUNT; i++) {
         if (gCharacterEditorFrmShouldCopy[i]) {
@@ -1875,7 +2012,6 @@ static int characterEditorWindowInit()
 
     gCharacterEditorWindowBuffer = windowGetBuffer(gCharacterEditorWindow);
     memcpy(gCharacterEditorWindowBuffer, _editorBackgroundFrmImage.getData(), 640 * 480);
-    ::maine::hd_ui::background(gCharacterEditorWindow, _editorBackgroundFrmImage);
 
     if (gCharacterEditorIsCreationMode) {
         fontSetCurrent(103);
@@ -1884,10 +2020,6 @@ static int characterEditorWindowInit()
         str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 116);
         fontDrawText(gCharacterEditorWindowBuffer + (286 * 640) + 14, str, 640, 640, _colorTable[18979]);
         characterEditorDrawBigNumber(126, 282, 0, gCharacterEditorRemainingCharacterPoints, 0, gCharacterEditorWindow);
-
-        // OPTIONS
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 101);
-        fontDrawText(gCharacterEditorWindowBuffer + (454 * 640) + 363, str, 640, 640, _colorTable[18979]);
 
         // OPTIONAL TRAITS
         str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 139);
@@ -1981,23 +2113,11 @@ static int characterEditorWindowInit()
 
         fontSetCurrent(103);
 
-        // PRINT
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 103);
-        fontDrawText(gCharacterEditorWindowBuffer + (EDITOR_WINDOW_WIDTH * PRINT_BTN_Y) + PRINT_BTN_X, str, EDITOR_WINDOW_WIDTH, EDITOR_WINDOW_WIDTH, _colorTable[18979]);
-
         characterEditorDrawPcStats();
         characterEditorFolderViewInit();
     }
 
     fontSetCurrent(103);
-
-    // CANCEL
-    str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 102);
-    fontDrawText(gCharacterEditorWindowBuffer + (EDITOR_WINDOW_WIDTH * CANCEL_BTN_Y) + CANCEL_BTN_X, str, EDITOR_WINDOW_WIDTH, EDITOR_WINDOW_WIDTH, _colorTable[18979]);
-
-    // DONE
-    str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 100);
-    fontDrawText(gCharacterEditorWindowBuffer + (EDITOR_WINDOW_WIDTH * DONE_BTN_Y) + DONE_BTN_X, str, EDITOR_WINDOW_WIDTH, EDITOR_WINDOW_WIDTH, _colorTable[18979]);
 
     characterEditorDrawPrimaryStat(RENDER_ALL_STATS, 0, 0);
     characterEditorDrawDerivedStats();
@@ -2246,59 +2366,10 @@ static int characterEditorWindowInit()
     characterEditorRegisterInfoAreas();
     soundContinueAll();
 
-    btn = buttonCreate(
-        gCharacterEditorWindow,
-        343,
-        454,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        501,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    btn = buttonCreate(
-        gCharacterEditorWindow,
-        552,
-        454,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getWidth(),
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getHeight(),
-        -1,
-        -1,
-        -1,
-        502,
-        _editorFrmImages[EDITOR_GRAPHIC_LITTLE_RED_BUTTON_UP].getData(),
-        _editorFrmImages[EDITOR_GRAPHIC_LILTTLE_RED_BUTTON_DOWN].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
-
-    btn = buttonCreate(
-        gCharacterEditorWindow,
-        455,
-        454,
-        _editorFrmImages[23].getWidth(),
-        _editorFrmImages[23].getHeight(),
-        -1,
-        -1,
-        -1,
-        500,
-        _editorFrmImages[23].getData(),
-        _editorFrmImages[24].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT);
-    if (btn != -1) {
-        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-    }
+    fontSetCurrent(103);
+    editorBuildFooterButton(0, 320, 501, gCharacterEditorIsCreationMode ? 101 : 103);
+    editorBuildFooterButton(1, 423, 500, 100);
+    editorBuildFooterButton(2, 526, 502, 102);
 
     windowRefresh(gCharacterEditorWindow);
     indicatorBarHide();
