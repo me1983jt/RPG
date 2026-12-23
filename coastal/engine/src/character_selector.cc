@@ -58,17 +58,9 @@ namespace fallout {
 #define CS_WINDOW_SECONDARY_STAT_MID_X (379)
 #define CS_WINDOW_BIO_X (438)
 
-typedef enum PremadeCharacter {
-    PREMADE_CHARACTER_NARG,
-    PREMADE_CHARACTER_CHITSA,
-    PREMADE_CHARACTER_MINGUN,
-    PREMADE_CHARACTER_COUNT,
-} PremadeCharacter;
-
 typedef struct PremadeCharacterDescription {
     char fileName[20];
     int face;
-    char field_18[20];
 } PremadeCharacterDescription;
 
 static bool characterSelectorWindowInit();
@@ -82,17 +74,10 @@ static bool characterSelectorWindowFatalError(bool result);
 static void premadeCharactersLocalizePath(char* path);
 
 // 0x51C84C
-static int gCurrentPremadeCharacter = PREMADE_CHARACTER_NARG;
-
-// 0x51C850
-static PremadeCharacterDescription gPremadeCharacterDescriptions[PREMADE_CHARACTER_COUNT] = {
-    { "premade\\combat", 201, "VID 208-197-88-125" },
-    { "premade\\stealth", 202, "VID 208-206-49-229" },
-    { "premade\\diplomat", 203, "VID 208-206-49-227" },
-};
+static int gCurrentPremadeCharacter = 0;
 
 // 0x51C8D4
-static int gPremadeCharacterCount = PREMADE_CHARACTER_COUNT;
+static int gPremadeCharacterCount;
 
 // 0x51C7F8
 static int gCharacterSelectorWindow = -1;
@@ -142,8 +127,9 @@ static const MainePreset& currentMainePreset()
 
 static bool useMainePreset()
 {
-    if (_proto_dude_init("premade\\player.gcd") == -1) return false;
-    _ResetPlayer();
+    if (_proto_dude_init(nullptr) == -1) return false;
+    if (critterSetBaseStat(gDude, STAT_GENDER, GENDER_MALE) == -1) return false;
+    if (_proto_dude_update_gender() == -1) return false;
     const auto& preset = currentMainePreset();
     for (int index = 0; index < PRIMARY_STAT_COUNT; ++index) {
         if (critterSetBaseStat(gDude, index, preset.stats[index]) == -1) return false;
@@ -328,7 +314,7 @@ static bool characterSelectorWindowInit()
         if (*action.button == -1) return characterSelectorWindowFatalError(false);
     }
 
-    gCurrentPremadeCharacter = PREMADE_CHARACTER_NARG;
+    gCurrentPremadeCharacter = 0;
 
     windowRefresh(gCharacterSelectorWindow);
 
@@ -394,11 +380,13 @@ static void characterSelectorWindowFree()
 // 0x4A7D58
 static bool characterSelectorWindowRefresh()
 {
-    char path[COMPAT_MAX_PATH];
-    snprintf(path, sizeof(path), "%s.gcd", gCustomPremadeCharacterDescriptions[gCurrentPremadeCharacter].fileName);
-    premadeCharactersLocalizePath(path);
-
-    gUsingMainePreset = _proto_dude_init(path) == -1;
+    gUsingMainePreset = gCustomPremadeCharacterDescriptions.empty();
+    if (!gUsingMainePreset) {
+        char path[COMPAT_MAX_PATH];
+        snprintf(path, sizeof(path), "%s.gcd", gCustomPremadeCharacterDescriptions[gCurrentPremadeCharacter].fileName);
+        premadeCharactersLocalizePath(path);
+        gUsingMainePreset = _proto_dude_init(path) == -1;
+    }
     if (gUsingMainePreset && !useMainePreset()) {
         return false;
     }
@@ -805,21 +793,12 @@ void premadeCharactersInit()
 
             faceFidsString = pch + 1;
 
-            gCustomPremadeCharacterDescriptions[index].field_18[0] = '\0';
         }
     }
 
-    if (gCustomPremadeCharacterDescriptions.empty()) {
-        gCustomPremadeCharacterDescriptions.resize(PREMADE_CHARACTER_COUNT);
-
-        for (int index = 0; index < PREMADE_CHARACTER_COUNT; index++) {
-            strcpy(gCustomPremadeCharacterDescriptions[index].fileName, gPremadeCharacterDescriptions[index].fileName);
-            gCustomPremadeCharacterDescriptions[index].face = gPremadeCharacterDescriptions[index].face;
-            strcpy(gCustomPremadeCharacterDescriptions[index].field_18, gPremadeCharacterDescriptions[index].field_18);
-        }
-    }
-
-    gPremadeCharacterCount = gCustomPremadeCharacterDescriptions.size();
+    gPremadeCharacterCount = gCustomPremadeCharacterDescriptions.empty()
+        ? std::size(mainePresets)
+        : gCustomPremadeCharacterDescriptions.size();
 }
 
 void premadeCharactersExit()

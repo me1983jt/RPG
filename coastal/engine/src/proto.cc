@@ -918,8 +918,8 @@ int _proto_dude_init(const char* path)
     gDude->data.critter.combat.team = 0;
     _ResetPlayer();
 
-    const bool loadedCharacter = gcdLoad(path) == 0;
-    const bool useDefault = !loadedCharacter && compat_stricmp(path, "premade\\player.gcd") == 0;
+    const bool loadedCharacter = path != nullptr && gcdLoad(path) == 0;
+    const bool useDefault = !loadedCharacter && (path == nullptr || compat_stricmp(path, "premade\\player.gcd") == 0);
     if (useDefault) {
         _ResetPlayer();
         debugPrint("Maine: using built-in default player setup.\n");
