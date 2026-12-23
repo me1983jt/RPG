@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "actions.h"
 #include "animation.h"
@@ -637,7 +638,11 @@ void inventoryOpen()
     reg_anim_clear(_inven_dude);
     inventoryRenderSummary();
     _display_inventory(_stack_offset[_curr_stack], -1, INVENTORY_WINDOW_TYPE_NORMAL);
+#ifdef __ANDROID__
+    inventorySetCursor(INVENTORY_WINDOW_CURSOR_ARROW);
+#else
     inventorySetCursor(INVENTORY_WINDOW_CURSOR_HAND);
+#endif
 
     for (;;) {
         sharedFpsLimiter.mark();
@@ -3334,11 +3339,16 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
 
     int itemType = itemGetType(item);
 
+    bool touchInventory = false;
+#ifdef __ANDROID__
+    touchInventory = inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL;
+#endif
+    int startX, startY;
+    mouseGetPositionInWindow(gInventoryWindow, &startX, &startY);
     int mouseState;
     do {
         sharedFpsLimiter.mark();
-
-        inputGetInput();
+        if (inputGetInput() == KEY_ESCAPE || _game_user_wants_to_quit) return;
 
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
             _display_body(-1, INVENTORY_WINDOW_TYPE_NORMAL);
@@ -3346,6 +3356,7 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
 
         mouseState = mouseGetEvent();
         if ((mouseState & MOUSE_EVENT_LEFT_BUTTON_UP) != 0) {
+            if (touchInventory) break;
             if (inventoryWindowType != INVENTORY_WINDOW_TYPE_NORMAL) {
                 _obj_look_at_func(_stack[0], item, gInventoryPrintItemDescriptionHandler);
             } else {
@@ -3355,9 +3366,19 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
             return;
         }
 
+        if (touchInventory && (mouseState & MOUSE_EVENT_LEFT_BUTTON_REPEAT) != 0) {
+            int x, y;
+            mouseGetPositionInWindow(gInventoryWindow, &x, &y);
+            if (std::abs(x - startX) > 8 || std::abs(y - startY) > 8) {
+                _inven_pickup(keyCode, _stack_offset[_curr_stack]);
+                inventorySetCursor(INVENTORY_WINDOW_CURSOR_ARROW);
+                return;
+            }
+        }
+
         renderPresent();
         sharedFpsLimiter.throttle();
-    } while ((mouseState & MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT) != MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT);
+    } while (touchInventory || (mouseState & MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT) != MOUSE_EVENT_LEFT_BUTTON_DOWN_REPEAT);
 
     int actionMenuItemsLength;
     const int* actionMenuItems;
@@ -3416,8 +3437,21 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
     }
     if (_game_user_wants_to_quit) return;
 
+    enum { equipAction = 100, unequipAction };
+    std::array<int, 5> actions;
+    int count = 0;
+    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL) {
+        if (itemSlot != nullptr) {
+            actions[count++] = unequipAction;
+        } else if (owner == _stack[0] && (itemType == ITEM_TYPE_WEAPON || itemType == ITEM_TYPE_ARMOR)) {
+            actions[count++] = equipAction;
+        }
+    }
+    std::copy_n(actionMenuItems, actionMenuItemsLength, actions.begin() + count);
+    count += actionMenuItemsLength;
+
     constexpr int width = 316;
-    const int height = 62 + actionMenuItemsLength * 48;
+    const int height = 62 + count * 48;
     const int menu = windowCreate((screenGetWidth() - width) / 2,
         (screenGetHeight() - height) / 2, width, height, 256, WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (menu == -1) return;
@@ -3432,21 +3466,33 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
     fontSetCurrent(oldFont);
 
     constexpr int firstEvent = 7600;
-    std::array<MaineMenuButtonArt, 4> faces;
-    for (int i = 0; i < actionMenuItemsLength; ++i) {
+    std::array<MaineMenuButtonArt, 5> faces;
+    for (int i = 0; i < count; ++i) {
         const char* label;
-        switch (actionMenuItems[i]) {
-        case GAME_MOUSE_ACTION_MENU_ITEM_LOOK: label = "Inspect"; break;
-        case GAME_MOUSE_ACTION_MENU_ITEM_USE: label = itemType == ITEM_TYPE_CONTAINER ? "Open" : "Use"; break;
-        case GAME_MOUSE_ACTION_MENU_ITEM_DROP: label = "Drop"; break;
-        case GAME_MOUSE_ACTION_MENU_ITEM_UNLOAD: label = "Unload"; break;
-        default: label = "Cancel"; break;
+        const char* icon;
+        switch (actions[i]) {
+        case equipAction: label = "Equip"; icon = "equipment"; break;
+        case unequipAction: label = "Unequip"; icon = "inventory"; break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_LOOK: label = "Inspect"; icon = "record"; break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_USE:
+            label = itemType == ITEM_TYPE_CONTAINER ? "Open" : "Use";
+            icon = "action";
+            break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_DROP: label = "Drop"; icon = "down"; break;
+        case GAME_MOUSE_ACTION_MENU_ITEM_UNLOAD: label = "Unload"; icon = "back"; break;
+        default: label = "Cancel"; icon = "close"; break;
         }
-        if (maineMenuButton(menu, {20, 48 + i * 48, width - 40, 42},
-                label, firstEvent + i, faces[i]) == -1) {
+        const int y = 48 + i * 48;
+        if (maineMenuButton(menu, {50, y, width - 70, 42}, label, firstEvent + i, faces[i]) == -1) {
             windowDestroy(menu);
             return;
         }
+        char path[80];
+        snprintf(path, sizeof(path), "maine/art/ui/icons/%s.rgba", icon);
+        constexpr int iconX = 21;
+        const int iconY = y + 9;
+        ::maine::true_color_ui::loadArtwork(menu, width, height, iconX, iconY, 24, 24,
+            pixels + iconY * width + iconX, width, path);
     }
     windowRefresh(menu);
     int actionMenuItem = GAME_MOUSE_ACTION_MENU_ITEM_CANCEL;
@@ -3454,8 +3500,8 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
         sharedFpsLimiter.mark();
         const int key = inputGetInput();
         if (key == KEY_ESCAPE) break;
-        if (key >= firstEvent && key < firstEvent + actionMenuItemsLength) {
-            actionMenuItem = actionMenuItems[key - firstEvent];
+        if (key >= firstEvent && key < firstEvent + count) {
+            actionMenuItem = actions[key - firstEvent];
             break;
         }
         renderPresent();
@@ -3468,12 +3514,46 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
     }
 
     switch (actionMenuItem) {
+    case equipAction: {
+        Object** destination = itemType == ITEM_TYPE_ARMOR ? &gInventoryArmor
+            : (interfaceGetCurrentHand() == HAND_LEFT ? &gInventoryLeftHandItem : &gInventoryRightHandItem);
+        if (itemRemove(owner, item, 1) != 0) break;
+        Object* previous = *destination;
+        const bool sharedHands = destination != &gInventoryArmor && previous == gInventoryLeftHandItem
+            && previous == gInventoryRightHandItem;
+        *destination = nullptr;
+        if (previous != nullptr && !sharedHands && itemAdd(owner, previous, 1) != 0) {
+            *destination = previous;
+            itemAdd(owner, item, 1);
+            break;
+        }
+        if (destination == &gInventoryArmor) _adjust_ac(_stack[0], previous, item);
+        *destination = item;
+        break;
+    }
+    case unequipAction: {
+        // The two hand slots can refer to the same object.
+        const bool bothHands = item == gInventoryLeftHandItem && item == gInventoryRightHandItem;
+        *itemSlot = nullptr;
+        Object** otherHand = itemSlot == &gInventoryLeftHandItem ? &gInventoryRightHandItem : &gInventoryLeftHandItem;
+        if (bothHands) *otherHand = nullptr;
+        if (itemAdd(owner, item, 1) != 0) {
+            *itemSlot = item;
+            if (bothHands) *otherHand = item;
+        } else if (itemSlot == &gInventoryArmor) {
+            _adjust_ac(_stack[0], item, nullptr);
+        }
+        break;
+    }
     case GAME_MOUSE_ACTION_MENU_ITEM_DROP:
         if (itemSlot != nullptr) {
+            if (itemAdd(owner, item, 1) != 0) break;
             if (itemSlot == &gInventoryArmor) {
                 _adjust_ac(_stack[0], item, nullptr);
+            } else if (gInventoryLeftHandItem == item && gInventoryRightHandItem == item) {
+                gInventoryLeftHandItem = nullptr;
+                gInventoryRightHandItem = nullptr;
             }
-            itemAdd(owner, item, 1);
             quantity = 1;
             *itemSlot = nullptr;
         }
@@ -3592,6 +3672,13 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
         break;
     default:
         break;
+    }
+
+    if (inventoryWindowType == INVENTORY_WINDOW_TYPE_NORMAL && actionMenuItem != GAME_MOUSE_ACTION_MENU_ITEM_LOOK) {
+        _stack_offset[_curr_stack] = std::min(_stack_offset[_curr_stack],
+            std::max(0, _pud->length - gInventorySlotsCount));
+        _inven_update_lighting(interfaceGetCurrentHand() == HAND_LEFT
+            ? gInventoryLeftHandItem : gInventoryRightHandItem);
     }
 
     inventorySetCursor(INVENTORY_WINDOW_CURSOR_ARROW);
