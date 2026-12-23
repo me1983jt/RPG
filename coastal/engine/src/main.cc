@@ -8,7 +8,7 @@
 
 #include "art.h"
 #include "autorun.h"
-#include "character_selector.h"
+#include "character_editor.h"
 #include "color.h"
 #include "credits.h"
 #include "cycle.h"
@@ -107,10 +107,20 @@ int falloutMain(int argc, char** argv)
                 gameMoviePlay(MOVIE_INTRO, GAME_MOVIE_STOP_MUSIC);
                 gameMoviePlay(MOVIE_CREDITS, 0);
                 break;
-            case MAIN_MENU_NEW_GAME:
+            case MAIN_MENU_NEW_GAME: {
                 mainMenuWindowHide(true);
                 mainMenuWindowFree();
-                if (characterSelectorOpen() == 2 && maineChooseOrigin()) {
+
+                int characterResult = -1;
+                if (_proto_dude_init(nullptr) == 0) {
+                    colorPaletteLoad("color.pal");
+                    paletteFadeTo(_cmap);
+                    mouseShowCursor();
+                    characterResult = characterEditorShow(true);
+                    mouseHideCursor();
+                }
+
+                if (characterResult == 0 && maineChooseOrigin()) {
                     // York playtest has no Arroyo elder intro.
                     randomSeedPrerandom(-1);
 
@@ -172,6 +182,7 @@ int falloutMain(int argc, char** argv)
                 mainMenuWindowInit();
 
                 break;
+            }
             case MAIN_MENU_LOAD_GAME:
                 if (1) {
                     int win = windowCreate(0, 0, screenGetWidth(), screenGetHeight(), _colorTable[0], WINDOW_MODAL | WINDOW_MOVE_ON_TOP);

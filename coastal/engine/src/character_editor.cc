@@ -1463,7 +1463,7 @@ int characterEditorShow(bool isCreationMode)
         }
     }
 
-    int rc = characterEditorShowFieldRecord(isCreationMode);
+    int rc = isCreationMode ? -1 : characterEditorShowFieldRecord(false);
     if (rc == -1 && !isCreationMode && gCharacterEditorHasFreePerk) {
         if (perkDialogShow() == 1) gCharacterEditorHasFreePerk = 0;
     }
