@@ -7,6 +7,9 @@
 #include "db.h"
 #include "memory_manager.h"
 #include "maine/fallback-font.h"
+#ifdef __ANDROID__
+#include "maine/ui-font.h"
+#endif
 
 // The maximum number of interface fonts.
 #define INTERFACE_FONT_MAX (16)
@@ -143,10 +146,44 @@ static int interfaceFontLoadFallback(InterfaceFontDescriptor& font)
     return 0;
 }
 
+#ifdef __ANDROID__
+static int interfaceFontLoadMaine(InterfaceFontDescriptor& font, const maine::UiFont& source)
+{
+    int size = 0;
+    for (int index = 0; index < 256; ++index) {
+        size += source.widths[index] * source.height;
+    }
+    auto* data = static_cast<unsigned char*>(internal_malloc_safe(size, __FILE__, __LINE__));
+    if (!data) return -1;
+
+    font.maxHeight = source.height;
+    font.letterSpacing = 0;
+    font.wordSpacing = source.widths[' '];
+    font.lineSpacing = 1;
+    font.data = data;
+    int offset = 0;
+    for (int index = 0; index < 256; ++index) {
+        const int width = source.widths[index];
+        font.glyphs[index] = {static_cast<short>(width), static_cast<short>(source.height), offset};
+        offset += width * source.height;
+    }
+    for (int index = 0; index < size; ++index) {
+        data[index] = source.coverage[index] - '0';
+    }
+    return 0;
+}
+#endif
+
 // 0x441D20
 static int interfaceFontLoad(int font_index)
 {
     InterfaceFontDescriptor* fontDescriptor = &(gInterfaceFontDescriptors[font_index]);
+#ifdef __ANDROID__
+    const auto& source = font_index == 1 ? maine::smallUiFont
+        : font_index == 3 ? maine::strongUiFont
+        : font_index == 4 ? maine::headingUiFont : maine::regularUiFont;
+    return interfaceFontLoadMaine(*fontDescriptor, source);
+#else
 
     char path[56];
     snprintf(path, sizeof(path), "font%d.aaf", font_index);
@@ -232,6 +269,7 @@ static int interfaceFontLoad(int font_index)
 
     fileClose(stream);
     return 0;
+#endif
 }
 
 // 0x442120

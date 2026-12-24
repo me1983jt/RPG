@@ -1745,32 +1745,23 @@ static int characterEditorShowCreationBoard()
         if (key == cancelEvent || key == KEY_ESCAPE) {
             result = 1;
         } else if (key == doneEvent || key == KEY_RETURN) {
-            char line1[128];
-            char line2[128];
-            const char* lines[] = {line2};
-            if (gCharacterEditorRemainingCharacterPoints != 0) {
+            const auto prompt = [](const char* title, const char* body, int flags = 0) {
+                const char* lines[] = {body};
                 soundPlayFile("iisxxxx1");
-                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 118));
-                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 119));
-                showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                return showDialogBox(title, lines, 1, 192, 126,
+                    _colorTable[32328], nullptr, _colorTable[32328], flags);
+            };
+            if (gCharacterEditorRemainingCharacterPoints != 0) {
+                prompt("Unspent attribute points", "Assign your remaining points before continuing.");
                 redraw = true;
             } else if (gCharacterEditorTaggedSkillCount > 0) {
-                soundPlayFile("iisxxxx1");
-                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 142));
-                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 143));
-                showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                prompt("Choose your tagged skills", "Tag the remaining skills before continuing.");
                 redraw = true;
             } else if (_is_supper_bonus()) {
-                soundPlayFile("iisxxxx1");
-                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 157));
-                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 158));
-                showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                prompt("Attribute limit exceeded", "Adjust your attributes before continuing.");
                 redraw = true;
             } else if (compat_stricmp(critterGetName(gDude), "None") == 0) {
-                soundPlayFile("iisxxxx1");
-                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 160));
-                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 161));
-                if (showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_YES_NO) == 0) {
+                if (prompt("No name entered", "Continue with the default name?", DIALOG_BOX_YES_NO) == 0) {
                     redraw = true;
                 } else {
                     result = 0;

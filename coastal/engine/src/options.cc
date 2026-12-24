@@ -36,12 +36,6 @@ static int optionsWindowInit();
 static int optionsWindowFree();
 static void _ShadeScreen(bool a1);
 
-// 0x6637E8
-static MessageList gPreferencesMessageList;
-
-// 0x663840
-static MessageListItem gPreferencesMessageListItem;
-
 // 0x6638FC
 static bool gOptionsWindowGameMouseObjectsWasVisible;
 
@@ -163,22 +157,11 @@ static int optionsWindowInit()
 {
     gOptionsWindowOldFont = fontGetCurrent();
 
-    if (!messageListInit(&gPreferencesMessageList)) {
-        return -1;
-    }
-
-    char path[COMPAT_MAX_PATH];
-    snprintf(path, sizeof(path), "%s%s", asc_5186C8, "options.msg");
-    if (!messageListLoad(&gPreferencesMessageList, path)) {
-        return -1;
-    }
-
     const int width = screenGetWidth();
     const int height = screenGetHeight();
     gOptionsWindow = windowCreate(0, 0, width, height, _colorTable[0],
         WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (gOptionsWindow == -1) {
-        messageListFree(&gPreferencesMessageList);
         return -1;
     }
 
@@ -206,8 +189,9 @@ static int optionsWindowInit()
             y + (i / 2) * (buttonHeight + gap), buttonWidth, buttonHeight},
             label, 500 + i, gOptionsButtons[i]);
     };
+    constexpr const char* actions[] = {"Save game", "Load game", "Preferences", "Quit", "Resume journey"};
     for (int i = 0; i < 5; ++i) {
-        add(i, getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, i));
+        add(i, actions[i]);
     }
     if (!isInCombat()) {
         add(5, "Maine Careers");
@@ -225,7 +209,6 @@ static int optionsWindowFree()
 {
     windowDestroy(gOptionsWindow);
     fontSetCurrent(gOptionsWindowOldFont);
-    messageListFree(&gPreferencesMessageList);
 
     if (gOptionsWindowGameMouseObjectsWasVisible) {
         gameMouseObjectsShow();
