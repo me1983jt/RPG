@@ -147,7 +147,7 @@ static int interfaceFontLoadFallback(InterfaceFontDescriptor& font)
 }
 
 #ifdef __ANDROID__
-static int interfaceFontLoadMaine(InterfaceFontDescriptor& font, const maine::UiFont& source)
+static int interfaceFontLoadMaine(InterfaceFontDescriptor& font, const ::maine::UiFont& source)
 {
     int size = 0;
     for (int index = 0; index < 256; ++index) {
@@ -179,9 +179,9 @@ static int interfaceFontLoad(int font_index)
 {
     InterfaceFontDescriptor* fontDescriptor = &(gInterfaceFontDescriptors[font_index]);
 #ifdef __ANDROID__
-    const auto& source = font_index == 1 ? maine::smallUiFont
-        : font_index == 3 ? maine::strongUiFont
-        : font_index == 4 ? maine::headingUiFont : maine::regularUiFont;
+    const auto& source = font_index == 1 ? ::maine::smallUiFont
+        : font_index == 3 ? ::maine::strongUiFont
+        : font_index == 4 ? ::maine::headingUiFont : ::maine::regularUiFont;
     return interfaceFontLoadMaine(*fontDescriptor, source);
 #else
 
