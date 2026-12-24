@@ -35,7 +35,7 @@ inline constexpr UiMessage preferencesMessages[] = {
     {120, "Restore defaults"}, {121, "Cancel"}, {122, "Apply speed to player"},
     {201, "On"}, {202, "Off"}, {203, "Easy"}, {204, "Normal"}, {205, "Hard"},
     {206, "Easy"}, {207, "Normal"}, {208, "Hard"}, {209, "Normal"},
-    {210, "Fast"}, {211, "Brief"}, {212, "Detailed"}, {213, "Target only"},
+    {210, "Fast"}, {211, "Detailed"}, {212, "Brief"}, {213, "Target only"},
     {214, "None"}, {215, "Low"}, {216, "High"}, {217, "Short"},
     {218, "Fast"}, {219, "Always run"}, {221, "Low"}, {222, "High"},
     {223, "Bright"},
