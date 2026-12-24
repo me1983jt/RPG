@@ -930,6 +930,8 @@ ArtFrame* artGetFrame(Art* art, int frame, int rotation)
 // 0x4198C8
 bool artExists(int fid)
 {
+    if (maine::actionFrame(fid).width != 0) return true;
+
     bool result = false;
 
     char* filePath = artBuildFilePath(fid);
@@ -940,7 +942,7 @@ bool artExists(int fid)
         }
     }
 
-    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr || fid == maine::yorkStoreDoorFid;
+    return result || maine::yorkReplacement(fid).pixels != nullptr || fid == maine::yorkStoreDoorFid;
 }
 
 // NOTE: Exactly the same implementation as `artExists`.
@@ -948,17 +950,7 @@ bool artExists(int fid)
 // 0x419930
 bool _art_fid_valid(int fid)
 {
-    bool result = false;
-
-    char* filePath = artBuildFilePath(fid);
-    if (filePath != nullptr) {
-        int fileSize;
-        if (dbGetFileSize(filePath, &fileSize) != -1) {
-            result = true;
-        }
-    }
-
-    return result || maine::actionFrame(fid).width != 0 || maine::yorkReplacement(fid).pixels != nullptr || fid == maine::yorkStoreDoorFid;
+    return artExists(fid);
 }
 
 // 0x419998
@@ -1004,6 +996,12 @@ int artAliasFid(int fid)
 // 0x419A78
 static int artCacheGetFileSizeImpl(int fid, int* sizePtr)
 {
+    const auto action = maine::actionFrame(fid);
+    if (action.width != 0) {
+        *sizePtr = maine::actionFrameSize(action);
+        return 0;
+    }
+
     int result = -1;
 
     char* artFilePath = artBuildFilePath(fid);
@@ -1050,18 +1048,21 @@ static int artCacheGetFileSizeImpl(int fid, int* sizePtr)
         }
     }
 
-    const auto fallback = maine::actionFrame(fid);
-    if (result == -1 && fallback.width != 0) {
-        *sizePtr = maine::actionFrameSize(fallback);
-        return 0;
-    }
-
     return result;
 }
 
 // 0x419B78
 static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
 {
+    const auto action = maine::actionFrame(fid);
+    if (action.width != 0) {
+        const int size = maine::actionFrameSize(action);
+        if (*sizePtr < size) return -1;
+        maine::writeActionArt(fid, action, data, _colorTable);
+        *sizePtr = size;
+        return 0;
+    }
+
     int result = -1;
 
     char* artFileName = artBuildFilePath(fid);
@@ -1182,13 +1183,6 @@ static int artCacheReadDataImpl(int fid, int* sizePtr, unsigned char* data)
             *sizePtr = maine::actionFrameSize(replacement.dimensions);
             return 0;
         }
-    }
-
-    const auto fallback = maine::actionFrame(fid);
-    if (result == -1 && fallback.width != 0 && *sizePtr >= maine::actionFrameSize(fallback)) {
-        maine::writeActionArt(fid, fallback, data, _colorTable);
-        *sizePtr = maine::actionFrameSize(fallback);
-        return 0;
     }
 
     return result;

@@ -1145,11 +1145,8 @@ void _gmouse_handle_event(int mouseX, int mouseY, int mouseState)
                         mouseGetPosition(&updatedMouseX, &updatedMouseY);
 
                         if (abs(updatedMouseY - newMouseY) > 10) {
-                            if (newMouseY >= updatedMouseY) {
-                                actionIndex -= 1;
-                            } else {
-                                actionIndex += 1;
-                            }
+                            actionIndex = std::clamp(actionIndex + (updatedMouseY < newMouseY ? -1 : 1),
+                                0, actionMenuItemsCount - 1);
 
                             if (gameMouseHighlightActionMenuItemAtIndex(actionIndex) == 0) {
                                 tileWindowRefreshRect(&cursorRect, gElevation);
@@ -1693,6 +1690,13 @@ int gameMouseRenderPrimaryAction(int x, int y, int menuItem, int width, int heig
     int menuItemFrmWidth = artGetWidth(menuItemFrm, 0, 0);
     int menuItemFrmHeight = artGetHeight(menuItemFrm, 0, 0);
 
+    if (menuItemFrmWidth + arrowFrmWidth > gGameMouseActionPickFrmWidth
+        || std::max(menuItemFrmHeight, arrowFrmHeight) > gGameMouseActionPickFrmHeight) {
+        artUnlock(arrowFrmHandle);
+        artUnlock(menuItemFrmHandle);
+        return -1;
+    }
+
     unsigned char* arrowFrmDest = gGameMouseActionPickFrmData;
     unsigned char* menuItemFrmDest = gGameMouseActionPickFrmData;
 
@@ -1704,7 +1708,7 @@ int gameMouseRenderPrimaryAction(int x, int y, int menuItem, int width, int heig
 
     int maxX = x + menuItemFrmWidth + arrowFrmWidth - 1;
     int maxY = y + menuItemFrmHeight - 1;
-    int shiftY = maxY - height + 2;
+    const int shiftY = std::clamp(maxY - height + 2, 0, gGameMouseActionPickFrmHeight - arrowFrmHeight);
 
     if (maxX < width) {
         menuItemFrmDest += arrowFrmWidth;
@@ -1804,6 +1808,13 @@ int gameMouseRenderActionMenuItems(int x, int y, const int* menuItems, int menuI
     int menuItemWidth = artGetWidth(menuItemFrms[0], 0, 0);
     int menuItemHeight = artGetHeight(menuItemFrms[0], 0, 0);
 
+    if (arrowWidth + menuItemWidth > gGameMouseActionMenuFrmWidth
+        || std::max(arrowHeight, menuItemHeight * menuItemsLength) > gGameMouseActionMenuFrmHeight) {
+        artUnlock(arrowFrmHandle);
+        for (int i = 0; i < menuItemsLength; ++i) artUnlock(menuItemFrmHandles[i]);
+        return -1;
+    }
+
     _gmouse_3d_menu_frame_hot_x = 0;
     _gmouse_3d_menu_frame_hot_y = 0;
 
@@ -1811,7 +1822,7 @@ int gameMouseRenderActionMenuItems(int x, int y, const int* menuItems, int menuI
     gGameMouseActionMenuFrm->yOffsets[0] = gGameMouseActionMenuFrmHeight - 1;
 
     int v60 = y + menuItemsLength * menuItemHeight - 1;
-    int v24 = v60 - height + 2;
+    const int v24 = std::clamp(v60 - height + 2, 0, gGameMouseActionMenuFrmHeight - arrowHeight);
     unsigned char* v22 = gGameMouseActionMenuFrmData;
     unsigned char* v58 = v22;
 
@@ -1913,7 +1924,7 @@ int gameMouseRenderAccuracy(const char* string, int color)
 
     fontDrawText(gGameMouseActionHitFrmData + gGameMouseActionHitFrmWidth + crosshairFrmWidth + 1,
         string,
-        gGameMouseActionHitFrmWidth - crosshairFrmWidth,
+        gGameMouseActionHitFrmWidth - crosshairFrmWidth - 1,
         gGameMouseActionHitFrmWidth,
         color);
 
@@ -1942,8 +1953,12 @@ int gameMouseRenderActionPoints(const char* string, int color)
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
 
-    int length = fontGetStringWidth(string);
-    fontDrawText(gGameMouseHexCursorFrmData + gGameMouseHexCursorFrmWidth * (gGameMouseHexCursorHeight - fontGetLineHeight()) / 2 + (gGameMouseHexCursorFrmWidth - length) / 2, string, gGameMouseHexCursorFrmWidth, gGameMouseHexCursorFrmWidth, color);
+    const int length = std::min(gGameMouseHexCursorFrmWidth, fontGetStringWidth(string));
+    if (fontGetLineHeight() > gGameMouseHexCursorHeight) {
+        fontSetCurrent(oldFont);
+        return -1;
+    }
+    fontDrawText(gGameMouseHexCursorFrmData + gGameMouseHexCursorFrmWidth * ((gGameMouseHexCursorHeight - fontGetLineHeight()) / 2) + (gGameMouseHexCursorFrmWidth - length) / 2, string, gGameMouseHexCursorFrmWidth, gGameMouseHexCursorFrmWidth, color);
 
     bufferOutline(gGameMouseHexCursorFrmData, gGameMouseHexCursorFrmWidth, gGameMouseHexCursorHeight, gGameMouseHexCursorFrmWidth, _colorTable[0]);
 

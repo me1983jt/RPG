@@ -44,7 +44,7 @@ inline ActionFrame actionFrame(int fid)
     };
     for (int row = 0; row < 10; ++row) {
         if (id == normalIds[row] || id == normalIds[row] - 1) {
-            return {40, 40, 0, 0, labels[row], id != normalIds[row]};
+            return {40, 26, 0, 0, labels[row], id != normalIds[row]};
         }
     }
     return {};
@@ -81,7 +81,10 @@ inline void paintActionFrame(int id, const ActionFrame& frame, unsigned char* pi
             const auto& glyph = fallbackGlyphs[ch];
             for (int y = 0; y < fallbackFontHeight; ++y) {
                 for (int x = 0; x < glyph.width; ++x) {
-                    if (glyph.rows[y] & (1u << x)) pixels[(top + y) * frame.width + left + x] = ink;
+                    const int column = left + x;
+                    if (column >= 1 && column < frame.width - 1 && (glyph.rows[y] & (1u << x))) {
+                        pixels[(top + y) * frame.width + column] = ink;
+                    }
                 }
             }
             left += glyph.width + 1;
