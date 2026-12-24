@@ -45,13 +45,29 @@ struct Overlay {
  int width=0,height=0; const unsigned char* buffer=nullptr;std::unordered_map<int,Cell> cells;
  Rect bounds{0,0,-1,-1};
  std::vector<TerrainPixel> terrain;
- void reset(){terrain.clear();decltype(cells){}.swap(cells);bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
+ Rect terrainDirty{0, 0, -1, -1};
+ bool terrainReset = true;
+
+ void markTerrainDirty(int left, int top, int right, int bottom)
+ {
+     if (left > right || top > bottom) return;
+     if (terrainDirty.right < terrainDirty.left) {
+         terrainDirty = {left, top, right, bottom};
+     } else {
+         terrainDirty.left = std::min(terrainDirty.left, left);
+         terrainDirty.top = std::min(terrainDirty.top, top);
+         terrainDirty.right = std::max(terrainDirty.right, right);
+         terrainDirty.bottom = std::max(terrainDirty.bottom, bottom);
+     }
+ }
+ void reset(){terrain.clear();terrainDirty={0,0,-1,-1};terrainReset=true;decltype(cells){}.swap(cells);bounds={0,0,-1,-1};buffer=nullptr;width=height=0;}
  void begin(const unsigned char* buf,int w,int h){if(buf!=buffer||w!=width||h!=height){reset();if(w>0&&h>0&&w<=2048&&h<=2048){buffer=buf;width=w;height=h;}}}
  bool overlap(const Rect& r)const{return !cells.empty()&&r.left<=bounds.right&&r.right>=bounds.left&&r.top<=bounds.bottom&&r.bottom>=bounds.top;}
  void erase(const Rect& r,const unsigned char* mask=nullptr,int pitch=0){
   const bool detailedOverlap = overlap(r);
   if((!detailedOverlap && terrain.empty())||width<=0||height<=0||(mask&&pitch<=0))return;
   int l=std::max(0,r.left),t=std::max(0,r.top),rr=std::min(width-1,r.right),b=std::min(height-1,r.bottom);
+  if (!terrain.empty()) markTerrainDirty(l, t, rr, b);
   for(int y=t;y<=b;++y)for(int x=l;x<=rr;++x)
    if(!mask||mask[size_t(y-r.top)*pitch+x-r.left]){
        const int index = y * width + x;
@@ -72,6 +88,7 @@ struct Overlay {
      const int bottom = std::min(height - 1, clip.bottom);
      if (left > right || top > bottom) return;
      if (terrain.empty()) terrain.resize(static_cast<size_t>(width) * height);
+     markTerrainDirty(left, top, right, bottom);
      for (int y = top; y <= bottom; ++y) {
          for (int x = left; x <= right; ++x) {
              const int source = (y - sy) * sourcePitch + x - sx;

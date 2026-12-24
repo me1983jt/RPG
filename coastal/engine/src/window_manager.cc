@@ -1142,7 +1142,7 @@ unsigned char* windowGetBuffer(int win)
 }
 
 // 0x4D78CC
-const int* windowVisibilityMap(int width, int height)
+const int* windowVisibilityMap(int width, int height, bool* changed)
 {
     struct Footprint {
         int id;
@@ -1165,9 +1165,11 @@ const int* windowVisibilityMap(int width, int height)
     }
     if (width == previousWidth && height == previousHeight && count == previousCount
         && std::equal(visible.begin(), visible.begin() + count, previous.begin())) {
+        if (changed) *changed = false;
         return owners.data();
     }
 
+    if (changed) *changed = true;
     owners.assign(static_cast<size_t>(width) * height, -1);
     for (int index = 0; index < count; ++index) {
         const auto& window = visible[index];

@@ -174,7 +174,7 @@ Window* windowGetWindow(int win);
 unsigned char* windowGetBuffer(int win);
 int windowGetAtPoint(int x, int y);
 int windowGetVisibleAtPoint(int x, int y);
-const int* windowVisibilityMap(int width, int height);
+const int* windowVisibilityMap(int width, int height, bool* changed = nullptr);
 int windowGetWidth(int win);
 int windowGetHeight(int win);
 int windowGetRect(int win, Rect* rect);

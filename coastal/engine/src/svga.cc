@@ -37,6 +37,8 @@ static SDL_Texture* hdTexture = nullptr;
 static SDL_Texture* terrainTexture = nullptr;
 static int terrainWidth = 0;
 static int terrainHeight = 0;
+static bool terrainTextureValid = false;
+static SDL_Rect terrainCursor{};
 static int hdWidth=0,hdHeight=0;
 struct UiTexture {
     SDL_Texture* texture = nullptr;
@@ -66,10 +68,12 @@ static SDL_Texture* acquireUiTexture(int width, int height)
 static bool enhancedFullRefresh = true;
 static SDL_Rect enhancedDirtyRect{};
 static SDL_Rect baseDirtyRect{};
+static SDL_Rect worldNativeDirty{};
 
 static void invalidateBaseTexture()
 {
     baseDirtyRect = {0, 0, gSdlTextureSurface->w, gSdlTextureSurface->h};
+    worldNativeDirty = baseDirtyRect;
 }
 
 // screen rect
@@ -405,6 +409,7 @@ void _GNW95_ShowRect(unsigned char* src, int srcPitch, int a3, int srcX, int src
     }
 
     SDL_UnionRect(&baseDirtyRect, &destRect, &baseDirtyRect);
+    SDL_UnionRect(&worldNativeDirty, &destRect, &worldNativeDirty);
     if (enhancedTexture && !enhancedFullRefresh) {
         // Scale2x also reads the four neighbors of each source pixel.
         const int left = std::max(0, destRect.x - 1);
@@ -519,6 +524,8 @@ static void destroyRenderer()
 {
     if (terrainTexture) SDL_DestroyTexture(terrainTexture);
     terrainTexture = nullptr;
+    terrainTextureValid = false;
+    terrainCursor = {};
     if (hdTexture) SDL_DestroyTexture(hdTexture);
     hdTexture=nullptr; hdWidth=hdHeight=0;
     for (auto& slot : uiTextures) {
@@ -556,13 +563,19 @@ void handleWindowSizeChanged()
 
 // Draw only native-visible player pixels. Native clipping, map ownership,
 // palette fades and software cursor all take precedence over HD detail.
-static void renderTrueColorWorld(const int* owners) {
+static void renderTrueColorWorld(const int* owners, const SDL_Rect& nativeDirty, bool ownersChanged) {
     auto& o=::maine::hd_character::overlay;
     const bool allowWorldArtwork = ::maine::hd_character::trueColorWorld
         || (::maine::hd_character::enabled() && enhancedRequested);
-    if (!allowWorldArtwork || !gSdlSurface || (o.cells.empty() && o.terrain.empty()) || SDL_MUSTLOCK(gSdlSurface)) return;
+    if (!allowWorldArtwork || !owners || !gSdlSurface || (o.cells.empty() && o.terrain.empty()) || SDL_MUSTLOCK(gSdlSurface)) {
+        terrainTextureValid = false;
+        return;
+    }
     Window* map=windowGetWindow(gIsoWindow);
-    if (!map || map->buffer!=o.buffer || (map->flags & WINDOW_HIDDEN) || map->rect.left!=0 || map->rect.top!=0) return;
+    if (!map || map->buffer!=o.buffer || (map->flags & WINDOW_HIDDEN) || map->rect.left!=0 || map->rect.top!=0) {
+        terrainTextureValid = false;
+        return;
+    }
     Rect mouse;mouseGetRect(&mouse);bool showMouse=mouseCursorIsDrawn();
     const auto* pal=gSdlSurface->format->palette;if(!pal||pal->ncolors<256)return;
     const auto* screen=static_cast<const unsigned char*>(gSdlSurface->pixels);
@@ -595,6 +608,7 @@ static void renderTrueColorWorld(const int* owners) {
         if (terrainTexture && (terrainWidth != width || terrainHeight != height)) {
             SDL_DestroyTexture(terrainTexture);
             terrainTexture = nullptr;
+            terrainTextureValid = false;
         }
         if (!terrainTexture && width > 0 && height > 0) {
             terrainTexture = SDL_CreateTexture(gSdlRenderer, SDL_PIXELFORMAT_RGBA32,
@@ -607,43 +621,67 @@ static void renderTrueColorWorld(const int* owners) {
             terrainWidth = width;
             terrainHeight = height;
         }
-        void* pixels = nullptr;
-        int pitch = 0;
-        if (terrainTexture && SDL_LockTexture(terrainTexture, nullptr, &pixels, &pitch) == 0) {
-            std::array<int, 256> fade{};
-            for (int index = 0; index < 256; ++index) fade[index] = fadeFor(index);
-            for (int y = 0; y < height; ++y) {
-                auto* row = static_cast<uint8_t*>(pixels) + y * pitch;
-                const auto* terrainRow = o.terrain.data() + y * o.width;
-                const auto* screenRow = screen + y * gSdlSurface->pitch;
-                const auto* mapRow = map->buffer + y * map->width;
-                const auto* ownerRow = owners + y * gSdlSurface->w;
-                const bool cursorRow = showMouse && y >= mouse.top && y <= mouse.bottom;
-                for (int x = 0; x < width; ++x) {
-                    auto* destination = row + x * 4;
-                    const auto& pixel = terrainRow[x];
-                    const int index = pixel.expected;
-                    const int shade = fade[index];
-                    if (pixel.rgba[3] == 0 || shade == 0 || ownerRow[x] != gIsoWindow
-                        || screenRow[x] != index || mapRow[x] != index
-                        || (cursorRow && x >= mouse.left && x <= mouse.right)) {
-                        std::memset(destination, 0, 4);
-                        continue;
-                    }
-                    if (shade == 256) {
-                        std::memcpy(destination, pixel.rgba.data(), 4);
-                    } else {
-                        for (int channel = 0; channel < 3; ++channel) {
-                            destination[channel] = static_cast<uint8_t>(pixel.rgba[channel] * shade / 256);
-                        }
-                    }
-                    destination[3] = 255;
-                }
+        const SDL_Rect target{0, 0, width, height};
+        const SDL_Rect cursor = showMouse ? SDL_Rect{mouse.left, mouse.top,
+            mouse.right - mouse.left + 1, mouse.bottom - mouse.top + 1} : SDL_Rect{};
+        SDL_Rect dirty = nativeDirty;
+        if (!terrainTextureValid || o.terrainReset || ownersChanged) {
+            dirty = target;
+        } else {
+            if (o.terrainDirty.right >= o.terrainDirty.left) {
+                const auto& changed = o.terrainDirty;
+                const SDL_Rect overlayDirty{changed.left, changed.top,
+                    changed.right - changed.left + 1, changed.bottom - changed.top + 1};
+                SDL_UnionRect(&dirty, &overlayDirty, &dirty);
             }
-            SDL_UnlockTexture(terrainTexture);
-            const SDL_Rect target{0, 0, width, height};
-            SDL_RenderCopy(gSdlRenderer, terrainTexture, nullptr, &target);
+            if (!SDL_RectEquals(&cursor, &terrainCursor)) {
+                SDL_UnionRect(&dirty, &cursor, &dirty);
+                SDL_UnionRect(&dirty, &terrainCursor, &dirty);
+            }
         }
+        SDL_Rect update{};
+        if (terrainTexture && SDL_IntersectRect(&dirty, &target, &update)) {
+            void* pixels = nullptr;
+            int pitch = 0;
+            terrainTextureValid = SDL_LockTexture(terrainTexture, &update, &pixels, &pitch) == 0;
+            if (terrainTextureValid) {
+                std::array<int, 256> fade{};
+                for (int index = 0; index < 256; ++index) fade[index] = fadeFor(index);
+                for (int y = update.y; y < update.y + update.h; ++y) {
+                    auto* row = static_cast<uint8_t*>(pixels) + (y - update.y) * pitch;
+                    const auto* terrainRow = o.terrain.data() + y * o.width;
+                    const auto* screenRow = screen + y * gSdlSurface->pitch;
+                    const auto* mapRow = map->buffer + y * map->width;
+                    const auto* ownerRow = owners + y * gSdlSurface->w;
+                    const bool cursorRow = showMouse && y >= mouse.top && y <= mouse.bottom;
+                    for (int x = update.x; x < update.x + update.w; ++x) {
+                        auto* destination = row + (x - update.x) * 4;
+                        const auto& pixel = terrainRow[x];
+                        const int index = pixel.expected;
+                        const int shade = fade[index];
+                        if (pixel.rgba[3] == 0 || shade == 0 || ownerRow[x] != gIsoWindow
+                            || screenRow[x] != index || mapRow[x] != index
+                            || (cursorRow && x >= mouse.left && x <= mouse.right)) {
+                            std::memset(destination, 0, 4);
+                            continue;
+                        }
+                        if (shade == 256) {
+                            std::memcpy(destination, pixel.rgba.data(), 4);
+                        } else {
+                            for (int channel = 0; channel < 3; ++channel) {
+                                destination[channel] = static_cast<uint8_t>(pixel.rgba[channel] * shade / 256);
+                            }
+                        }
+                        destination[3] = 255;
+                    }
+                }
+                SDL_UnlockTexture(terrainTexture);
+                terrainCursor = cursor;
+                o.terrainDirty = {0, 0, -1, -1};
+                o.terrainReset = false;
+            }
+        }
+        if (terrainTexture && terrainTextureValid) SDL_RenderCopy(gSdlRenderer, terrainTexture, nullptr, &target);
     }
     if (o.cells.empty()) return;
     int l=std::max(0,o.bounds.left),t=std::max(0,o.bounds.top),r=std::min(gSdlSurface->w-1,o.bounds.right),b=std::min(gSdlSurface->h-1,o.bounds.bottom);
@@ -749,6 +787,8 @@ static void renderHdWindows(const int* owners) {
 void renderPresent()
 {
     if (!gSdlRenderer || !gSdlTextureSurface || !gSdlTexture) return;
+    const SDL_Rect nativeDirty = worldNativeDirty;
+    worldNativeDirty = {};
     const Uint64 started = profileFrames ? SDL_GetPerformanceCounter() : 0;
     if (enhancedTexture && (enhancedFullRefresh || !SDL_RectEmpty(&enhancedDirtyRect))) {
         const SDL_Rect source = enhancedFullRefresh
@@ -791,12 +831,13 @@ void renderPresent()
         }
         if (SDL_RectEmpty(&baseDirtyRect)) SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
     }
+    bool ownersChanged = false;
     const int* windowOwners = nullptr;
     if (gSdlSurface && !SDL_MUSTLOCK(gSdlSurface)) {
-        windowOwners = windowVisibilityMap(gSdlSurface->w, gSdlSurface->h);
+        windowOwners = windowVisibilityMap(gSdlSurface->w, gSdlSurface->h, &ownersChanged);
     }
     const Uint64 worldStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
-    renderTrueColorWorld(windowOwners);
+    renderTrueColorWorld(windowOwners, nativeDirty, ownersChanged);
     const Uint64 uiStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
     renderHdWindows(windowOwners);
     const Uint64 presentStarted = profileFrames ? SDL_GetPerformanceCounter() : 0;
