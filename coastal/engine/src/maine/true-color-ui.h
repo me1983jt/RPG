@@ -1,5 +1,6 @@
 #pragma once
 #include "maine/hd-ui.h"
+#include "maine/ui-palette.h"
 #include "maine/material-ui.h"
 #include <algorithm>
 #include <cstdio>
@@ -9,7 +10,16 @@
 #endif
 namespace maine::true_color_ui {
 struct RGB { uint8_t r,g,b; };
-inline constexpr RGB olive{80,88,61}, steel{48,56,59}, rust{136,81,55}, wood{105,81,60}, ivory{228,217,187}, amber{198,161,93};
+constexpr RGB rgb(ui_palette::Color color)
+{
+    return {color.red, color.green, color.blue};
+}
+inline constexpr auto olive = rgb(ui_palette::olive);
+inline constexpr auto steel = rgb(ui_palette::steel);
+inline constexpr auto rust = rgb(ui_palette::rust);
+inline constexpr auto wood = rgb(ui_palette::wood);
+inline constexpr auto ivory = rgb(ui_palette::ivory);
+inline constexpr auto amber = rgb(ui_palette::amber);
 inline RGB shade(RGB c,int delta) {
  return {uint8_t(std::clamp(int(c.r)+delta,0,255)),uint8_t(std::clamp(int(c.g)+delta,0,255)),uint8_t(std::clamp(int(c.b)+delta,0,255))};
 }

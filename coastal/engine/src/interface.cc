@@ -8,6 +8,8 @@
 #include <array>
 #include "interface.h"
 
+#include <tuple>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -451,6 +453,37 @@ static std::vector<uint8_t> maineLoadHudIcon(const char* name)
     return art;
 }
 
+static void maineHudPaintGauge(int owner, int panelWidth, int panelHeight, int x, int y,
+    int width, int height, int fill, bool vertical, ::maine::ui_palette::Color body,
+    ::maine::ui_palette::Color edge)
+{
+    const auto& track = ::maine::ui_palette::gaugeTrack;
+    const auto indexed = [](const ::maine::ui_palette::Color& color) {
+        return _colorTable[((color.red >> 3) << 10) | ((color.green >> 3) << 5) | (color.blue >> 3)];
+    };
+    auto* native = windowGetBuffer(owner) + y * panelWidth + x;
+    std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 16);
+    for (int row = 0; row < height; ++row) {
+        for (int col = 0; col < width; ++col) {
+            const bool filled = vertical ? row >= height - fill : col < fill;
+            const bool leading = vertical ? row == height - fill : col == fill - 1;
+            const auto& color = filled ? (leading ? edge : body) : track;
+            native[row * panelWidth + col] = indexed(color);
+            for (int dy = 0; dy < 2; ++dy) {
+                for (int dx = 0; dx < 2; ++dx) {
+                    auto* pixel = rgba.data() + (static_cast<size_t>(2 * row + dy) * 2 * width + 2 * col + dx) * 4;
+                    pixel[0] = color.red;
+                    pixel[1] = color.green;
+                    pixel[2] = color.blue;
+                    pixel[3] = color.alpha;
+                }
+            }
+        }
+    }
+    ::maine::true_color_ui::artwork(owner, panelWidth, panelHeight, x, y, width, height,
+        native, panelWidth, rgba);
+}
+
 static void maineHudRenderVitals(bool redraw)
 {
     if (gMaineVitalsWindow == -1 || gDude == nullptr) {
@@ -503,7 +536,8 @@ static void maineHudRenderVitals(bool redraw)
         fontDrawText(pixels + y * pitch + x, value, columnWidth - 6, pitch, color);
     };
     constexpr std::array labels{"HP", "AP"};
-    const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10)};
+    constexpr std::array barColors{::maine::ui_palette::health, ::maine::ui_palette::action};
+    constexpr std::array barEdges{::maine::ui_palette::healthEdge, ::maine::ui_palette::actionEdge};
     const std::array brightColors{rgb(31, 18, 13), rgb(27, 30, 15)};
     for (int column = 0; column < 2; ++column) {
         const int current = values[column * 2];
@@ -513,16 +547,11 @@ static void maineHudRenderVitals(bool redraw)
         constexpr int trackHeight = 49;
         constexpr int trackY = 24;
         const int x = column * (panelWidth / 2) + (panelWidth / 2 - trackWidth) / 2;
-        auto* track = pixels + trackY * pitch + x;
-        bufferFill(track, trackWidth, trackHeight, pitch, rgb(4, 3, 2));
         const int fill = maximum > 0
             ? static_cast<int>(static_cast<long long>(std::clamp(current, 0, maximum)) * trackHeight / maximum)
             : 0;
-        if (fill > 0) {
-            auto* filled = track + (trackHeight - fill) * pitch;
-            bufferFill(filled, trackWidth, fill, pitch, barColors[column]);
-            bufferFill(filled, trackWidth, 1, pitch, brightColors[column]);
-        }
+        maineHudPaintGauge(gMaineVitalsWindow, panelWidth, panelHeight, x, trackY, trackWidth,
+            trackHeight, fill, true, barColors[column], barEdges[column]);
         char value[32];
         snprintf(value, sizeof(value), "%d/%d", current, maximum);
         centerText(column, 76, value, rgb(30, 27, 21));
@@ -535,13 +564,12 @@ static void maineHudRenderVitals(bool redraw)
     snprintf(summary, sizeof(summary), "XP %d", values[4]);
     fontDrawText(pixels + 106 * pitch + 7, summary, panelWidth - 14, pitch, rgb(30, 27, 21));
     constexpr int xpTrack = panelWidth - 14;
-    auto* progress = pixels + 121 * pitch + 7;
-    bufferFill(progress, xpTrack, 3, pitch, rgb(4, 3, 2));
     const int xpSpan = values[5] - values[7];
     const int xpFill = xpSpan > 0
         ? static_cast<int>(static_cast<long long>(std::clamp(values[4] - values[7], 0, xpSpan)) * xpTrack / xpSpan)
         : xpTrack;
-    if (xpFill > 0) bufferFill(progress, xpFill, 3, pitch, rgb(26, 18, 6));
+    maineHudPaintGauge(gMaineVitalsWindow, panelWidth, panelHeight, 7, 121, xpTrack, 3,
+        xpFill, false, ::maine::ui_palette::experience, ::maine::ui_palette::amber);
     fontSetCurrent(oldFont);
     windowRefresh(gMaineVitalsWindow);
 }
@@ -1808,6 +1836,16 @@ static int interfaceBarRefreshMainAction()
         }
     }
 
+    const bool disabled = equipped.isDisabled || !gInterfaceBarEnabled;
+    auto appearance = std::make_tuple(gSingleAttackButton,
+        equipped.item != nullptr ? equipped.item->pid : -1, std::string_view(action),
+        actionPoints, capacity, quantity, aimed, disabled);
+    static decltype(appearance) previousAppearance{};
+    if (previousAppearance == appearance && ::maine::hd_ui::buttons.count(gSingleAttackButton) != 0) {
+        return 0;
+    }
+    previousAppearance = appearance;
+
     static const auto panel = [] {
         std::vector<uint8_t> pixels(152 * 108 * 4);
         if (!::maine::true_color_ui::readArtwork("maine/art/ui/panels/equipment.rgba", pixels)) {
@@ -1823,6 +1861,8 @@ static int interfaceBarRefreshMainAction()
     faces.width = kEquipmentWidth;
     faces.height = kEquipmentHeight;
     std::array<uint8_t, kEquipmentWidth * kEquipmentHeight> background;
+    constexpr int iconSize = 45;
+    const auto icon = inventoryMaineItemArtwork(equipped.item, iconSize);
     for (int state = 0; state < 3; ++state) {
         auto* pixels = gEquipmentArt[state].data();
         const int shift = state == 1 ? 1 : 0;
@@ -1840,8 +1880,14 @@ static int interfaceBarRefreshMainAction()
             fontDrawText(pixels + (y + shift) * kEquipmentWidth + x + shift,
                 label, kEquipmentWidth - x - shift - 9, kEquipmentWidth, textColor);
         };
-        if (equipped.item != nullptr) {
-            inventoryPaintMaineItemIcon(equipped.item, pixels + (11 + shift) * kEquipmentWidth + 15 + shift, 45, kEquipmentWidth);
+        const int iconX = 15 + shift;
+        const int iconY = 11 + shift;
+        auto* iconDestination = pixels + iconY * kEquipmentWidth + iconX;
+        if (!icon.empty()) {
+            mainePaintIndexedArtwork(iconDestination, iconSize, iconSize, kEquipmentWidth,
+                icon, iconSize * 2, iconSize * 2, 0, 0);
+        } else if (equipped.item != nullptr) {
+            inventoryPaintMaineItemIcon(equipped.item, iconDestination, iconSize, kEquipmentWidth);
         }
         drawLabel(73, 12, action);
         char value[32];
@@ -1858,11 +1904,28 @@ static int interfaceBarRefreshMainAction()
                 panel, 152, 108, 20, 16, background.data())
             : maineButtonPixels(kEquipmentWidth, kEquipmentHeight,
                 static_cast<MaineButtonState>(state), pixels, background.data());
+        std::vector<::maine::hd_ui::Pixel> iconPixels;
+        if (::maine::hd_ui::capture(icon, iconSize, iconSize, iconDestination, kEquipmentWidth, iconPixels)) {
+            auto& statePixels = faces.states[state];
+            statePixels.resize(kEquipmentWidth * kEquipmentHeight);
+            for (int y = 0; y < iconSize; ++y) {
+                for (int x = 0; x < iconSize; ++x) {
+                    const auto& source = iconPixels[y * iconSize + x];
+                    auto& dest = statePixels[(iconY + y) * kEquipmentWidth + iconX + x];
+                    dest.expected = source.expected;
+                    for (int sample = 0; sample < 4; ++sample) {
+                        if (source.rgba[4 * sample + 3] != 0) {
+                            std::copy_n(source.rgba + 4 * sample, 4, dest.rgba + 4 * sample);
+                        }
+                    }
+                }
+            }
+        }
     }
     fontSetCurrent(oldFont);
     ::maine::hd_ui::buttons.insert_or_assign(gSingleAttackButton, std::move(faces));
 
-    if (equipped.isDisabled || !gInterfaceBarEnabled) {
+    if (disabled) {
         buttonDisable(gSingleAttackButton);
     } else {
         buttonEnable(gSingleAttackButton);

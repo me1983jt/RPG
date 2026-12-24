@@ -1,6 +1,9 @@
 #ifndef INVENTORY_H
 #define INVENTORY_H
 
+#include <cstdint>
+#include <vector>
+
 #include "obj_types.h"
 
 namespace fallout {
@@ -25,6 +28,7 @@ void inventoryOpen();
 void _adjust_ac(Object* critter, Object* oldArmor, Object* newArmor);
 void inventoryOpenUseItemOn(Object* targetObj);
 void inventoryPaintMaineItemIcon(Object* item, unsigned char* pixels, int size, int pitch);
+std::vector<std::uint8_t> inventoryMaineItemArtwork(Object* item, int size);
 Object* critterGetItem2(Object* critter);
 Object* critterGetItem1(Object* critter);
 Object* critterGetArmor(Object* critter);

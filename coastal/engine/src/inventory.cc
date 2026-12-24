@@ -522,6 +522,25 @@ static MaineInventoryIcon inventoryIconForItem(Object* item)
     }
 }
 
+std::vector<std::uint8_t> inventoryMaineItemArtwork(Object* item, int size)
+{
+    if (item == nullptr || size <= 0 || size > 96) return {};
+    const auto icon = inventoryIconForItem(item);
+    const int source = 2 * icon.sourceSize;
+    std::vector<uint8_t> artwork(static_cast<size_t>(source) * source * 4);
+    if (!::maine::true_color_ui::readArtwork(icon.path, artwork)) return {};
+    const int target = 2 * size;
+    if (target == source) return artwork;
+    std::vector<uint8_t> scaled(static_cast<size_t>(target) * target * 4);
+    for (int y = 0; y < target; ++y) {
+        for (int x = 0; x < target; ++x) {
+            const int sample = (y * source / target) * source + (x * source / target);
+            std::copy_n(artwork.data() + 4 * sample, 4, scaled.data() + 4 * (y * target + x));
+        }
+    }
+    return scaled;
+}
+
 static bool inventoryPaintIcon(unsigned char* pixels, int size, int pitch, const MaineInventoryIcon& icon)
 {
     const int source = 2 * icon.sourceSize;
