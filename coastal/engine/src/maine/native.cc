@@ -240,7 +240,16 @@ bool maineUseYorkRecovery(Object* user, Object* target)
     if (isInCombat() || objectGetDistanceBetween(user, target) > 1 || user->elevation != target->elevation) {
         message = "Stand beside it outside combat to make the repair.";
     } else if (travelFlags & repaired) {
-        message = maineYorkRecoveryDescription(target);
+        if (well && session && session->survival) {
+            if (session->needs[1] == 0) message = "You are not thirsty.";
+            else {
+                session->needs[1] = std::max(0, session->needs[1] - 40);
+                gameTimeAddSeconds(5 * 60);
+                message = "You draw a bucket from the well. The water is cold and clean.";
+            }
+        } else {
+            message = maineYorkRecoveryDescription(target);
+        }
     } else if (!session || clockError) {
         message = "York's recovery progress is unavailable in this save.";
     } else {
@@ -658,8 +667,150 @@ bool maineChooseOrigin(){
 }
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
 void maineReset(){companionFollowOrders.clear();companionOrderMap=-1;trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
-void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());} if(gDude!=nullptr){for(const auto& gear:maine::kit){if(gear.carried<=0)continue;Object* item=nullptr;if(objectCreateWithFidPid(&item,-1,gear.pid)!=0)continue;if(itemAdd(gDude,item,gear.carried)!=0)objectDestroy(item,nullptr);}}}
-void maineUpdate(){trackTravel();updateDeliveryScenery();updateYorkStreetlamp();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
+static int townOf(int map)
+{
+    if ((map >= 153 && map <= 155) || (map >= 181 && map <= 185)) return 0;
+    if (map >= 204 && map <= 206) return 1;
+    if (map >= 219 && map <= 222) return 2;
+    if (map == 239 || map == 336 || map == 346 || map == 347) return 3;
+    if (map == 293 || map == 294) return 4;
+    return -1;
+}
+
+struct DayJob {
+    int foreman;
+    const char* place;
+    const char* ask;
+    const char* paid;
+    int firstPid;
+    int firstQty;
+    int secondPid;
+    int secondQty;
+};
+
+static constexpr DayJob dayJobs[] = {
+    {16777721, "York", "Blair Ames: The rows need a hand before noon. I'll pay in jerky.", "Blair Ames: That's a morning's work. Take the jerky.", 284, 3, 0, 0},
+    {16777759, "Kittery", "Robin Dyer: The yard needs a mechanic before the boats come in. Pay is tape and a spark plug.", "Robin Dyer: Good enough. Tape and a plug, as agreed.", 127, 1, 98, 1},
+    {16777802, "Portland", "Parker Frost: The pump house needs a hand. I'll pay in scrap and a battery.", "Parker Frost: The pump will hold. Take the scrap and the battery.", 276, 2, 89, 1},
+    {16777896, "Wells", "Taylor Lane: The field crew is short this morning. Beans and bandages if you stay.", "Taylor Lane: You stayed. Beans and a tin of bandages.", 226, 3, 273, 1},
+    {16777873, "Biddeford", "Ellis Jones: The mill floor needs clearing before noon. I'll pay in scrap.", "Ellis Jones: Floor's clear. Take the scrap.", 276, 3, 0, 0},
+};
+
+static bool giveGear(int pid, int quantity)
+{
+    if (pid <= 0 || quantity <= 0 || gDude == nullptr) return true;
+    Object* item = nullptr;
+    if (objectCreateWithFidPid(&item, -1, pid) != 0) return false;
+    if (itemAdd(gDude, item, quantity) != 0) {
+        objectDestroy(item, nullptr);
+        return false;
+    }
+    return true;
+}
+
+static const char* refuseWork()
+{
+    if (!session || !session->survival) return nullptr;
+    const int hour = gameTimeGetHour();
+    if (session->needs[2] >= 70 && hour < 1200) return "Too cold to work before noon. Get indoors and warm up.";
+    if (session->needs[0] >= 60) return "Eat something before you take a job.";
+    if (session->needs[1] >= 60) {
+        if (townOf(mapGetCurrentMap()) == 0 && !maineYorkWellRepaired()) {
+            return "York's well is closed. Fix the crank, or find a drink, before you work.";
+        }
+        return "You need water before you can work.";
+    }
+    int worst = 0;
+    for (int need : session->needs) worst = std::max(worst, need);
+    if (worst >= 90) return "You are in no shape to work.";
+    return nullptr;
+}
+
+static const char* finishDayWork(int town)
+{
+    if (!session || clockError || gDude == nullptr) return "No work today.";
+    if (town < 0 || town >= static_cast<int>(std::size(dayJobs))) return "No morning work in this town.";
+    if (session->jobDay[town] == session->world.day) return "The morning's work here is already done.";
+    if (const char* reason = refuseWork()) return reason;
+    const DayJob& job = dayJobs[town];
+    if (!giveGear(job.firstPid, job.firstQty) || !giveGear(job.secondPid, job.secondQty)) {
+        return "There is no room in your pack for the pay.";
+    }
+    session->jobDay[town] = session->world.day;
+    session->needs[3] = std::min(100, session->needs[3] + 12);
+    pcAddExperience(15);
+    return job.paid;
+}
+
+int maineDaySkillPenalty()
+{
+    if (!session || !session->survival || clockError) return 0;
+    int penalty = 0;
+    if (session->needs[0] >= 70) penalty += 10;
+    if (session->needs[1] >= 70) penalty += 10;
+    if (session->needs[2] >= 70) penalty += 10;
+    return penalty > 30 ? 30 : penalty;
+}
+
+void maineConsumed(int pid)
+{
+    if (!session || !session->survival) return;
+    const int meals[] = {226, 103, 284, 81, 71, 227};
+    for (int meal : meals) {
+        if (meal != pid) continue;
+        session->needs[0] = std::max(0, session->needs[0] - 35);
+        char line[] = "That takes the edge off the hunger.";
+        displayMonitorAddMessage(line);
+        return;
+    }
+    if (pid == 126) {
+        session->needs[1] = std::max(0, session->needs[1] - 35);
+        char line[] = "You drink from the canteen.";
+        displayMonitorAddMessage(line);
+    }
+}
+
+bool maineOfferDayWork(int pid)
+{
+    if (!session || clockError || isInCombat()) return false;
+    const int town = townOf(mapGetCurrentMap());
+    if (town < 0 || dayJobs[town].foreman != pid) return false;
+    if (session->jobDay[town] == session->world.day) {
+        char line[] = "The morning's work here is already done.";
+        displayMonitorAddMessage(line);
+        return true;
+    }
+    const char* body[] = {dayJobs[town].ask};
+    const int choice = showDialogBox(dayJobs[town].place, body, 1, 0, 0, _colorTable[32308], nullptr, _colorTable[32308], DIALOG_BOX_YES_NO);
+    if (choice == 1 && !_game_user_wants_to_quit) {
+        char line[160];
+        snprintf(line, sizeof(line), "%s", finishDayWork(town));
+        displayMonitorAddMessage(line);
+    }
+    return true;
+}
+
+void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());if(session)session->survival=1;}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());} if(gDude!=nullptr){for(const auto& gear:maine::kit){if(gear.carried<=0)continue;Object* item=nullptr;if(objectCreateWithFidPid(&item,-1,gear.pid)!=0)continue;if(itemAdd(gDude,item,gear.carried)!=0)objectDestroy(item,nullptr);}}}
+void maineUpdate(){
+    trackTravel();updateDeliveryScenery();updateYorkStreetlamp();
+    if(!session||clockError)return;
+    try{
+        auto now=hour();auto map=mapGetCurrentMap();
+        const auto before=session->absoluteHour;
+        if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);
+        if(session->survival && session->absoluteHour>before && gDude){
+            const long long elapsed=std::min<long long>(session->absoluteHour-before, 6);
+            if(townOf(map)==0 && !maineYorkWellRepaired() && gameTimeGetHour()<1200) session->needs[1]=std::min(100,session->needs[1]+static_cast<int>(2*elapsed));
+            int worst=0; for(int need:session->needs) worst=std::max(worst,need);
+            if(worst>=100){
+                critterAdjustHitPoints(gDude,static_cast<int>(-2*elapsed));
+                interfaceRenderHitPoints(false);
+                char line[]="The cold, the hunger, or the thirst is wearing you down.";
+                displayMonitorAddMessage(line);
+            }
+        }
+    }catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}
+}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.
 bool maineWriteSave(File* stream)
 {
@@ -894,6 +1045,7 @@ const char* maineServiceAction(int action,int faction){
     if(!gDude||isInCombat()||!session||clockError)return "Live services unavailable.";
     if(action<0||action>15)return "Invalid service.";
     maineUpdate();if(clockError)return "Clock error; services unavailable.";
+    if(action==8) return finishDayWork(townOf(mapGetCurrentMap()));
     NativeServicePlayer p;
     return maine::integration::serviceAction(*session,p,static_cast<maine::integration::Service>(action),faction);
 }
@@ -934,7 +1086,7 @@ void maineLiveServices(){
     int oldFont=fontGetCurrent();fontSetCurrent(101);bool hidden=cursorIsHidden();if(hidden)mouseShowCursor();
     int faction=0;bool done=false;const char* message="Select a live service. Caps must be in main inventory.";
     const char* names[]={"Civic","Trade","Independent"};
-    const char* labels[]={"Toggle survival","Meal","Water","Rest at lodging","Rent (8 caps)","House (100 caps)","Deposit 10","Withdraw 10","Supply job","Talk to contact","Join faction","Leave faction","Community labor","Power (60 caps)","Clinic (12 caps)","Skill project"};
+    const char* labels[]={"Toggle survival","Meal","Water","Rest at lodging","Rent (8 caps)","House (100 caps)","Deposit 10","Withdraw 10","Day's work","Talk to contact","Join faction","Leave faction","Community labor","Power (60 caps)","Clinic (12 caps)","Skill project"};
     while(!done&&!_game_user_wants_to_quit){
         maineUpdate();if(clockError)break;auto&r=*session;
         int win=windowCreate((screenGetWidth()-600)/2,(screenGetHeight()-420)/2,600,420,_colorTable[0],WINDOW_MODAL|WINDOW_MOVE_ON_TOP);if(win<0)break;
@@ -942,13 +1094,13 @@ void maineLiveServices(){
         line(8,"MAINE FIELD JOURNAL  /  REGIONAL SERVICES");
         snprintf(b,sizeof(b),"Day %d | Native caps %d | Bank %d | Survival %s",r.world.day,itemGetTotalCaps(gDude),r.bankBalance,r.survival?"on":"paused");line(30,b);
         snprintf(b,sizeof(b),"Needs: Hunger %d%% | Thirst %d%% | Cold %d%% | Fatigue %d%%",r.needs[0],r.needs[1],r.needs[2],r.needs[3]);line(52,b);
-        if(r.region>=0){auto&t=r.world.towns[r.region];snprintf(b,sizeof(b),"%s | Stock %d | Meal/water %d caps | Job %d caps | Power %s",r.region==0?"York":"Harmony",t.stock,maine::integration::supplyCost(r),maine::integration::jobPay(r),t.power?"on":"off");line(74,b);snprintf(b,sizeof(b),"Trust %d | Stability %d | Lodging %s | Snow %d%%",t.trust,t.stability,r.house[r.region]?"owned":r.rentUntil[r.region]>r.world.day?"rented":"none",r.world.snow[r.region]);line(96,b);}else line(74,"Unmapped area: travel to York or Harmony for services.");
+        if(r.region>=0){auto&t=r.world.towns[r.region];snprintf(b,sizeof(b),"%s | Stock %d | Meal/water %d caps | Power %s",r.region==0?"York":"Harmony",t.stock,maine::integration::supplyCost(r),t.power?"on":"off");line(74,b);snprintf(b,sizeof(b),"Trust %d | Stability %d | Lodging %s | Snow %d%%",t.trust,t.stability,r.house[r.region]?"owned":r.rentUntil[r.region]>r.world.day?"rented":"none",r.world.snow[r.region]);line(96,b);}else line(74,"Unmapped area: travel to York or Harmony for services.");
         snprintf(b,sizeof(b),"Selected faction: %s | Member %s | Reputation %d",names[faction],r.membership[faction]?"yes":"no",r.reputation[faction]);line(118,b);line(140,message);
         bool ok=true;for(int i=0;i<16;i++)ok &= ui.button(maine::field_ui::serviceRow(i),780+i,labels[i]);
         for(int i=0;i<3;i++)ok &= ui.button({10+i*190,350,174,23},800+i,names[i],faction==i);
         ok &= ui.button({450,388,138,27},804,"Close");
         ok &= ui.button({10,388,250,27},805,"Story and business");
-        line(374,"Needs tracked; no native health penalty yet.");windowRefresh(win);bool refresh=false,story=false;
+        line(374,"Hunger, thirst, and cold cut into your skills. A need at its limit costs health.");windowRefresh(win);bool refresh=false,story=false;
         while(ok&&!refresh&&!done&&!_game_user_wants_to_quit){sharedFpsLimiter.mark();int key=inputGetInput();if(key>=780&&key<796){message=maineServiceAction(key-780,faction);refresh=true;}else if(key>=800&&key<803){faction=key-800;refresh=true;}else if(key==805){story=true;done=true;}else if(key==804||key==KEY_ESCAPE)done=true;renderPresent();sharedFpsLimiter.throttle();}
         windowDestroy(win);if(!ok){debugPrint("Maine: background button creation failed.\n");showMesageBox("Could not create character background controls.");done=true;}if(story)maineLiveStory();
     }

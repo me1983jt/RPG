@@ -1906,6 +1906,9 @@ int _talk_to(Object* a1, Object* a2)
             snprintf(line, sizeof(line), "%s", greeting);
             displayMonitorAddMessage(line);
             maineRecordLead(a2->pid);
+            if (maineOfferDayWork(a2->pid)) {
+                return 0;
+            }
             const char* market = maineYorkMarketStatus(a2->pid);
             if (market) {
                 snprintf(line, sizeof(line), "%s", market);

@@ -23,6 +23,7 @@
 #include "proto.h"
 #include "random.h"
 #include "scripts.h"
+#include "maine/native.h"
 #include "settings.h"
 #include "stat.h"
 #include "trait.h"
@@ -123,24 +124,24 @@ static bool loadDefaultSkillMessages()
 {
     struct SkillText { const char* name; const char* detail; const char* attributes; };
     constexpr SkillText skills[]{
-        {"Small Guns", "Use pistols, rifles, and other light firearms.", "Agility"},
-        {"Big Guns", "Handle heavy firearms.", "Agility"},
-        {"Energy Weapons", "Use equipment that fires concentrated energy.", "Agility"},
-        {"Unarmed", "Fight with strikes and other empty-handed techniques.", "Strength, Agility"},
-        {"Melee Weapons", "Fight with tools and weapons at close range.", "Strength, Agility"},
-        {"Throwing", "Throw objects accurately.", "Agility"},
-        {"First Aid", "Treat minor injuries in the field.", "Perception, Intelligence"},
-        {"Doctor", "Treat serious injuries and medical conditions.", "Perception, Intelligence"},
-        {"Sneak", "Move quietly and avoid attracting attention.", "Agility"},
-        {"Lockpick", "Open mechanical and electronic locks.", "Perception, Agility"},
-        {"Steal", "Take or place items without drawing attention.", "Agility"},
-        {"Traps", "Spot, disarm, or set traps.", "Perception, Agility"},
-        {"Science", "Understand technical information and operate computers.", "Intelligence"},
-        {"Repair", "Restore and maintain equipment.", "Intelligence"},
-        {"Speech", "Persuade people through conversation.", "Charisma"},
-        {"Barter", "Negotiate better trades.", "Charisma"},
-        {"Gambling", "Read odds and play games of chance.", "Luck"},
-        {"Outdoorsman", "Travel and find your way in the wilderness.", "Endurance, Intelligence"},
+        {"Explore: rifle", "Shoot a rifle, a revolver, or a shotgun.", "Agility"},
+        {"Explore: heavy", "Handle a weapon too big for one hand.", "Agility"},
+        {"Repair: machines", "Keep motors, lamps, and pumps running.", "Agility"},
+        {"Explore: hands", "Fight with your hands when a tool is out of reach.", "Strength, Agility"},
+        {"Explore: blade", "Fight with a knife or another tool up close.", "Strength, Agility"},
+        {"Explore: throw", "Throw a line, a rock, or a tool and hit.", "Agility"},
+        {"Repair: bandages", "Stop bleeding and wrap a wound.", "Perception, Intelligence"},
+        {"Repair: clinic", "Treat a serious injury.", "Perception, Intelligence"},
+        {"Explore: quiet", "Move without drawing the town's attention.", "Agility"},
+        {"Repair: locks", "Open a lock without a key.", "Perception, Agility"},
+        {"Trade: quiet hands", "Take or leave something without being seen.", "Agility"},
+        {"Repair: snares", "Spot a snare, or set one.", "Perception, Agility"},
+        {"Repair: books", "Read a manual and make sense of a machine.", "Intelligence"},
+        {"Repair", "Fix what the weather breaks.", "Intelligence"},
+        {"Speech", "Talk someone into the sensible choice.", "Charisma"},
+        {"Trade", "Buy, sell, and come out ahead.", "Charisma"},
+        {"Trade: odds", "Know when a wager is a bad idea.", "Luck"},
+        {"Explore", "Read the weather, the road, and the woods.", "Endurance, Intelligence"},
     };
     static_assert(sizeof(skills) / sizeof(skills[0]) == SKILL_COUNT);
     for (int id = 0; id < SKILL_COUNT; ++id) {
@@ -187,6 +188,37 @@ int skillsInit()
         if (messageListGetItem(&gSkillsMessageList, &messageListItem)) {
             gSkillDescriptions[skill].attributes = messageListItem.text;
         }
+    }
+
+    static const char* sheetName[SKILL_COUNT] = {
+        "Explore: rifle", "Explore: heavy", "Repair: machines", "Explore: hands",
+        "Explore: blade", "Explore: throw", "Repair: bandages", "Repair: clinic",
+        "Explore: quiet", "Repair: locks", "Trade: quiet hands", "Repair: snares",
+        "Repair: books", "Repair", "Speech", "Trade", "Trade: odds", "Explore",
+    };
+    static const char* sheetDetail[SKILL_COUNT] = {
+        "Shoot a rifle, a revolver, or a shotgun.",
+        "Handle a weapon too big for one hand.",
+        "Keep motors, lamps, and pumps running.",
+        "Fight with your hands when a tool is out of reach.",
+        "Fight with a knife or another tool up close.",
+        "Throw a line, a rock, or a tool and hit.",
+        "Stop bleeding and wrap a wound.",
+        "Treat a serious injury.",
+        "Move without drawing the town's attention.",
+        "Open a lock without a key.",
+        "Take or leave something without being seen.",
+        "Spot a snare, or set one.",
+        "Read a manual and make sense of a machine.",
+        "Fix what the weather breaks.",
+        "Talk someone into the sensible choice.",
+        "Buy, sell, and come out ahead.",
+        "Know when a wager is a bad idea.",
+        "Read the weather, the road, and the woods.",
+    };
+    for (int skill = 0; skill < SKILL_COUNT; skill++) {
+        gSkillDescriptions[skill].name = const_cast<char*>(sheetName[skill]);
+        gSkillDescriptions[skill].description = const_cast<char*>(sheetDetail[skill]);
     }
 
     for (int index = 0; index < NUM_TAGGED_SKILLS; index++) {
@@ -297,10 +329,14 @@ int skillGetValue(Object* critter, int skill)
         value += traitGetSkillModifier(skill);
         value += perkGetSkillModifier(critter, skill);
         value += skillGetGameDifficultyModifier(skill);
+        value -= maineDaySkillPenalty();
     }
 
     if (value > 300) {
         value = 300;
+    }
+    if (value < 0) {
+        value = 0;
     }
 
     return value;

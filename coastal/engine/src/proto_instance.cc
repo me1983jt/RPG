@@ -1127,6 +1127,10 @@ static int _protinstTestDroppedExplosive(Object* explosiveItem)
 int _obj_use_item(Object* a1, Object* a2)
 {
     int rc = _protinst_use_item(a1, a2);
+    const int usedPid = a2 != nullptr ? a2->pid : -1;
+    if ((rc == 1 || rc == 2) && a1 == gDude) {
+        maineConsumed(usedPid);
+    }
     if (rc == 1 || rc == 2) {
         Object* root = objectGetOwner(a2);
         if (root != nullptr) {
