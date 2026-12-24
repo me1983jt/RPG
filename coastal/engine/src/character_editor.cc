@@ -1433,6 +1433,393 @@ static int characterEditorShowFieldRecord(bool creation)
     return result;
 }
 
+// Full-screen creation sheet: classic arrangement, slate panels, amber values.
+static int characterEditorShowCreationBoard()
+{
+    constexpr int nameEvent = 19100;
+    constexpr int ageEvent = 19101;
+    constexpr int maleEvent = 19102;
+    constexpr int femaleEvent = 19103;
+    constexpr int cancelEvent = 19104;
+    constexpr int optionsEvent = 19105;
+    constexpr int doneEvent = 19106;
+    constexpr int statEvent = 19110;
+    constexpr int subEvent = 19120;
+    constexpr int addEvent = 19130;
+    constexpr int skillEvent = 19140;
+    constexpr int traitEvent = 19170;
+
+    const int width = screenGetWidth();
+    const int height = screenGetHeight();
+    if (width < 640 || height < 480) {
+        return -1;
+    }
+    const int win = windowCreate(0, 0, width, height, 0, WINDOW_MODAL | WINDOW_HIDDEN);
+    if (win == -1) {
+        return -1;
+    }
+    auto* pixels = windowGetBuffer(win);
+    if (pixels == nullptr) {
+        windowDestroy(win);
+        return -1;
+    }
+
+    struct Box {
+        int x, y, w, h;
+    };
+    const auto sx = [&](int v) { return v * width / 1280; };
+    const auto sy = [&](int v) { return v * height / 720; };
+    const auto box = [&](int x, int y, int w, int h) {
+        return Box{sx(x), sy(y), std::max(8, sx(w)), std::max(8, sy(h))};
+    };
+
+    const Box nameBox = box(24, 36, 300, 52);
+    const Box ageBox = box(332, 36, 120, 52);
+    const Box maleBox = box(460, 36, 130, 52);
+    const Box femaleBox = box(598, 36, 130, 52);
+    const Box pointsBox = box(740, 36, 250, 52);
+    const Box tagsBox = box(1000, 36, 256, 52);
+    Box statBoxes[PRIMARY_STAT_COUNT];
+    Box subBoxes[PRIMARY_STAT_COUNT];
+    Box addBoxes[PRIMARY_STAT_COUNT];
+    for (int i = 0; i < PRIMARY_STAT_COUNT; ++i) {
+        const int y = 116 + i * 58;
+        statBoxes[i] = box(24, y, 250, 52);
+        subBoxes[i] = box(287, y, 76, 52);
+        addBoxes[i] = box(370, y, 76, 52);
+    }
+    Box derivedBoxes[12];
+    const int derivedCount = 1 + EDITOR_DERIVED_STAT_COUNT;
+    for (int i = 0; i < derivedCount; ++i) {
+        const int col = i % 2;
+        const int row = i / 2;
+        derivedBoxes[i] = box(470 + col * 200, 116 + row * 48, 192, 42);
+    }
+    const Box cardBox = box(880, 116, 376, 156);
+    Box traitBoxes[TRAIT_COUNT];
+    for (int i = 0; i < TRAIT_COUNT; ++i) {
+        const int col = i % 2;
+        const int row = i / 2;
+        traitBoxes[i] = box(880 + col * 188, 302 + row * 28, 182, 25);
+    }
+    Box skillBoxes[SKILL_COUNT];
+    for (int i = 0; i < SKILL_COUNT; ++i) {
+        const int col = i % 6;
+        const int row = i / 6;
+        skillBoxes[i] = box(24 + col * 206, 548 + row * 36, 198, 32);
+    }
+    const Box cancelBox = box(24, 664, 180, 48);
+    const Box optionsBox = box(214, 664, 180, 48);
+    const Box doneBox = box(1076, 664, 180, 48);
+
+    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    const int bg = rgb(3, 4, 5);
+    const int panel = rgb(5, 6, 7);
+    const int deep = rgb(2, 3, 4);
+    const int edge = rgb(8, 12, 13);
+    const int ink = rgb(28, 29, 29);
+    const int muted = rgb(20, 23, 24);
+    const int amber = rgb(31, 25, 13);
+    const int amberEdge = rgb(31, 22, 8);
+    const int selectFill = rgb(4, 7, 8);
+    const int tagFill = rgb(9, 6, 3);
+    const int traitFill = rgb(6, 8, 10);
+    const int traitEdge = rgb(17, 23, 26);
+    const int maleFill = rgb(6, 9, 11);
+    const int doneFill = rgb(15, 10, 4);
+    const int cancelFill = rgb(3, 3, 3);
+
+    const auto fill = [&](int x, int y, int w, int h, int color) {
+        if (w < 1 || h < 1) return;
+        if (x < 0) { w += x; x = 0; }
+        if (y < 0) { h += y; y = 0; }
+        if (x >= width || y >= height) return;
+        if (x + w > width) w = width - x;
+        if (y + h > height) h = height - y;
+        if (w < 1 || h < 1) return;
+        bufferFill(pixels + y * width + x, w, h, width, color);
+    };
+    const auto frame = [&](const Box& area, int fillColor, int outline) {
+        fill(area.x, area.y, area.w, area.h, outline);
+        fill(area.x + 2, area.y + 2, area.w - 4, area.h - 4, fillColor);
+        const int radius = 4;
+        for (int cy = 0; cy < radius; ++cy) {
+            for (int cx = 0; cx < radius; ++cx) {
+                if (cx * cx + cy * cy <= radius) continue;
+                const int corners[4][2] = {
+                    {area.x + cx, area.y + cy},
+                    {area.x + area.w - 1 - cx, area.y + cy},
+                    {area.x + cx, area.y + area.h - 1 - cy},
+                    {area.x + area.w - 1 - cx, area.y + area.h - 1 - cy},
+                };
+                for (const auto& corner : corners) {
+                    if (corner[0] >= 0 && corner[1] >= 0 && corner[0] < width && corner[1] < height) {
+                        pixels[corner[1] * width + corner[0]] = bg;
+                    }
+                }
+            }
+        }
+    };
+    const auto textIn = [&](const Box& area, const char* value, int color, bool center) {
+        if (value == nullptr || area.w < 8 || area.h < fontGetLineHeight()) return;
+        const int textWidth = fontGetStringWidth(value);
+        int x = center ? area.x + std::max(2, (area.w - textWidth) / 2) : area.x + 6;
+        const int y = area.y + std::max(0, (area.h - fontGetLineHeight()) / 2);
+        if (x < area.x + 2) x = area.x + 2;
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
+        fontDrawText(pixels + y * width + x, value, std::max(1, area.x + area.w - x - 4), width, color);
+    };
+    const auto hit = [&](const Box& area, int code) {
+        return buttonCreate(win, area.x, area.y, area.w, area.h, -1, -1, -1, code,
+            nullptr, nullptr, nullptr, 0) != -1;
+    };
+
+    bool registered = hit(nameBox, nameEvent) && hit(ageBox, ageEvent)
+        && hit(maleBox, maleEvent) && hit(femaleBox, femaleEvent)
+        && hit(cancelBox, cancelEvent) && hit(optionsBox, optionsEvent) && hit(doneBox, doneEvent);
+    for (int i = 0; i < PRIMARY_STAT_COUNT && registered; ++i) {
+        registered = hit(statBoxes[i], statEvent + i)
+            && hit(subBoxes[i], subEvent + i)
+            && hit(addBoxes[i], addEvent + i);
+    }
+    for (int i = 0; i < SKILL_COUNT && registered; ++i) {
+        registered = hit(skillBoxes[i], skillEvent + i);
+    }
+    for (int i = 0; i < TRAIT_COUNT && registered; ++i) {
+        registered = hit(traitBoxes[i], traitEvent + i);
+    }
+    if (!registered) {
+        windowDestroy(win);
+        return -1;
+    }
+
+    if (gCharacterEditorWindow != -1) {
+        windowHide(gCharacterEditorWindow);
+    }
+    const int oldFont = fontGetCurrent();
+    int focus = 0;
+    int focusIndex = 0;
+    int result = -1;
+    bool redraw = true;
+    windowShow(win);
+    while (result == -1 && _game_user_wants_to_quit == 0) {
+        sharedFpsLimiter.mark();
+        const bool male = critterGetStat(gDude, STAT_GENDER) == 0;
+        const auto tagged = [&](int skill) {
+            return std::find(gCharacterEditorTempTaggedSkills,
+                gCharacterEditorTempTaggedSkills + NUM_TAGGED_SKILLS, skill)
+                != gCharacterEditorTempTaggedSkills + NUM_TAGGED_SKILLS;
+        };
+        const auto chosen = [&](int trait) {
+            return trait == gCharacterEditorTempTraits[0] || trait == gCharacterEditorTempTraits[1];
+        };
+        if (redraw) {
+            fill(0, 0, width, height, bg);
+            fontSetCurrent(103);
+            frame(nameBox, panel, edge);
+            const char* who = critterGetName(gDude);
+            char nameText[64];
+            snprintf(nameText, sizeof(nameText), "Name  %s", who != nullptr && who[0] != '\0' ? who : "None");
+            textIn(nameBox, nameText, ink, true);
+            frame(ageBox, panel, edge);
+            char ageText[32];
+            snprintf(ageText, sizeof(ageText), "Age  %d", critterGetStat(gDude, STAT_AGE));
+            textIn(ageBox, ageText, ink, true);
+            frame(maleBox, male ? maleFill : panel, male ? amberEdge : edge);
+            textIn(maleBox, "Male", ink, true);
+            frame(femaleBox, male ? panel : maleFill, male ? edge : amberEdge);
+            textIn(femaleBox, "Female", ink, true);
+            frame(pointsBox, deep, edge);
+            char summary[64];
+            snprintf(summary, sizeof(summary), "%d character points", gCharacterEditorRemainingCharacterPoints);
+            textIn(pointsBox, summary, amber, true);
+            int traitsLeft = 2;
+            if (gCharacterEditorTempTraits[0] != -1) --traitsLeft;
+            if (gCharacterEditorTempTraits[1] != -1) --traitsLeft;
+            frame(tagsBox, deep, edge);
+            snprintf(summary, sizeof(summary), "%d tags    %d traits", gCharacterEditorTaggedSkillCount, traitsLeft);
+            textIn(tagsBox, summary, amber, true);
+
+            fontSetCurrent(101);
+            fontDrawText(pixels + sy(98) * width + sx(24), "SPECIAL", 120, width, muted);
+            fontDrawText(pixels + sy(98) * width + sx(470), "DERIVED", 120, width, muted);
+            fontDrawText(pixels + sy(282) * width + sx(880), "OPTIONAL TRAITS", 200, width, muted);
+            fontDrawText(pixels + sy(530) * width + sx(24), "TAG SKILLS", 160, width, muted);
+
+            fontSetCurrent(103);
+            for (int i = 0; i < PRIMARY_STAT_COUNT; ++i) {
+                const bool selected = focus == 0 && focusIndex == i;
+                frame(statBoxes[i], selected ? selectFill : panel, selected ? amberEdge : edge);
+                textIn(Box{statBoxes[i].x, statBoxes[i].y, subBoxes[i].x - sx(74) - statBoxes[i].x, statBoxes[i].h}, statGetName(i), ink, false);
+                char value[8];
+                snprintf(value, sizeof(value), "%d", critterGetStat(gDude, i));
+                Box valueBox{subBoxes[i].x - sx(70), statBoxes[i].y, sx(64), statBoxes[i].h};
+                textIn(valueBox, value, amber, true);
+                frame(subBoxes[i], deep, edge);
+                textIn(subBoxes[i], "-", ink, true);
+                frame(addBoxes[i], deep, edge);
+                textIn(addBoxes[i], "+", ink, true);
+            }
+
+            fontSetCurrent(101);
+            for (int i = 0; i < derivedCount; ++i) {
+                const int stat = i == 0 ? STAT_MAXIMUM_HIT_POINTS : gCharacterEditorDerivedStatsMap[i - 1];
+                const bool percent = stat == STAT_DAMAGE_RESISTANCE || stat == STAT_POISON_RESISTANCE
+                    || stat == STAT_RADIATION_RESISTANCE || stat == STAT_CRITICAL_CHANCE;
+                frame(derivedBoxes[i], deep, edge);
+                textIn(Box{derivedBoxes[i].x, derivedBoxes[i].y, derivedBoxes[i].w - sx(60), derivedBoxes[i].h}, statGetName(stat), muted, false);
+                char value[16];
+                snprintf(value, sizeof(value), percent ? "%d%%" : "%d", critterGetStat(gDude, stat));
+                Box valueBox{derivedBoxes[i].x + derivedBoxes[i].w - sx(56), derivedBoxes[i].y, sx(50), derivedBoxes[i].h};
+                textIn(valueBox, value, amber, true);
+            }
+
+            frame(cardBox, deep, edge);
+            const char* title = focus == 0 ? statGetName(focusIndex)
+                : focus == 1 ? skillGetName(focusIndex) : traitGetName(focusIndex);
+            const char* description = focus == 0 ? statGetDescription(focusIndex)
+                : focus == 1 ? skillGetDescription(focusIndex) : traitGetDescription(focusIndex);
+            fontSetCurrent(103);
+            textIn(Box{cardBox.x + 8, cardBox.y + 6, cardBox.w - 16, sy(28)}, title, amber, false);
+            fontSetCurrent(101);
+            short breaks[WORD_WRAP_MAX_COUNT];
+            short count = 0;
+            if (description != nullptr && wordWrap(description, cardBox.w - sx(36), breaks, &count) == 0) {
+                const int lineHeight = fontGetLineHeight() + 3;
+                int y = cardBox.y + sy(40);
+                for (int i = 0; i + 1 < count && y + lineHeight < cardBox.y + cardBox.h - 4; ++i, y += lineHeight) {
+                    char line[160];
+                    snprintf(line, sizeof(line), "%.*s", breaks[i + 1] - breaks[i], description + breaks[i]);
+                    textIn(Box{cardBox.x + 8, y, cardBox.w - 16, lineHeight}, line, ink, false);
+                }
+            }
+
+            for (int i = 0; i < TRAIT_COUNT; ++i) {
+                const bool on = chosen(i);
+                frame(traitBoxes[i], on ? traitFill : deep, on ? traitEdge : edge);
+                fontSetCurrent(101);
+                textIn(traitBoxes[i], traitGetName(i), on ? ink : muted, false);
+            }
+            for (int i = 0; i < SKILL_COUNT; ++i) {
+                const bool on = tagged(i);
+                frame(skillBoxes[i], on ? tagFill : panel, on ? amberEdge : edge);
+                fontSetCurrent(101);
+                textIn(Box{skillBoxes[i].x, skillBoxes[i].y, skillBoxes[i].w - sx(56), skillBoxes[i].h}, skillGetName(i), ink, false);
+                char value[16];
+                snprintf(value, sizeof(value), on ? "TAG" : "%d%%", skillGetValue(gDude, i));
+                Box valueBox{skillBoxes[i].x + skillBoxes[i].w - sx(52), skillBoxes[i].y, sx(48), skillBoxes[i].h};
+                textIn(valueBox, value, on ? amber : muted, true);
+            }
+
+            frame(cancelBox, cancelFill, edge);
+            frame(optionsBox, panel, edge);
+            frame(doneBox, doneFill, amberEdge);
+            fontSetCurrent(103);
+            textIn(cancelBox, "Cancel", ink, true);
+            textIn(optionsBox, "Options", ink, true);
+            textIn(doneBox, "Done", ink, true);
+            windowRefresh(win);
+            redraw = false;
+        }
+        renderPresent();
+
+        int key = inputGetInput();
+        if (key == cancelEvent || key == KEY_ESCAPE) {
+            result = 1;
+        } else if (key == doneEvent || key == KEY_RETURN) {
+            char line1[128];
+            char line2[128];
+            const char* lines[] = {line2};
+            if (gCharacterEditorRemainingCharacterPoints != 0) {
+                soundPlayFile("iisxxxx1");
+                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 118));
+                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 119));
+                showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                redraw = true;
+            } else if (gCharacterEditorTaggedSkillCount > 0) {
+                soundPlayFile("iisxxxx1");
+                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 142));
+                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 143));
+                showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                redraw = true;
+            } else if (_is_supper_bonus()) {
+                soundPlayFile("iisxxxx1");
+                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 157));
+                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 158));
+                showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
+                redraw = true;
+            } else if (compat_stricmp(critterGetName(gDude), "None") == 0) {
+                soundPlayFile("iisxxxx1");
+                snprintf(line1, sizeof(line1), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 160));
+                snprintf(line2, sizeof(line2), "%s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 161));
+                if (showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_YES_NO) == 0) {
+                    redraw = true;
+                } else {
+                    result = 0;
+                }
+            } else {
+                soundPlayFile("ib1p1xx1");
+                result = 0;
+            }
+        } else if (key == nameEvent) {
+            characterEditorEditName();
+            redraw = true;
+        } else if (key == ageEvent) {
+            characterEditorEditAge();
+            redraw = true;
+        } else if (key == maleEvent || key == femaleEvent) {
+            if (critterSetBaseStat(gDude, STAT_GENDER, key == maleEvent ? 0 : 1) == 0) {
+                _proto_dude_update_gender();
+                critterUpdateDerivedStats(gDude);
+            }
+            redraw = true;
+        } else if (key == optionsEvent) {
+            characterEditorShowOptions();
+            redraw = true;
+        } else if (key >= statEvent && key < statEvent + PRIMARY_STAT_COUNT) {
+            focus = 0;
+            focusIndex = key - statEvent;
+            redraw = true;
+        } else if (key >= subEvent && key < subEvent + PRIMARY_STAT_COUNT) {
+            const int stat = key - subEvent;
+            focus = 0;
+            focusIndex = stat;
+            if (critterDecBaseStat(gDude, stat) == 0) {
+                ++gCharacterEditorRemainingCharacterPoints;
+                critterUpdateDerivedStats(gDude);
+            }
+            redraw = true;
+        } else if (key >= addEvent && key < addEvent + PRIMARY_STAT_COUNT) {
+            const int stat = key - addEvent;
+            focus = 0;
+            focusIndex = stat;
+            const int value = critterGetBaseStatWithTraitModifier(gDude, stat) + critterGetBonusStat(gDude, stat);
+            if (gCharacterEditorRemainingCharacterPoints > 0 && value < 10 && critterIncBaseStat(gDude, stat) == 0) {
+                --gCharacterEditorRemainingCharacterPoints;
+                critterUpdateDerivedStats(gDude);
+            }
+            redraw = true;
+        } else if (key >= skillEvent && key < skillEvent + SKILL_COUNT) {
+            focus = 1;
+            focusIndex = key - skillEvent;
+            characterEditorToggleTaggedSkill(focusIndex);
+            redraw = true;
+        } else if (key >= traitEvent && key < traitEvent + TRAIT_COUNT) {
+            focus = 2;
+            focusIndex = key - traitEvent;
+            characterEditorToggleOptionalTrait(focusIndex);
+            redraw = true;
+        }
+        sharedFpsLimiter.throttle();
+    }
+    windowDestroy(win);
+    fontSetCurrent(oldFont);
+    if (result == -1 && gCharacterEditorWindow != -1) {
+        windowShow(gCharacterEditorWindow);
+    }
+    return result == -1 ? 1 : result;
+}
+
 // 0x431DF8
 int characterEditorShow(bool isCreationMode)
 {
@@ -1463,7 +1850,7 @@ int characterEditorShow(bool isCreationMode)
         }
     }
 
-    int rc = isCreationMode ? -1 : characterEditorShowFieldRecord(false);
+    int rc = isCreationMode ? characterEditorShowCreationBoard() : characterEditorShowFieldRecord(false);
     if (rc == -1 && !isCreationMode && gCharacterEditorHasFreePerk) {
         if (perkDialogShow() == 1) gCharacterEditorHasFreePerk = 0;
     }
