@@ -68,23 +68,7 @@ typedef enum Preference {
     RANGE_PREF_COUNT = LAST_RANGE_PREF - FIRST_RANGE_PREF + 1,
 } Preference;
 
-typedef enum PreferencesWindowFrm {
-    PREFERENCES_WINDOW_FRM_BACKGROUND,
-    // Knob (for range preferences)
-    PREFERENCES_WINDOW_FRM_KNOB_OFF,
-    // 4-way switch (for primary preferences)
-    PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH,
-    // 2-way switch (for secondary preferences)
-    PREFERENCES_WINDOW_FRM_SECONDARY_SWITCH,
-    PREFERENCES_WINDOW_FRM_CHECKBOX_ON,
-    PREFERENCES_WINDOW_FRM_CHECKBOX_OFF,
-    PREFERENCES_WINDOW_FRM_6,
-    // Active knob (for range preferences)
-    PREFERENCES_WINDOW_FRM_KNOB_ON,
-    PREFERENCES_WINDOW_FRM_LITTLE_RED_BUTTON_UP,
-    PREFERENCES_WINDOW_FRM_LITTLE_RED_BUTTON_DOWN,
-    PREFERENCES_WINDOW_FRM_COUNT,
-} PreferencesWindowFrm;
+
 
 typedef struct PreferenceDescription {
     // The number of options.
@@ -218,18 +202,7 @@ static const double dbl_50C2D8 = 0.2;
 static const double dbl_50C2E0 = 2.0;
 
 // 0x5197CC
-static const int gPreferencesWindowFrmIds[PREFERENCES_WINDOW_FRM_COUNT] = {
-    240, // prefscrn.frm - options screen
-    241, // prfsldof.frm - options screen
-    242, // prfbknbs.frm - options screen
-    243, // prflknbs.frm - options screen
-    244, // prfxin.frm - options screen
-    245, // prfxout.frm - options screen
-    246, // prefcvr.frm - options screen
-    247, // prfsldon.frm - options screen
-    8, // lilredup.frm - little red button up
-    9, // lilreddn.frm - little red button down
-};
+
 
 // 0x6637E8
 static MessageList gPreferencesMessageList;
@@ -345,7 +318,7 @@ static int gPreferencesRunning1;
 static int gPreferencesCombatSpeed1;
 
 // 0x6639A0
-static int _plyrspdbid;
+static void drawPlayerSpeedCheckbox();
 
 // 0x6639A4
 static int gPreferencesItemHighlight1;
@@ -394,7 +367,7 @@ static PreferenceDescription gPreferenceDescriptions[PREF_COUNT] = {
     { 2, 0, 374, 451, 0, 0, { 207, 218, 0, 0 }, 0, GAME_CONFIG_MOUSE_SENSITIVITY_KEY, 1.0, 2.5, nullptr },
 };
 
-static FrmImage _preferencesFrmImages[PREFERENCES_WINDOW_FRM_COUNT];
+
 static int _oldFont;
 
 int preferencesInit()
@@ -517,7 +490,7 @@ static void preferencesSetDefaults(bool a1)
         for (int index = 0; index < PREF_COUNT; index++) {
             _UpdateThing(index);
         }
-        _win_set_button_rest_state(_plyrspdbid, gPreferencesPlayerSpeedup1, 0);
+        drawPlayerSpeedCheckbox();
         windowRefresh(gPreferencesWindow);
         _changed = true;
     }
@@ -565,6 +538,24 @@ static void _JustUpdate_()
 }
 
 // 0x491A68
+static void drawPreferenceMark(int x, int y, int width, int height, bool selected)
+{
+    auto* pixels = gPreferencesWindowBuffer + y * PREFERENCES_WINDOW_WIDTH + x;
+    bufferFill(pixels, width, height, PREFERENCES_WINDOW_WIDTH, _colorTable[selected ? 18979 : 5283]);
+    ::maine::true_color_ui::panel(gPreferencesWindow, PREFERENCES_WINDOW_WIDTH, PREFERENCES_WINDOW_HEIGHT,
+        x, y, width, height, pixels, PREFERENCES_WINDOW_WIDTH,
+        selected ? ::maine::true_color_ui::amber : ::maine::true_color_ui::steel);
+}
+
+static void drawPlayerSpeedCheckbox()
+{
+    drawPreferenceMark(383, 68, 22, 22, gPreferencesPlayerSpeedup1 != 0);
+    if (gPreferencesPlayerSpeedup1) {
+        auto* pixels = gPreferencesWindowBuffer + 72 * PREFERENCES_WINDOW_WIDTH + 390;
+        fontDrawText(pixels, "+", 10, PREFERENCES_WINDOW_WIDTH, _colorTable[32767]);
+    }
+}
+
 static void drawPreferenceSlider(int y, int knobX, bool pressed)
 {
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
@@ -636,7 +627,10 @@ static void _UpdateThing(int index)
         }
 
         int value = *(meta->valuePtr);
-        blitBufferToBufferTrans(_preferencesFrmImages[PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH].getData() + (46 * 47) * value, 46, 47, 46, gPreferencesWindowBuffer + 640 * meta->knobY + meta->knobX, 640);
+        for (int position = 0; position < meta->valuesCount; ++position) {
+            drawPreferenceMark(meta->knobX + 3 + position * 10, meta->knobY + 17,
+                8, 14, position == value);
+        }
     } else if (index >= FIRST_SECONDARY_PREF && index <= LAST_SECONDARY_PREF) {
         int secondaryOptionIndex = index - FIRST_SECONDARY_PREF;
 
@@ -664,7 +658,10 @@ static void _UpdateThing(int index)
         if (index == PREF_COMBAT_MESSAGES) {
             value ^= 1;
         }
-        blitBufferToBufferTrans(_preferencesFrmImages[PREFERENCES_WINDOW_FRM_SECONDARY_SWITCH].getData() + (22 * 25) * value, 22, 25, 22, gPreferencesWindowBuffer + 640 * meta->knobY + meta->knobX, 640);
+        for (int position = 0; position < 2; ++position) {
+            drawPreferenceMark(meta->knobX + position * 11, meta->knobY + 5,
+                10, 15, position == value);
+        }
     } else if (index >= FIRST_RANGE_PREF && index <= LAST_RANGE_PREF) {
         blitBufferToBuffer(gPreferencesPanelBackground + 640 * (meta->knobY - 12) + 384, 240, 24, 640, gPreferencesWindowBuffer + 640 * (meta->knobY - 12) + 384, 640);
         switch (index) {
@@ -977,7 +974,6 @@ void brightnessDecrease()
 static int preferencesWindowInit()
 {
     int i;
-    int fid;
     char* messageItemText;
     int x;
     int y;
@@ -998,16 +994,6 @@ static int preferencesWindowInit()
     _oldFont = fontGetCurrent();
 
     _SaveSettings();
-
-    for (i = PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH; i <= PREFERENCES_WINDOW_FRM_CHECKBOX_OFF; i++) {
-        fid = buildFid(OBJ_TYPE_INTERFACE, gPreferencesWindowFrmIds[i], 0, 0, 0);
-        if (!_preferencesFrmImages[i].lock(fid)) {
-            while (--i >= PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH) {
-                _preferencesFrmImages[i].unlock();
-            }
-            return -1;
-        }
-    }
 
     _changed = false;
 
@@ -1035,9 +1021,6 @@ static int preferencesWindowInit()
         if (gPreferencesBackdrop != -1) {
             windowDestroy(gPreferencesBackdrop);
             gPreferencesBackdrop = -1;
-        }
-        for (i = PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH; i <= PREFERENCES_WINDOW_FRM_CHECKBOX_OFF; i++) {
-            _preferencesFrmImages[i].unlock();
         }
         return -1;
     }
@@ -1139,24 +1122,9 @@ static int preferencesWindowInit()
         gPreferenceDescriptions[i].btn = buttonCreate(gPreferencesWindow, x, y, width, height, mouseEnterEventCode, mouseExitEventCode, mouseDownEventCode, mouseUpEventCode, nullptr, nullptr, nullptr, 32);
     }
 
-    _plyrspdbid = buttonCreate(gPreferencesWindow,
-        383,
-        68,
-        _preferencesFrmImages[PREFERENCES_WINDOW_FRM_CHECKBOX_OFF].getWidth(),
-        _preferencesFrmImages[PREFERENCES_WINDOW_FRM_CHECKBOX_ON].getHeight(),
-        -1,
-        -1,
-        524,
-        524,
-        _preferencesFrmImages[PREFERENCES_WINDOW_FRM_CHECKBOX_OFF].getData(),
-        _preferencesFrmImages[PREFERENCES_WINDOW_FRM_CHECKBOX_ON].getData(),
-        nullptr,
-        BUTTON_FLAG_TRANSPARENT | BUTTON_FLAG_0x01 | BUTTON_FLAG_0x02);
-    if (_plyrspdbid != -1) {
-        _win_set_button_rest_state(_plyrspdbid, gPreferencesPlayerSpeedup1, 0);
-    }
-
-    buttonSetCallbacks(_plyrspdbid, _gsound_med_butt_press, _gsound_med_butt_press);
+    buttonCreate(gPreferencesWindow, 379, 62, 30, 34,
+        -1, -1, -1, 524, nullptr, nullptr, nullptr, 0);
+    drawPlayerSpeedCheckbox();
 
     static MaineMenuButtonArt footerArt[3];
     constexpr int messageIds[] = {120, 4, 121};
@@ -1187,10 +1155,6 @@ static int preferencesWindowFree()
     if (gPreferencesBackdrop != -1) {
         windowDestroy(gPreferencesBackdrop);
         gPreferencesBackdrop = -1;
-    }
-
-    for (int index = PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH; index <= PREFERENCES_WINDOW_FRM_CHECKBOX_OFF; index++) {
-        _preferencesFrmImages[index].unlock();
     }
 
     fontSetCurrent(_oldFont);
@@ -1579,6 +1543,8 @@ static void _DoThing(int eventCode)
         }
     } else if (preferenceIndex == 19) {
         gPreferencesPlayerSpeedup1 ^= 1;
+        drawPlayerSpeedCheckbox();
+        windowRefresh(gPreferencesWindow);
     }
 
     _changed = true;

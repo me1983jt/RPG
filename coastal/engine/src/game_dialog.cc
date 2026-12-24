@@ -60,9 +60,9 @@ namespace fallout {
 #define GAME_DIALOG_REPLY_WINDOW_HEIGHT 76
 
 #define GAME_DIALOG_OPTIONS_WINDOW_X 18
-#define GAME_DIALOG_OPTIONS_WINDOW_Y 324
+#define GAME_DIALOG_OPTIONS_WINDOW_Y 303
 #define GAME_DIALOG_OPTIONS_WINDOW_WIDTH 450
-#define GAME_DIALOG_OPTIONS_WINDOW_HEIGHT 142
+#define GAME_DIALOG_OPTIONS_WINDOW_HEIGHT 163
 
 #define GAME_DIALOG_REVIEW_WINDOW_WIDTH 640
 #define GAME_DIALOG_REVIEW_WINDOW_HEIGHT 480
@@ -2103,7 +2103,7 @@ void _gdProcessUpdate()
 
     bool hasEmpathy = perkGetRank(gDude, PERK_EMPATHY) != 0;
 
-    int width = _optionRect.right - _optionRect.left - 4;
+    const int choiceGap = gGameDialogOptionEntriesLength <= 8 ? 5 : 3;
 
     MessageListItem messageListItem;
 
@@ -2209,13 +2209,18 @@ void _gdProcessUpdate()
             bufferFill(pixels + _optionRect.top * GAME_DIALOG_OPTIONS_WINDOW_WIDTH + 10,
                 GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 20, 1, GAME_DIALOG_OPTIONS_WINDOW_WIDTH,
                 _colorTable[(14 << 10) | (10 << 5) | 6]);
-            _optionRect.top += 3;
+            ::maine::true_color_ui::panel(gGameDialogOptionsWindow,
+                GAME_DIALOG_OPTIONS_WINDOW_WIDTH, GAME_DIALOG_OPTIONS_WINDOW_HEIGHT,
+                10, _optionRect.top, GAME_DIALOG_OPTIONS_WINDOW_WIDTH - 20, 1,
+                pixels + _optionRect.top * GAME_DIALOG_OPTIONS_WINDOW_WIDTH + 10,
+                GAME_DIALOG_OPTIONS_WINDOW_WIDTH, ::maine::true_color_ui::rust);
+            _optionRect.top += choiceGap;
 
             const int hitHeight = _optionRect.top - y;
             if (hitHeight <= 2) {
                 continue;
             }
-            dialogOptionEntry->btn = buttonCreate(gGameDialogOptionsWindow, 2, y, width, hitHeight,
+            dialogOptionEntry->btn = buttonCreate(gGameDialogOptionsWindow, 0, y, GAME_DIALOG_OPTIONS_WINDOW_WIDTH, hitHeight,
                 1200 + index, 1300 + index, -1, kDialogChoiceEvent + index, nullptr, nullptr, nullptr, 0);
             if (dialogOptionEntry->btn != -1) {
                 buttonSetCallbacks(dialogOptionEntry->btn, _gsound_red_butt_press, _gsound_red_butt_release);

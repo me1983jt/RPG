@@ -76,9 +76,9 @@ constexpr int kSaveSlots = 10;
 constexpr int kSaveColumns = 2;
 constexpr int kSaveSlotX = 22;
 constexpr int kSaveSlotY = 70;
-constexpr int kSaveSlotWidth = 144;
-constexpr int kSaveSlotHeight = 54;
-constexpr int kSaveSlotGap = 6;
+constexpr int kSaveSlotWidth = 148;
+constexpr int kSaveSlotHeight = 57;
+constexpr int kSaveSlotGap = 5;
 constexpr int kSaveGridWidth = kSaveColumns * (kSaveSlotWidth + kSaveSlotGap) - kSaveSlotGap;
 constexpr int kSaveGridHeight = (kSaveSlots / kSaveColumns) * (kSaveSlotHeight + kSaveSlotGap) - kSaveSlotGap;
 
@@ -1433,15 +1433,15 @@ static int lsgWindowInit(int windowType)
 
     static MaineMenuButtonArt doneArt;
     static MaineMenuButtonArt cancelArt;
-    maineMenuButton(gLoadSaveWindow, {342, 392, 126, 55},
+    maineMenuButton(gLoadSaveWindow, {335, 382, 139, 68},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 104), 500, doneArt);
-    maineMenuButton(gLoadSaveWindow, {476, 392, 126, 55},
+    maineMenuButton(gLoadSaveWindow, {480, 382, 139, 68},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 105), 501, cancelArt);
 
     static MaineMenuButtonArt previousArt;
     static MaineMenuButtonArt nextArt;
-    maineMenuButton(gLoadSaveWindow, {22, 392, 144, 55}, "Previous slot", KEY_ARROW_UP, previousArt);
-    maineMenuButton(gLoadSaveWindow, {172, 392, 144, 55}, "Next slot", KEY_ARROW_DOWN, nextArt);
+    maineMenuButton(gLoadSaveWindow, {22, 382, 148, 68}, "Previous slot", KEY_ARROW_UP, previousArt);
+    maineMenuButton(gLoadSaveWindow, {175, 382, 148, 68}, "Next slot", KEY_ARROW_DOWN, nextArt);
 
     buttonCreate(gLoadSaveWindow, kSaveSlotX, kSaveSlotY, kSaveGridWidth, kSaveGridHeight,
         -1, -1, -1, 502, nullptr, nullptr, nullptr, BUTTON_FLAG_TRANSPARENT);
