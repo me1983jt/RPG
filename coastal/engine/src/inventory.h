@@ -24,6 +24,7 @@ void _inven_reset_dude();
 void inventoryOpen();
 void _adjust_ac(Object* critter, Object* oldArmor, Object* newArmor);
 void inventoryOpenUseItemOn(Object* targetObj);
+void inventoryPaintMaineItemIcon(Object* item, unsigned char* pixels, int size, int pitch);
 Object* critterGetItem2(Object* critter);
 Object* critterGetItem1(Object* critter);
 Object* critterGetArmor(Object* critter);

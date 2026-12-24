@@ -178,13 +178,7 @@ namespace fallout {
 
 #define INVENTORY_NORMAL_WINDOW_PC_ROTATION_DELAY (1000U / ROTATION_COUNT)
 
-typedef enum InventoryArrowFrm {
-    INVENTORY_ARROW_FRM_LEFT_ARROW_UP,
-    INVENTORY_ARROW_FRM_LEFT_ARROW_DOWN,
-    INVENTORY_ARROW_FRM_RIGHT_ARROW_UP,
-    INVENTORY_ARROW_FRM_RIGHT_ARROW_DOWN,
-    INVENTORY_ARROW_FRM_COUNT,
-} InventoryArrowFrm;
+
 
 typedef enum InventoryWindowCursor {
     INVENTORY_WINDOW_CURSOR_HAND,
@@ -300,14 +294,6 @@ static const int gSummaryStats2[7] = {
     STAT_DAMAGE_RESISTANCE_FIRE,
     STAT_DAMAGE_RESISTANCE_PLASMA,
     STAT_DAMAGE_RESISTANCE_EXPLOSION,
-};
-
-// 0x46E708
-static const int gInventoryArrowFrmIds[INVENTORY_ARROW_FRM_COUNT] = {
-    122, // left arrow up
-    123, // left arrow down
-    124, // right arrow up
-    125, // right arrow down
 };
 
 // The number of items to show in scroller.
@@ -512,29 +498,73 @@ static int gInventoryWindowMaxY;
 // 0x59E974
 static int gInventoryWindowMaxX;
 
+struct MaineInventoryIcon {
+    const char* path;
+    int sourceSize;
+};
+
+static MaineInventoryIcon inventoryIconForItem(Object* item)
+{
+    switch (item->pid) {
+    case 4: return {"maine/art/items/knife.rgba", 48};
+    case 10:
+    case 532: return {"maine/art/items/rifle.rgba", 48};
+    case 95: return {"maine/art/items/shell.rgba", 48};
+    case 534: return {"maine/art/items/bbpie.rgba", 48};
+    }
+    switch (itemGetType(item)) {
+    case ITEM_TYPE_WEAPON: return {"maine/art/ui/icons/target.rgba", 24};
+    case ITEM_TYPE_ARMOR: return {"maine/art/ui/icons/equipment.rgba", 24};
+    case ITEM_TYPE_AMMO: return {"maine/art/ui/icons/action.rgba", 24};
+    case ITEM_TYPE_DRUG: return {"maine/art/ui/icons/health.rgba", 24};
+    case ITEM_TYPE_CONTAINER: return {"maine/art/ui/icons/inventory.rgba", 24};
+    default: return {"maine/art/ui/icons/skills.rgba", 24};
+    }
+}
+
+static bool inventoryPaintIcon(unsigned char* pixels, int size, int pitch, const MaineInventoryIcon& icon)
+{
+    const int source = 2 * icon.sourceSize;
+    std::vector<uint8_t> artwork(static_cast<size_t>(source) * source * 4);
+    if (!::maine::true_color_ui::readArtwork(icon.path, artwork)) return false;
+    mainePaintIndexedArtwork(pixels, size, size, pitch, artwork, source, source, 0, 0);
+    return true;
+}
+
+void inventoryPaintMaineItemIcon(Object* item, unsigned char* pixels, int size, int pitch)
+{
+    if (size < 4 || pitch < size || inventoryPaintIcon(pixels, size, pitch, inventoryIconForItem(item))) return;
+    const int inset = size / 4;
+    const int extent = size - 2 * inset;
+    const auto edge = _colorTable[(23 << 10) | (16 << 5) | 8];
+    const auto fill = _colorTable[(11 << 10) | (9 << 5) | 6];
+    auto* badge = pixels + inset * pitch + inset;
+    bufferFill(badge, extent, extent, pitch, edge);
+    bufferFill(badge + pitch + 1, extent - 2, extent - 2, pitch, fill);
+}
+
+static bool inventorySetItemDragCursor(Object* item)
+{
+    constexpr int size = 28;
+    static std::array<unsigned char, size * size> pixels;
+    pixels.fill(0);
+    inventoryPaintMaineItemIcon(item, pixels.data(), size, size);
+    return mouseSetFrame(pixels.data(), size, size, size, size / 2, size / 2, 0) == 0;
+}
+
 static void inventoryDrawItemIcon(Object* item, int x, int y, int width, int height, int owner = gInventoryWindow)
 {
-    const char* path = nullptr;
-    switch (item->pid) {
-    case 4: path = "maine/art/items/knife.rgba"; break;
-    case 10:
-    case 532: path = "maine/art/items/rifle.rgba"; break;
-    case 95: path = "maine/art/items/shell.rgba"; break;
-    case 534: path = "maine/art/items/bbpie.rgba"; break;
-    }
+    const auto icon = inventoryIconForItem(item);
     const int pitch = windowGetWidth(owner);
     const int windowHeight = windowGetHeight(owner);
     auto* pixels = windowGetBuffer(owner);
     const int size = std::min({width, height, 48});
     const int ix = x + (width - size) / 2;
     const int iy = y + (height - size) / 2;
-    if (path && ::maine::true_color_ui::loadArtwork(owner, pitch, windowHeight,
-            ix, iy, size, size, pixels + iy * pitch + ix, pitch, path, nullptr, 48, 48)) {
-        return;
-    }
-    const int fid = itemGetInventoryFid(item);
-    artRender(fid, pixels + y * pitch + x, width, height, pitch);
-    ::maine::hd_ui::icon(owner, fid, x, y, width, height);
+    auto* destination = pixels + iy * pitch + ix;
+    inventoryPaintMaineItemIcon(item, destination, size, pitch);
+    ::maine::true_color_ui::loadArtwork(owner, pitch, windowHeight, ix, iy, size, size,
+        destination, pitch, icon.path, nullptr, icon.sourceSize, icon.sourceSize);
 }
 
 static void inventoryPaintWornMetal(unsigned char* buffer, int pitch, int x, int y, int width, int height)
@@ -1995,15 +2025,8 @@ static void _inven_pickup(int buttonCode, int indexOffset)
         _display_inventory(indexOffset, itemIndex, INVENTORY_WINDOW_TYPE_NORMAL);
     }
 
-    FrmImage itemInventoryFrmImage;
-    int itemInventoryFid = itemGetInventoryFid(item);
-    if (itemInventoryFrmImage.lock(itemInventoryFid)) {
-        int width = itemInventoryFrmImage.getWidth();
-        int height = itemInventoryFrmImage.getHeight();
-        unsigned char* data = itemInventoryFrmImage.getData();
-        mouseSetFrame(data, width, height, width, width / 2, height / 2, 0);
-        soundPlayFile("ipickup1");
-    }
+    const bool itemCursor = inventorySetItemDragCursor(item);
+    if (itemCursor) soundPlayFile("ipickup1");
 
     if (itemInHand != nullptr) {
         _inven_update_lighting(nullptr);
@@ -2019,10 +2042,7 @@ static void _inven_pickup(int buttonCode, int indexOffset)
         sharedFpsLimiter.throttle();
     } while ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_REPEAT) != 0);
 
-    if (itemInventoryFrmImage.isLocked()) {
-        itemInventoryFrmImage.unlock();
-        soundPlayFile("iputdown");
-    }
+    if (itemCursor) soundPlayFile("iputdown");
 
     if (mouseHitTestInWindow(gInventoryWindow, INVENTORY_GRID_ORIGIN_X, INVENTORY_SCROLLER_Y, INVENTORY_GRID_ORIGIN_X + INVENTORY_GRID_COLUMNS * INVENTORY_SLOT_WIDTH, INVENTORY_SCROLLER_Y + (gInventorySlotsCount / INVENTORY_GRID_COLUMNS) * INVENTORY_SLOT_HEIGHT)) {
         int x;
@@ -3723,11 +3743,8 @@ static void inventoryWindowOpenContextMenu(int keyCode, int inventoryWindowType)
 // 0x473904
 int inventoryOpenLooting(Object* looter, Object* target)
 {
-    int arrowFrmIds[INVENTORY_ARROW_FRM_COUNT];
-    FrmImage arrowFrmImages[INVENTORY_ARROW_FRM_COUNT];
     MessageListItem messageListItem;
 
-    memcpy(arrowFrmIds, gInventoryArrowFrmIds, sizeof(gInventoryArrowFrmIds));
 
     if (looter != _inven_dude) {
         return 0;
@@ -3842,60 +3859,10 @@ int inventoryOpenLooting(Object* looter, Object* target)
             }
 
             if (critterCount > 1) {
-                int fid;
-                int btn;
-
-                // Setup left arrow button.
-                fid = buildFid(OBJ_TYPE_INTERFACE, arrowFrmIds[INVENTORY_ARROW_FRM_LEFT_ARROW_UP], 0, 0, 0);
-                arrowFrmImages[INVENTORY_ARROW_FRM_LEFT_ARROW_UP].lock(fid);
-
-                fid = buildFid(OBJ_TYPE_INTERFACE, arrowFrmIds[INVENTORY_ARROW_FRM_LEFT_ARROW_DOWN], 0, 0, 0);
-                arrowFrmImages[INVENTORY_ARROW_FRM_LEFT_ARROW_DOWN].lock(fid);
-
-                if (arrowFrmImages[INVENTORY_ARROW_FRM_LEFT_ARROW_UP].isLocked() && arrowFrmImages[INVENTORY_ARROW_FRM_LEFT_ARROW_DOWN].isLocked()) {
-                    btn = buttonCreate(gInventoryWindow,
-                        436,
-                        162,
-                        20,
-                        18,
-                        -1,
-                        -1,
-                        KEY_PAGE_UP,
-                        -1,
-                        arrowFrmImages[INVENTORY_ARROW_FRM_LEFT_ARROW_UP].getData(),
-                        arrowFrmImages[INVENTORY_ARROW_FRM_LEFT_ARROW_DOWN].getData(),
-                        nullptr,
-                        0);
-                    if (btn != -1) {
-                        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-                    }
-                }
-
-                // Setup right arrow button.
-                fid = buildFid(OBJ_TYPE_INTERFACE, arrowFrmIds[INVENTORY_ARROW_FRM_RIGHT_ARROW_UP], 0, 0, 0);
-                arrowFrmImages[INVENTORY_ARROW_FRM_RIGHT_ARROW_UP].lock(fid);
-
-                fid = buildFid(OBJ_TYPE_INTERFACE, arrowFrmIds[INVENTORY_ARROW_FRM_RIGHT_ARROW_DOWN], 0, 0, 0);
-                arrowFrmImages[INVENTORY_ARROW_FRM_RIGHT_ARROW_DOWN].lock(fid);
-
-                if (arrowFrmImages[INVENTORY_ARROW_FRM_RIGHT_ARROW_UP].isLocked() && arrowFrmImages[INVENTORY_ARROW_FRM_RIGHT_ARROW_DOWN].isLocked()) {
-                    btn = buttonCreate(gInventoryWindow,
-                        456,
-                        162,
-                        20,
-                        18,
-                        -1,
-                        -1,
-                        KEY_PAGE_DOWN,
-                        -1,
-                        arrowFrmImages[INVENTORY_ARROW_FRM_RIGHT_ARROW_UP].getData(),
-                        arrowFrmImages[INVENTORY_ARROW_FRM_RIGHT_ARROW_DOWN].getData(),
-                        nullptr,
-                        0);
-                    if (btn != -1) {
-                        buttonSetCallbacks(btn, _gsound_red_butt_press, _gsound_red_butt_release);
-                    }
-                }
+                static MaineMenuButtonArt previousArt;
+                static MaineMenuButtonArt nextArt;
+                maineMenuButton(gInventoryWindow, {425, 155, 28, 26}, "<", KEY_PAGE_UP, previousArt);
+                maineMenuButton(gInventoryWindow, {457, 155, 28, 26}, ">", KEY_PAGE_DOWN, nextArt);
 
                 for (int index = 0; index < critterCount; index++) {
                     if (target == critters[index]) {
@@ -4230,15 +4197,8 @@ static InventoryMoveResult _move_inventory(Object* item, int slotIndex, Object* 
         windowRefreshRect(gInventoryWindow, &rect);
     }
 
-    FrmImage itemInventoryFrmImage;
-    int itemInventoryFid = itemGetInventoryFid(item);
-    if (itemInventoryFrmImage.lock(itemInventoryFid)) {
-        int width = itemInventoryFrmImage.getWidth();
-        int height = itemInventoryFrmImage.getHeight();
-        unsigned char* data = itemInventoryFrmImage.getData();
-        mouseSetFrame(data, width, height, width, width / 2, height / 2, 0);
-        soundPlayFile("ipickup1");
-    }
+    const bool itemCursor = inventorySetItemDragCursor(item);
+    if (itemCursor) soundPlayFile("ipickup1");
 
     do {
         sharedFpsLimiter.mark();
@@ -4249,10 +4209,7 @@ static InventoryMoveResult _move_inventory(Object* item, int slotIndex, Object* 
         sharedFpsLimiter.throttle();
     } while ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_REPEAT) != 0);
 
-    if (itemInventoryFrmImage.isLocked()) {
-        itemInventoryFrmImage.unlock();
-        soundPlayFile("iputdown");
-    }
+    if (itemCursor) soundPlayFile("iputdown");
 
     InventoryMoveResult result = INVENTORY_MOVE_RESULT_FAILED;
     MessageListItem messageListItem;
@@ -4444,15 +4401,8 @@ static void _barter_move_inventory(Object* item, int quantity, int slotIndex, in
         windowRefreshRect(gInventoryWindow, &rect);
     }
 
-    FrmImage itemInventoryFrmImage;
-    int itemInventoryFid = itemGetInventoryFid(item);
-    if (itemInventoryFrmImage.lock(itemInventoryFid)) {
-        int width = itemInventoryFrmImage.getWidth();
-        int height = itemInventoryFrmImage.getHeight();
-        unsigned char* data = itemInventoryFrmImage.getData();
-        mouseSetFrame(data, width, height, width, width / 2, height / 2, 0);
-        soundPlayFile("ipickup1");
-    }
+    const bool itemCursor = inventorySetItemDragCursor(item);
+    if (itemCursor) soundPlayFile("ipickup1");
 
     do {
         sharedFpsLimiter.mark();
@@ -4463,10 +4413,7 @@ static void _barter_move_inventory(Object* item, int quantity, int slotIndex, in
         sharedFpsLimiter.throttle();
     } while ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_REPEAT) != 0);
 
-    if (itemInventoryFrmImage.isLocked()) {
-        itemInventoryFrmImage.unlock();
-        soundPlayFile("iputdown");
-    }
+    if (itemCursor) soundPlayFile("iputdown");
 
     int endX, endY;
     mouseGetPosition(&endX, &endY);
@@ -4536,15 +4483,8 @@ static void _barter_move_from_table_inventory(Object* item, int quantity, int sl
         windowRefreshRect(gInventoryWindow, &rect);
     }
 
-    FrmImage itemInventoryFrmImage;
-    int itemInventoryFid = itemGetInventoryFid(item);
-    if (itemInventoryFrmImage.lock(itemInventoryFid)) {
-        int width = itemInventoryFrmImage.getWidth();
-        int height = itemInventoryFrmImage.getHeight();
-        unsigned char* data = itemInventoryFrmImage.getData();
-        mouseSetFrame(data, width, height, width, width / 2, height / 2, 0);
-        soundPlayFile("ipickup1");
-    }
+    const bool itemCursor = inventorySetItemDragCursor(item);
+    if (itemCursor) soundPlayFile("ipickup1");
 
     do {
         sharedFpsLimiter.mark();
@@ -4555,10 +4495,7 @@ static void _barter_move_from_table_inventory(Object* item, int quantity, int sl
         sharedFpsLimiter.throttle();
     } while ((mouseGetEvent() & MOUSE_EVENT_LEFT_BUTTON_REPEAT) != 0);
 
-    if (itemInventoryFrmImage.isLocked()) {
-        itemInventoryFrmImage.unlock();
-        soundPlayFile("iputdown");
-    }
+    if (itemCursor) soundPlayFile("iputdown");
 
     MessageListItem messageListItem;
 

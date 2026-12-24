@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include <algorithm>
+#include <iterator>
+#include <cstdlib>
 
 #include "actions.h"
 #include "animation.h"
@@ -1630,6 +1632,42 @@ Object* gameMouseGetObjectUnderCursor(int objectType, bool a2, int elevation)
     return v4;
 }
 
+static void drawWorldCursor(unsigned char* pixels, int width, int height, int pitch,
+    int cursor, bool mirror = false)
+{
+    const auto art = maine::makeCursorArt(cursor, 0);
+    constexpr int colors[]{0, (5 << 10) | (4 << 5) | 3, (23 << 10) | (14 << 5) | 7,
+        (31 << 10) | (28 << 5) | 21, (29 << 10) | (8 << 5) | 5};
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const int sx = (mirror ? width - 1 - x : x) * maine::cursorSize / width;
+            const int sy = y * maine::cursorSize / height;
+            const auto value = art[sy * maine::cursorSize + sx];
+            pixels[y * pitch + x] = value == 0 ? 0 : std::max<unsigned char>(1, _colorTable[colors[value]]);
+        }
+    }
+}
+
+static void drawWorldAction(unsigned char* pixels, int width, int height, int pitch, int item, bool selected)
+{
+    constexpr const char* labels[] = {"Close", "Drop", "Pack", "Look", "Turn", "Talk", "Use", "Ammo", "Skill", "Push"};
+    if (item < 0 || item >= static_cast<int>(std::size(labels)) || width < 3 || height < 3) return;
+    bufferFill(pixels, width, height, pitch, _colorTable[5283]);
+    bufferFill(pixels + pitch + 1, width - 2, height - 2, pitch,
+        _colorTable[selected ? (21 << 10) | (13 << 5) | 5 : (8 << 10) | (7 << 5) | 5]);
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    const char initials[]{labels[item][0], '\0'};
+    const char* text = fontGetStringWidth(labels[item]) <= width - 2 ? labels[item] : initials;
+    const int textWidth = fontGetStringWidth(text);
+    const int textHeight = fontGetLineHeight();
+    if (textWidth <= width - 2 && textHeight <= height - 2) {
+        fontDrawText(pixels + ((height - textHeight) / 2) * pitch + (width - textWidth) / 2,
+            text, textWidth, pitch, _colorTable[32308]);
+    }
+    fontSetCurrent(oldFont);
+}
+
 // 0x44CFA0
 int gameMouseRenderPrimaryAction(int x, int y, int menuItem, int width, int height)
 {
@@ -1649,11 +1687,9 @@ int gameMouseRenderPrimaryAction(int x, int y, int menuItem, int width, int heig
         return 0;
     }
 
-    unsigned char* arrowFrmData = artGetFrameData(arrowFrm, 0, 0);
     int arrowFrmWidth = artGetWidth(arrowFrm, 0, 0);
     int arrowFrmHeight = artGetHeight(arrowFrm, 0, 0);
 
-    unsigned char* menuItemFrmData = artGetFrameData(menuItemFrm, 0, 0);
     int menuItemFrmWidth = artGetWidth(menuItemFrm, 0, 0);
     int menuItemFrmHeight = artGetHeight(menuItemFrm, 0, 0);
 
@@ -1682,7 +1718,10 @@ int gameMouseRenderPrimaryAction(int x, int y, int menuItem, int width, int heig
 
         arrowFid = buildFid(OBJ_TYPE_INTERFACE, 285, 0, 0, 0);
         arrowFrm = artLock(arrowFid, &arrowFrmHandle);
-        arrowFrmData = artGetFrameData(arrowFrm, 0, 0);
+        if (arrowFrm == nullptr) {
+            artUnlock(menuItemFrmHandle);
+            return -1;
+        }
         arrowFrmDest += menuItemFrmWidth;
 
         gGameMouseActionPickFrm->xOffsets[0] = -gGameMouseActionPickFrm->xOffsets[0];
@@ -1698,8 +1737,9 @@ int gameMouseRenderPrimaryAction(int x, int y, int menuItem, int width, int heig
 
     memset(gGameMouseActionPickFrmData, 0, gGameMouseActionPickFrmDataSize);
 
-    blitBufferToBuffer(arrowFrmData, arrowFrmWidth, arrowFrmHeight, arrowFrmWidth, arrowFrmDest, gGameMouseActionPickFrmWidth);
-    blitBufferToBuffer(menuItemFrmData, menuItemFrmWidth, menuItemFrmHeight, menuItemFrmWidth, menuItemFrmDest, gGameMouseActionPickFrmWidth);
+    drawWorldCursor(arrowFrmDest, arrowFrmWidth, arrowFrmHeight, gGameMouseActionPickFrmWidth,
+        MOUSE_CURSOR_ARROW, maxX >= width);
+    drawWorldAction(menuItemFrmDest, menuItemFrmWidth, menuItemFrmHeight, gGameMouseActionPickFrmWidth, menuItem, false);
 
     artUnlock(arrowFrmHandle);
     artUnlock(menuItemFrmHandle);
@@ -1754,7 +1794,7 @@ int gameMouseRenderActionMenuItems(int x, int y, const int* menuItems, int menuI
     CacheEntry* arrowFrmHandle;
     Art* arrowFrm = artLock(fid, &arrowFrmHandle);
     if (arrowFrm == nullptr) {
-        // FIXME: Unlock arts.
+        for (int i = 0; i < menuItemsLength; ++i) artUnlock(menuItemFrmHandles[i]);
         return -1;
     }
 
@@ -1775,9 +1815,7 @@ int gameMouseRenderActionMenuItems(int x, int y, const int* menuItems, int menuI
     unsigned char* v22 = gGameMouseActionMenuFrmData;
     unsigned char* v58 = v22;
 
-    unsigned char* arrowData;
     if (x + arrowWidth + menuItemWidth - 1 < width) {
-        arrowData = artGetFrameData(arrowFrm, 0, 0);
         v58 = v22 + arrowWidth;
         if (height <= v60) {
             _gmouse_3d_menu_frame_hot_y += v24;
@@ -1785,10 +1823,7 @@ int gameMouseRenderActionMenuItems(int x, int y, const int* menuItems, int menuI
             gGameMouseActionMenuFrm->yOffsets[0] -= v24;
         }
     } else {
-        // Mirrored arrow (from left to right).
-        fid = buildFid(OBJ_TYPE_INTERFACE, 285, 0, 0, 0);
-        arrowFrm = artLock(fid, &arrowFrmHandle);
-        arrowData = artGetFrameData(arrowFrm, 0, 0);
+        // Leave the action rows aligned with their legacy mouse hit targets.
         gGameMouseActionMenuFrm->xOffsets[0] = -gGameMouseActionMenuFrm->xOffsets[0];
         _gmouse_3d_menu_frame_hot_x += menuItemWidth + arrowWidth;
         if (v60 >= height) {
@@ -1799,12 +1834,13 @@ int gameMouseRenderActionMenuItems(int x, int y, const int* menuItems, int menuI
     }
 
     memset(gGameMouseActionMenuFrmData, 0, gGameMouseActionMenuFrmDataSize);
-    blitBufferToBuffer(arrowData, arrowWidth, arrowHeight, arrowWidth, v22, gGameMouseActionPickFrmWidth);
+    const bool mirror = x + arrowWidth + menuItemWidth - 1 >= width;
+    if (mirror) v22 += menuItemWidth;
+    drawWorldCursor(v22, arrowWidth, arrowHeight, gGameMouseActionMenuFrmWidth, MOUSE_CURSOR_ARROW, mirror);
 
     unsigned char* v38 = v58;
     for (int index = 0; index < menuItemsLength; index++) {
-        unsigned char* data = artGetFrameData(menuItemFrms[index], 0, 0);
-        blitBufferToBuffer(data, menuItemWidth, menuItemHeight, menuItemWidth, v38, gGameMouseActionPickFrmWidth);
+        drawWorldAction(v38, menuItemWidth, menuItemHeight, gGameMouseActionMenuFrmWidth, menuItems[index], index == 0);
         v38 += gGameMouseActionMenuFrmWidth * menuItemHeight;
     }
 
@@ -1842,19 +1878,13 @@ int gameMouseHighlightActionMenuItemAtIndex(int menuItemIndex)
 
     int width = artGetWidth(art, 0, 0);
     int height = artGetHeight(art, 0, 0);
-    unsigned char* data = artGetFrameData(art, 0, 0);
-    blitBufferToBuffer(data, width, height, width, _gmouse_3d_menu_actions_start + gGameMouseActionMenuFrmWidth * height * gGameMouseActionMenuHighlightedItemIndex, gGameMouseActionMenuFrmWidth);
     artUnlock(handle);
-
-    fid = buildFid(OBJ_TYPE_INTERFACE, gGameMouseActionMenuItemFrmIds[gGameMouseActionMenuItems[menuItemIndex]] - 1, 0, 0, 0);
-    art = artLock(fid, &handle);
-    if (art == nullptr) {
-        return -1;
-    }
-
-    data = artGetFrameData(art, 0, 0);
-    blitBufferToBuffer(data, width, height, width, _gmouse_3d_menu_actions_start + gGameMouseActionMenuFrmWidth * height * menuItemIndex, gGameMouseActionMenuFrmWidth);
-    artUnlock(handle);
+    const int pitch = gGameMouseActionMenuFrmWidth;
+    const int previous = gGameMouseActionMenuHighlightedItemIndex;
+    drawWorldAction(_gmouse_3d_menu_actions_start + pitch * height * previous,
+        width, height, pitch, gGameMouseActionMenuItems[previous], false);
+    drawWorldAction(_gmouse_3d_menu_actions_start + pitch * height * menuItemIndex,
+        width, height, pitch, gGameMouseActionMenuItems[menuItemIndex], true);
 
     gGameMouseActionMenuHighlightedItemIndex = menuItemIndex;
 
@@ -1875,13 +1905,8 @@ int gameMouseRenderAccuracy(const char* string, int color)
 
     int crosshairFrmWidth = artGetWidth(crosshairFrm, 0, 0);
     int crosshairFrmHeight = artGetHeight(crosshairFrm, 0, 0);
-    unsigned char* crosshairFrmData = artGetFrameData(crosshairFrm, 0, 0);
-    blitBufferToBuffer(crosshairFrmData,
-        crosshairFrmWidth,
-        crosshairFrmHeight,
-        crosshairFrmWidth,
-        gGameMouseActionHitFrmData,
-        gGameMouseActionHitFrmWidth);
+    drawWorldCursor(gGameMouseActionHitFrmData, crosshairFrmWidth, crosshairFrmHeight,
+        gGameMouseActionHitFrmWidth, MOUSE_CURSOR_CROSSHAIR);
 
     int oldFont = fontGetCurrent();
     fontSetCurrent(101);
@@ -2158,6 +2183,32 @@ void gameMouseActionMenuFree()
 // 0x44DF1C
 static int gmouse_3d_set_flat_fid(int fid, Rect* rect)
 {
+    const int index = fid & 0xFFF;
+    if (index == 249 || index == 250 || index == 251 || index == 293) {
+        CacheEntry* handle;
+        if (Art* frame = artLock(fid, &handle)) {
+            const int width = artGetWidth(frame, 0, 0);
+            const int height = artGetHeight(frame, 0, 0);
+            auto* pixels = artGetFrameData(frame, 0, 0);
+            if (pixels && width > 0 && height > 0) {
+                if (index == 249) {
+                    bufferFill(pixels, width, height, width, 0);
+                    const auto edge = _colorTable[(29 << 10) | (21 << 5) | 8];
+                    for (int y = 0; y < height; ++y) {
+                        const int x = std::abs(y * 2 - height + 1) * (width - 1) / (2 * height);
+                        pixels[y * width + x] = edge;
+                        pixels[y * width + width - 1 - x] = edge;
+                    }
+                } else {
+                    const int cursor = index == 250 ? MOUSE_CURSOR_ARROW
+                        : index == 251 ? MOUSE_CURSOR_CROSSHAIR : MOUSE_CURSOR_USE_CROSSHAIR;
+                    drawWorldCursor(pixels, width, height, width, cursor);
+                }
+            }
+            artUnlock(handle);
+        }
+    }
+
     if (objectSetFid(gGameMouseHexCursor, fid, rect) == 0) {
         return 0;
     }

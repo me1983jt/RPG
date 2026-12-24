@@ -73,6 +73,8 @@ static constexpr int kDialogueTextColor = (29 << 10) | (27 << 5) | 21;
 static constexpr ::maine::material_ui::Rect kReviewTranscript{28, 67, 452, 369};
 static std::vector<unsigned char> gDialogReviewBackground;
 static std::vector<unsigned char> gDialogTalkBackground;
+static constexpr int kCompanionPanelHeight = 190;
+static std::array<unsigned char, GAME_DIALOG_WINDOW_WIDTH * kCompanionPanelHeight> gCompanionPanel;
 static std::vector<unsigned char> gDialogOptionsBackground;
 
 static void paintDialoguePanel(unsigned char* pixels, int width, int height, bool inset = false, int pitch = 0)
@@ -3130,19 +3132,23 @@ void _gdialog_barter_cleanup_tables()
 // 0x448740
 int partyMemberControlWindowInit()
 {
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 390, 0, 0, 0);
-    if (!backgroundFrmImage.lock(backgroundFid)) {
-        return -1;
-    }
-
-    unsigned char* backgroundData = backgroundFrmImage.getData();
-    if (backgroundData == nullptr) {
-        partyMemberControlWindowFree();
-        return -1;
-    }
-
-    _dialogue_subwin_len = backgroundFrmImage.getHeight();
+    _dialogue_subwin_len = kCompanionPanelHeight;
+    paintDialoguePanel(gCompanionPanel.data(), GAME_DIALOG_WINDOW_WIDTH, kCompanionPanelHeight);
+    auto* backgroundData = gCompanionPanel.data();
+    const int pitch = GAME_DIALOG_WINDOW_WIDTH;
+    const int oldFont = fontGetCurrent();
+    fontSetCurrent(101);
+    const auto label = [&](int x, int y, const char* text) {
+        fontDrawText(backgroundData + y * pitch + x, text, 104, pitch, _colorTable[32308]);
+    };
+    label(12, 20, "Weapon");
+    label(12, 49, "Armor");
+    label(133, 96, "Health");
+    label(133, 113, "Best skill");
+    label(133, 131, "Carry weight");
+    label(133, 148, "Melee damage");
+    label(133, 167, "Action points");
+    fontSetCurrent(oldFont);
     int controlWindowX = (screenGetWidth() - GAME_DIALOG_WINDOW_WIDTH) / 2;
     int controlWindowY = (screenGetHeight() - GAME_DIALOG_WINDOW_HEIGHT) / 2 + GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len;
     gGameDialogWindow = windowCreate(controlWindowX,
@@ -3160,8 +3166,7 @@ int partyMemberControlWindowInit()
     unsigned char* src = windowGetBuffer(gGameDialogBackgroundWindow);
     blitBufferToBuffer(src + (GAME_DIALOG_WINDOW_WIDTH) * (GAME_DIALOG_WINDOW_HEIGHT - _dialogue_subwin_len), GAME_DIALOG_WINDOW_WIDTH, _dialogue_subwin_len, GAME_DIALOG_WINDOW_WIDTH, windowBuffer, GAME_DIALOG_WINDOW_WIDTH);
     _gdialog_scroll_subwin(gGameDialogWindow, true, backgroundData, windowBuffer, nullptr, _dialogue_subwin_len);
-    ::maine::hd_ui::background(gGameDialogWindow, backgroundFrmImage);
-    backgroundFrmImage.unlock();
+    maineWindowTrueColor(gGameDialogWindow, backgroundData, GAME_DIALOG_WINDOW_WIDTH, kCompanionPanelHeight);
 
     static std::array<MaineMenuButtonArt, 4> art;
     _gdialog_buttons[0] = maineMenuButton(gGameDialogWindow, {554, 32, 77, 41},
@@ -3243,12 +3248,10 @@ void partyMemberControlWindowFree()
         }
     }
 
-    // control.frm - party member control interface
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 390, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        _gdialog_scroll_subwin(gGameDialogWindow, false, backgroundFrmImage.getData(), windowGetBuffer(gGameDialogWindow), windowGetBuffer(gGameDialogBackgroundWindow) + (GAME_DIALOG_WINDOW_WIDTH) * (480 - _dialogue_subwin_len), _dialogue_subwin_len);
-    }
+    _gdialog_scroll_subwin(gGameDialogWindow, false, gCompanionPanel.data(),
+        windowGetBuffer(gGameDialogWindow),
+        windowGetBuffer(gGameDialogBackgroundWindow) + GAME_DIALOG_WINDOW_WIDTH * (GAME_DIALOG_WINDOW_HEIGHT - kCompanionPanelHeight),
+        kCompanionPanelHeight);
 
     windowDestroy(gGameDialogWindow);
     gGameDialogWindow = -1;
@@ -3263,26 +3266,15 @@ void partyMemberControlWindowUpdate()
     unsigned char* windowBuffer = windowGetBuffer(gGameDialogWindow);
     int windowWidth = windowGetWidth(gGameDialogWindow);
 
-    FrmImage backgroundFrmImage;
-    int backgroundFid = buildFid(OBJ_TYPE_INTERFACE, 390, 0, 0, 0);
-    if (backgroundFrmImage.lock(backgroundFid)) {
-        int width = backgroundFrmImage.getWidth();
-        unsigned char* buffer = backgroundFrmImage.getData();
-
-        // Clear "Weapon Used:".
-        blitBufferToBuffer(buffer + width * 20 + 112, 110, fontGetLineHeight(), width, windowBuffer + windowWidth * 20 + 112, windowWidth);
-
-        // Clear "Armor Used:".
-        blitBufferToBuffer(buffer + width * 49 + 112, 110, fontGetLineHeight(), width, windowBuffer + windowWidth * 49 + 112, windowWidth);
-
-        // Clear character preview.
-        blitBufferToBuffer(buffer + width * 84 + 8, 70, 98, width, windowBuffer + windowWidth * 84 + 8, windowWidth);
-
-        // Clear ?
-        blitBufferToBuffer(buffer + width * 80 + 232, 132, 106, width, windowBuffer + windowWidth * 80 + 232, windowWidth);
-
-        backgroundFrmImage.unlock();
-    }
+    const auto restore = [&](int x, int y, int width, int height) {
+        const int offset = windowWidth * y + x;
+        blitBufferToBuffer(gCompanionPanel.data() + offset, width, height, windowWidth,
+            windowBuffer + offset, windowWidth);
+    };
+    restore(112, 20, 110, fontGetLineHeight());
+    restore(112, 49, 110, fontGetLineHeight());
+    restore(8, 84, 70, 98);
+    restore(232, 80, 132, 106);
 
     MessageListItem messageListItem;
     char* text;
@@ -3292,13 +3284,13 @@ void partyMemberControlWindowUpdate()
     Object* item2 = critterGetItem2(gGameDialogSpeaker);
     text = item2 != nullptr ? itemGetName(item2) : getmsg(&gProtoMessageList, &messageListItem, 10);
     snprintf(formattedText, sizeof(formattedText), "%s", text);
-    fontDrawText(windowBuffer + windowWidth * 20 + 112, formattedText, 110, windowWidth, _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 20 + 112, formattedText, 110, windowWidth, _colorTable[32308]);
 
     // Render armor.
     Object* armor = critterGetArmor(gGameDialogSpeaker);
     text = armor != nullptr ? itemGetName(armor) : getmsg(&gProtoMessageList, &messageListItem, 10);
     snprintf(formattedText, sizeof(formattedText), "%s", text);
-    fontDrawText(windowBuffer + windowWidth * 49 + 112, formattedText, 110, windowWidth, _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 49 + 112, formattedText, 110, windowWidth, _colorTable[32308]);
 
     // Render preview.
     CacheEntry* previewHandle;
@@ -3316,24 +3308,24 @@ void partyMemberControlWindowUpdate()
     int maximumHitPoints = critterGetStat(gGameDialogSpeaker, STAT_MAXIMUM_HIT_POINTS);
     int hitPoints = critterGetStat(gGameDialogSpeaker, STAT_CURRENT_HIT_POINTS);
     snprintf(formattedText, sizeof(formattedText), "%d/%d", hitPoints, maximumHitPoints);
-    fontDrawText(windowBuffer + windowWidth * 96 + 240, formattedText, 115, windowWidth, _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 96 + 240, formattedText, 115, windowWidth, _colorTable[32308]);
 
     // Render best skill.
     int bestSkill = partyMemberGetBestSkill(gGameDialogSpeaker);
     text = skillGetName(bestSkill);
     snprintf(formattedText, sizeof(formattedText), "%s", text);
-    fontDrawText(windowBuffer + windowWidth * 113 + 240, formattedText, 115, windowWidth, _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 113 + 240, formattedText, 115, windowWidth, _colorTable[32308]);
 
     // Render weight summary.
     int inventoryWeight = objectGetInventoryWeight(gGameDialogSpeaker);
     int carryWeight = critterGetStat(gGameDialogSpeaker, STAT_CARRY_WEIGHT);
     snprintf(formattedText, sizeof(formattedText), "%d/%d ", inventoryWeight, carryWeight);
-    fontDrawText(windowBuffer + windowWidth * 131 + 240, formattedText, 115, windowWidth, critterIsEncumbered(gGameDialogSpeaker) ? _colorTable[31744] : _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 131 + 240, formattedText, 115, windowWidth, critterIsEncumbered(gGameDialogSpeaker) ? _colorTable[31744] : _colorTable[32308]);
 
     // Render melee damage.
     int meleeDamage = critterGetStat(gGameDialogSpeaker, STAT_MELEE_DAMAGE);
     snprintf(formattedText, sizeof(formattedText), "%d", meleeDamage);
-    fontDrawText(windowBuffer + windowWidth * 148 + 240, formattedText, 115, windowWidth, _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 148 + 240, formattedText, 115, windowWidth, _colorTable[32308]);
 
     int actionPoints;
     if (isInCombat()) {
@@ -3343,7 +3335,7 @@ void partyMemberControlWindowUpdate()
     }
     int maximumActionPoints = critterGetStat(gGameDialogSpeaker, STAT_MAXIMUM_ACTION_POINTS);
     snprintf(formattedText, sizeof(formattedText), "%d/%d ", actionPoints, maximumActionPoints);
-    fontDrawText(windowBuffer + windowWidth * 167 + 240, formattedText, 115, windowWidth, _colorTable[992]);
+    fontDrawText(windowBuffer + windowWidth * 167 + 240, formattedText, 115, windowWidth, _colorTable[32308]);
 
     fontSetCurrent(oldFont);
     windowRefresh(gGameDialogWindow);

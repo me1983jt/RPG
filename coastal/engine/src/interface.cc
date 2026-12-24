@@ -97,7 +97,6 @@ typedef struct InterfaceItemState {
     int primaryHitMode;
     int secondaryHitMode;
     int action;
-    int itemFid;
 } InterfaceItemState;
 
 static int _intface_redraw_items_callback(Object* a1, Object* a2);
@@ -1374,7 +1373,6 @@ int interfaceUpdateItems(bool animated, int leftItemAction, int rightItemAction)
     if (item1 == leftItemState->item && leftItemState->item != nullptr) {
         if (leftItemState->item != nullptr) {
             leftItemState->isDisabled = dudeIsWeaponDisabled(item1);
-            leftItemState->itemFid = itemGetInventoryFid(item1);
         }
     } else {
         Object* oldItem = leftItemState->item;
@@ -1398,12 +1396,10 @@ int interfaceUpdateItems(bool animated, int leftItemAction, int rightItemAction)
                 leftItemState->action = leftItemAction;
             }
 
-            leftItemState->itemFid = itemGetInventoryFid(item1);
         } else {
             leftItemState->isDisabled = 0;
             leftItemState->isWeapon = 1;
             leftItemState->action = INTERFACE_ITEM_ACTION_PRIMARY;
-            leftItemState->itemFid = -1;
 
             // SFALL
             leftItemState->primaryHitMode = unarmedGetPunchHitMode(false);
@@ -1423,7 +1419,6 @@ int interfaceUpdateItems(bool animated, int leftItemAction, int rightItemAction)
     if (item2 == rightItemState->item && rightItemState->item != nullptr) {
         if (rightItemState->item != nullptr) {
             rightItemState->isDisabled = dudeIsWeaponDisabled(rightItemState->item);
-            rightItemState->itemFid = itemGetInventoryFid(rightItemState->item);
         }
     } else {
         Object* oldItem = rightItemState->item;
@@ -1446,12 +1441,10 @@ int interfaceUpdateItems(bool animated, int leftItemAction, int rightItemAction)
             } else {
                 rightItemState->action = rightItemAction;
             }
-            rightItemState->itemFid = itemGetInventoryFid(item2);
         } else {
             rightItemState->isDisabled = 0;
             rightItemState->isWeapon = 1;
             rightItemState->action = INTERFACE_ITEM_ACTION_PRIMARY;
-            rightItemState->itemFid = -1;
 
             // SFALL
             rightItemState->primaryHitMode = unarmedGetKickHitMode(false);
@@ -1847,8 +1840,8 @@ static int interfaceBarRefreshMainAction()
             fontDrawText(pixels + (y + shift) * kEquipmentWidth + x + shift,
                 label, kEquipmentWidth - x - shift - 9, kEquipmentWidth, textColor);
         };
-        if (equipped.itemFid != -1) {
-            artRender(equipped.itemFid, pixels + (11 + shift) * kEquipmentWidth + 9 + shift, 58, 45, kEquipmentWidth);
+        if (equipped.item != nullptr) {
+            inventoryPaintMaineItemIcon(equipped.item, pixels + (11 + shift) * kEquipmentWidth + 15 + shift, 45, kEquipmentWidth);
         }
         drawLabel(73, 12, action);
         char value[32];
