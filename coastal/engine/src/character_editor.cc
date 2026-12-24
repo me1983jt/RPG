@@ -576,7 +576,22 @@ static PerkDialogOption gPerkDialogOptionList[DIALOG_PICKER_NUM_OPTIONS];
 static int gCharacterEditorOptionalTraitBtns[TRAIT_COUNT];
 
 // 0x5700E8
-static MessageListItem gCharacterEditorMessageListItem;
+static char* editorMessage(int id)
+{
+    MessageListItem item{};
+    item.num = id;
+    if (!messageListGetItem(&gCharacterEditorMessageList, &item)) {
+        // Data-driven reputation definitions may supply IDs outside the built-in text.
+        char label[48];
+        snprintf(label, sizeof(label), "Reputation entry %d", id);
+        if (!messageListAddText(&gCharacterEditorMessageList, id, label)
+            || !messageListGetItem(&gCharacterEditorMessageList, &item)) {
+            static char fallback[] = "Reputation";
+            return fallback;
+        }
+    }
+    return item.text;
+}
 
 // 0x5700F8
 static char gCharacterEditorCardTitle[48];
@@ -929,7 +944,7 @@ static void editorBuildFooterButton(int slot, int x, int eventCode, int labelId)
 {
     constexpr int width = 92;
     constexpr int height = 24;
-    auto* label = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, labelId);
+    auto* label = editorMessage(labelId);
     auto& art = gEditorFooterButtons[slot];
     for (int state = 0; state < 2; ++state) {
         auto& face = art[state];
@@ -1331,9 +1346,9 @@ static int characterEditorShowFieldRecord(bool creation)
             if (creation && compat_stricmp(critterGetName(gDude), "None") == 0) {
                 char warning[128];
                 snprintf(warning, sizeof(warning), "%s",
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 160));
+                    editorMessage(160));
                 const char* prompt[] = {
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 161)
+                    editorMessage(161)
                 };
                 soundPlayFile("iisxxxx1");
                 if (showDialogBox(warning, prompt, 1, 192, 126, _colorTable[32328],
@@ -1888,11 +1903,11 @@ int characterEditorShow(bool isCreationMode)
                     soundPlayFile("iisxxxx1");
 
                     // You must use all character points
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 118);
+                    messageListItemText = editorMessage(118);
                     strcpy(line1, messageListItemText);
 
                     // before starting the game!
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 119);
+                    messageListItemText = editorMessage(119);
                     strcpy(line2, messageListItemText);
 
                     showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
@@ -1906,11 +1921,11 @@ int characterEditorShow(bool isCreationMode)
                     soundPlayFile("iisxxxx1");
 
                     // You must select all tag skills
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 142);
+                    messageListItemText = editorMessage(142);
                     strcpy(line1, messageListItemText);
 
                     // before starting the game!
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 143);
+                    messageListItemText = editorMessage(143);
                     strcpy(line2, messageListItemText);
 
                     showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
@@ -1924,11 +1939,11 @@ int characterEditorShow(bool isCreationMode)
                     soundPlayFile("iisxxxx1");
 
                     // All stats must be between 1 and 10
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 157);
+                    messageListItemText = editorMessage(157);
                     strcpy(line1, messageListItemText);
 
                     // before starting the game!
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 158);
+                    messageListItemText = editorMessage(158);
                     strcpy(line2, messageListItemText);
 
                     showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
@@ -1942,11 +1957,11 @@ int characterEditorShow(bool isCreationMode)
                     soundPlayFile("iisxxxx1");
 
                     // Warning: You haven't changed your player
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 160);
+                    messageListItemText = editorMessage(160);
                     strcpy(line1, messageListItemText);
 
                     // name. Use this character any way?
-                    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 161);
+                    messageListItemText = editorMessage(161);
                     strcpy(line2, messageListItemText);
 
                     if (showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_YES_NO) == 0) {
@@ -2249,7 +2264,6 @@ static int characterEditorWindowInit()
     int i;
     int v1;
     int v3;
-    char path[COMPAT_MAX_PATH];
     char* str;
     int len;
     int btn;
@@ -2317,10 +2331,7 @@ static int characterEditorWindowInit()
         return -1;
     }
 
-    snprintf(path, sizeof(path), "%s%s", asc_5186C8, "editor.msg");
-
-    if (!messageListLoad(&gCharacterEditorMessageList, path)
-        || !maine::addUiMessages(gCharacterEditorMessageList, maine::editorMenuMessages)) {
+    if (!maine::addUiMessages(gCharacterEditorMessageList, maine::editorMenuMessages)) {
         return -1;
     }
 
@@ -2415,29 +2426,29 @@ static int characterEditorWindowInit()
         fontSetCurrent(103);
 
         // CHAR POINTS
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 116);
+        str = editorMessage(116);
         fontDrawText(gCharacterEditorWindowBuffer + (286 * 640) + 14, str, 640, 640, _colorTable[18979]);
         characterEditorDrawBigNumber(126, 282, 0, gCharacterEditorRemainingCharacterPoints, 0, gCharacterEditorWindow);
 
         // OPTIONAL TRAITS
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 139);
+        str = editorMessage(139);
         fontDrawText(gCharacterEditorWindowBuffer + (326 * 640) + 52, str, 640, 640, _colorTable[18979]);
         characterEditorDrawBigNumber(522, 228, 0, gPerkDialogOptionCount, 0, gCharacterEditorWindow);
 
         // TAG SKILLS
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 138);
+        str = editorMessage(138);
         fontDrawText(gCharacterEditorWindowBuffer + (233 * 640) + 422, str, 640, 640, _colorTable[18979]);
         characterEditorDrawBigNumber(522, 228, 0, gCharacterEditorTaggedSkillCount, 0, gCharacterEditorWindow);
     } else {
         fontSetCurrent(103);
 
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 109);
+        str = editorMessage(109);
         strcpy(perks, str);
 
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 110);
+        str = editorMessage(110);
         strcpy(karma, str);
 
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 111);
+        str = editorMessage(111);
         strcpy(kills, str);
 
         // perks selected
@@ -3051,14 +3062,14 @@ static void characterEditorDrawPerksFolder()
 
     if (gCharacterEditorTempTraits[0] != -1) {
         // TRAITS
-        string = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 156);
+        string = editorMessage(156);
         if (characterEditorFolderViewDrawHeading(string)) {
             gCharacterEditorFolderCardFrmId = 54;
             // Optional Traits
-            gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 146);
+            gCharacterEditorFolderCardTitle = editorMessage(146);
             gCharacterEditorFolderCardSubtitle = nullptr;
             // Optional traits describe your character in more detail. All traits will have positive and negative effects. You may choose up to two traits during creation.
-            gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 147);
+            gCharacterEditorFolderCardDescription = editorMessage(147);
             hasContent = true;
         }
 
@@ -3093,7 +3104,7 @@ static void characterEditorDrawPerksFolder()
 
     if (perk != PERK_COUNT) {
         // PERKS
-        string = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 109);
+        string = editorMessage(109);
         characterEditorFolderViewDrawHeading(string);
 
         for (perk = 0; perk < PERK_COUNT; perk++) {
@@ -3121,10 +3132,10 @@ static void characterEditorDrawPerksFolder()
     if (!hasContent) {
         gCharacterEditorFolderCardFrmId = 71;
         // Perks
-        gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 124);
+        gCharacterEditorFolderCardTitle = editorMessage(124);
         gCharacterEditorFolderCardSubtitle = nullptr;
         // Perks add additional abilities. Every third experience level, you can choose one perk.
-        gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 127);
+        gCharacterEditorFolderCardDescription = editorMessage(127);
     }
 }
 
@@ -3168,7 +3179,7 @@ static int characterEditorDrawKillsFolder()
                 gCharacterEditorFolderCardTitle = gCharacterEditorFolderCardString;
                 gCharacterEditorFolderCardSubtitle = nullptr;
                 gCharacterEditorFolderCardDescription = killTypeGetDescription(kills[i].killTypeId);
-                snprintf(gCharacterEditorFolderCardString, sizeof(gCharacterEditorFolderCardString), "%s %s", killInfo->name, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 126));
+                snprintf(gCharacterEditorFolderCardString, sizeof(gCharacterEditorFolderCardString), "%s %s", killInfo->name, editorMessage(126));
                 hasContent = true;
             }
         }
@@ -3176,9 +3187,9 @@ static int characterEditorDrawKillsFolder()
 
     if (!hasContent) {
         gCharacterEditorFolderCardFrmId = 46;
-        gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 126);
+        gCharacterEditorFolderCardTitle = editorMessage(126);
         gCharacterEditorFolderCardSubtitle = nullptr;
-        gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 129);
+        gCharacterEditorFolderCardDescription = editorMessage(129);
     }
 
     return usedKills;
@@ -3332,7 +3343,7 @@ static void characterEditorDrawPcStats()
 
     int level = pcGetStat(PC_STAT_LEVEL);
     snprintf(stringBuffer, sizeof(stringBuffer), "%s %d",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 113),
+        editorMessage(113),
         level);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 32, stringBuffer, 640, 640, color);
 
@@ -3346,7 +3357,7 @@ static void characterEditorDrawPcStats()
 
     int exp = pcGetStat(PC_STAT_EXPERIENCE);
     snprintf(stringBuffer, sizeof(stringBuffer), "%s %s",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 114),
+        editorMessage(114),
         _itostndn(exp, formattedValueBuffer));
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 32, stringBuffer, 640, 640, color);
 
@@ -3372,7 +3383,7 @@ static void characterEditorDrawPcStats()
     }
 
     snprintf(stringBuffer, sizeof(stringBuffer), "%s %s",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, expMsgId),
+        editorMessage(expMsgId),
         formattedValue);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 32, stringBuffer, 640, 640, color);
 }
@@ -3429,7 +3440,7 @@ static void characterEditorDrawPrimaryStat(int stat, bool animate, int previousV
             messageListItemId = 210;
         }
 
-        description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, messageListItemId);
+        description = editorMessage(messageListItemId);
         fontDrawText(gCharacterEditorWindowBuffer + 640 * (gCharacterEditorPrimaryStatY[stat] + 8) + 103, description, 640, 640, color);
     } else {
         value = critterGetStat(gDude, stat);
@@ -3457,7 +3468,7 @@ static void characterEditorDrawGender()
     fontSetCurrent(103);
 
     gender = critterGetStat(gDude, STAT_GENDER);
-    str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 107 + gender);
+    str = editorMessage(107 + gender);
 
     strcpy(text, str);
 
@@ -3487,7 +3498,7 @@ static void characterEditorDrawAge()
     fontSetCurrent(103);
 
     age = critterGetStat(gDude, STAT_AGE);
-    str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 104);
+    str = editorMessage(104);
 
     snprintf(text, sizeof(text), "%s %d", str, age);
 
@@ -3596,7 +3607,7 @@ static void characterEditorDrawDerivedStats()
         currHp = critterGetHitPoints(gDude);
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 300);
+    messageListItemText = editorMessage(300);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3612,7 +3623,7 @@ static void characterEditorDrawDerivedStats()
         color = critterGetPoison(gDude) != 0 ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 312);
+    messageListItemText = editorMessage(312);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3625,7 +3636,7 @@ static void characterEditorDrawDerivedStats()
         color = critterGetRadiation(gDude) != 0 ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 313);
+    messageListItemText = editorMessage(313);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3638,7 +3649,7 @@ static void characterEditorDrawDerivedStats()
         color = (conditions & DAM_BLIND) ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 314);
+    messageListItemText = editorMessage(314);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3651,7 +3662,7 @@ static void characterEditorDrawDerivedStats()
         color = (conditions & DAM_CRIP_ARM_RIGHT) ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 315);
+    messageListItemText = editorMessage(315);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3664,7 +3675,7 @@ static void characterEditorDrawDerivedStats()
         color = (conditions & DAM_CRIP_ARM_LEFT) ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 316);
+    messageListItemText = editorMessage(316);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3677,7 +3688,7 @@ static void characterEditorDrawDerivedStats()
         color = (conditions & DAM_CRIP_LEG_RIGHT) ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 317);
+    messageListItemText = editorMessage(317);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3690,7 +3701,7 @@ static void characterEditorDrawDerivedStats()
         color = (conditions & DAM_CRIP_LEG_LEFT) ? _colorTable[992] : _colorTable[1313];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 318);
+    messageListItemText = editorMessage(318);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3705,7 +3716,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 302);
+    messageListItemText = editorMessage(302);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3721,7 +3732,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 301);
+    messageListItemText = editorMessage(301);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3737,7 +3748,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 311);
+    messageListItemText = editorMessage(311);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3753,7 +3764,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 304);
+    messageListItemText = editorMessage(304);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3775,7 +3786,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 305);
+    messageListItemText = editorMessage(305);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3791,7 +3802,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 306);
+    messageListItemText = editorMessage(306);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3807,7 +3818,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 307);
+    messageListItemText = editorMessage(307);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3823,7 +3834,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 308);
+    messageListItemText = editorMessage(308);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3839,7 +3850,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 309);
+    messageListItemText = editorMessage(309);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3855,7 +3866,7 @@ static void characterEditorDrawDerivedStats()
         color = _colorTable[992];
     }
 
-    messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 310);
+    messageListItemText = editorMessage(310);
     snprintf(t, sizeof(t), "%s", messageListItemText);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * y + 194, t, 640, 640, color);
 
@@ -3890,19 +3901,19 @@ static void characterEditorDrawSkills(int a1)
     fontSetCurrent(103);
 
     // SKILLS
-    str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 117);
+    str = editorMessage(117);
     fontDrawText(gCharacterEditorWindowBuffer + 640 * 5 + 380, str, 640, 640, _colorTable[18979]);
 
     if (!gCharacterEditorIsCreationMode) {
         // SKILL POINTS
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 112);
+        str = editorMessage(112);
         fontDrawText(gCharacterEditorWindowBuffer + 640 * 233 + 400, str, 640, 640, _colorTable[18979]);
 
         value = pcGetStat(PC_STAT_UNSPENT_SKILL_POINTS);
         characterEditorDrawBigNumber(522, 228, 0, value, 0, gCharacterEditorWindow);
     } else {
         // TAG SKILLS
-        str = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 138);
+        str = editorMessage(138);
         fontDrawText(gCharacterEditorWindowBuffer + 640 * 233 + 422, str, 640, 640, _colorTable[18979]);
 
         if (a1 == 2 && !gCharacterEditorIsSkillsFirstDraw) {
@@ -4019,8 +4030,8 @@ static void characterEditorDrawCard()
             switch (characterEditorSelectedItem) {
             case 7:
                 // Character Points
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 121);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 120);
+                description = editorMessage(121);
+                title = editorMessage(120);
                 characterEditorDrawCardWithOptions(7, title, nullptr, description);
                 break;
             }
@@ -4038,8 +4049,8 @@ static void characterEditorDrawCard()
                 break;
             case 9:
                 // Next Level
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 123);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 122);
+                description = editorMessage(123);
+                title = editorMessage(122);
                 characterEditorDrawCardWithOptions(9, title, nullptr, description);
                 break;
             }
@@ -4050,43 +4061,43 @@ static void characterEditorDrawCard()
         switch (characterEditorSelectedItem) {
         case EDITOR_HIT_POINTS:
             description = statGetDescription(STAT_MAXIMUM_HIT_POINTS);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 300);
+            title = editorMessage(300);
             graphicId = statGetFrmId(STAT_MAXIMUM_HIT_POINTS);
             characterEditorDrawCardWithOptions(graphicId, title, nullptr, description);
             break;
         case EDITOR_POISONED:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 400);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 312);
+            description = editorMessage(400);
+            title = editorMessage(312);
             characterEditorDrawCardWithOptions(11, title, nullptr, description);
             break;
         case EDITOR_RADIATED:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 401);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 313);
+            description = editorMessage(401);
+            title = editorMessage(313);
             characterEditorDrawCardWithOptions(12, title, nullptr, description);
             break;
         case EDITOR_EYE_DAMAGE:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 402);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 314);
+            description = editorMessage(402);
+            title = editorMessage(314);
             characterEditorDrawCardWithOptions(13, title, nullptr, description);
             break;
         case EDITOR_CRIPPLED_RIGHT_ARM:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 403);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 315);
+            description = editorMessage(403);
+            title = editorMessage(315);
             characterEditorDrawCardWithOptions(14, title, nullptr, description);
             break;
         case EDITOR_CRIPPLED_LEFT_ARM:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 404);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 316);
+            description = editorMessage(404);
+            title = editorMessage(316);
             characterEditorDrawCardWithOptions(15, title, nullptr, description);
             break;
         case EDITOR_CRIPPLED_RIGHT_LEG:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 405);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 317);
+            description = editorMessage(405);
+            title = editorMessage(317);
             characterEditorDrawCardWithOptions(16, title, nullptr, description);
             break;
         case EDITOR_CRIPPLED_LEFT_LEG:
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 406);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 318);
+            description = editorMessage(406);
+            title = editorMessage(318);
             characterEditorDrawCardWithOptions(17, title, nullptr, description);
             break;
         }
@@ -4102,7 +4113,7 @@ static void characterEditorDrawCard()
         const char* attributesDescription = skillGetAttributes(skill);
 
         char formatted[150]; // TODO: Size is probably wrong.
-        const char* base = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 137);
+        const char* base = editorMessage(137);
         int defaultValue = skillGetDefaultValue(skill);
         snprintf(formatted, sizeof(formatted), "%s %d%% %s", base, defaultValue, attributesDescription);
 
@@ -4115,26 +4126,26 @@ static void characterEditorDrawCard()
         case EDITOR_TAG_SKILL:
             if (gCharacterEditorIsCreationMode) {
                 // Tag Skill
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 145);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 144);
+                description = editorMessage(145);
+                title = editorMessage(144);
                 characterEditorDrawCardWithOptions(27, title, nullptr, description);
             } else {
                 // Skill Points
-                description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 131);
-                title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 130);
+                description = editorMessage(131);
+                title = editorMessage(130);
                 characterEditorDrawCardWithOptions(27, title, nullptr, description);
             }
             break;
         case EDITOR_SKILLS:
             // Skills
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 151);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 150);
+            description = editorMessage(151);
+            title = editorMessage(150);
             characterEditorDrawCardWithOptions(27, title, nullptr, description);
             break;
         case EDITOR_OPTIONAL_TRAITS:
             // Optional Traits
-            description = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 147);
-            title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 146);
+            description = editorMessage(147);
+            title = editorMessage(146);
             characterEditorDrawCardWithOptions(27, title, nullptr, description);
             break;
         }
@@ -4411,8 +4422,7 @@ static int characterEditorShowOptions()
             };
             text(18, 14, "Character Setup");
             char summary[128];
-            const char* gender = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem,
-                645 + critterGetStat(gDude, STAT_GENDER));
+            const char* gender = editorMessage(645 + critterGetStat(gDude, STAT_GENDER));
             snprintf(summary, sizeof(summary), "Age %d   |   %s",
                 critterGetStat(gDude, STAT_AGE), gender);
             text(18, 52, summary);
@@ -4483,8 +4493,8 @@ static int characterEditorShowOptions()
                 _proto_dude_update_gender();
             } else if (keyCode == 503 || keyCode == KEY_UPPERCASE_E || keyCode == KEY_LOWERCASE_E) {
                 // ERASE
-                strcpy(string5, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 605));
-                strcpy(string2, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 606));
+                strcpy(string5, editorMessage(605));
+                strcpy(string2, editorMessage(606));
 
                 if (showDialogBox(nullptr, dialogBody, 2, 169, 126, _colorTable[992], nullptr, _colorTable[992], DIALOG_BOX_YES_NO) != 0) {
                     _ResetPlayer();
@@ -4529,10 +4539,10 @@ static int characterEditorShowOptions()
                 int fileListLength = fileNameListInit(string4, &fileList, 0, 0);
                 if (fileListLength != -1) {
                     // PRINT
-                    strcpy(string1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 616));
+                    strcpy(string1, editorMessage(616));
 
                     // PRINT TO FILE
-                    strcpy(string4, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 602));
+                    strcpy(string4, editorMessage(602));
 
                     if (showSaveFileDialog(string4, fileList, string1, fileListLength, 168, 80, 0) == 0) {
                         strcat(string1, ".");
@@ -4546,9 +4556,9 @@ static int characterEditorShowOptions()
                             snprintf(string4, sizeof(string4),
                                 "%s %s",
                                 compat_strupr(string1),
-                                getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 609));
+                                editorMessage(609));
 
-                            strcpy(string5, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 610));
+                            strcpy(string5, editorMessage(610));
 
                             if (showDialogBox(string4, dialogBody, 1, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 0x10) != 0) {
                                 rc = 1;
@@ -4567,14 +4577,14 @@ static int characterEditorShowOptions()
                                 snprintf(string4, sizeof(string4),
                                     "%s%s",
                                     compat_strupr(string1),
-                                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 607));
+                                    editorMessage(607));
                                 showDialogBox(string4, nullptr, 0, 169, 126, _colorTable[992], nullptr, _colorTable[992], 0);
                             } else {
                                 soundPlayFile("iisxxxx1");
 
                                 snprintf(string4, sizeof(string4),
                                     "%s%s%s",
-                                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 611),
+                                    editorMessage(611),
                                     compat_strupr(string1),
                                     "!");
                                 showDialogBox(string4, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[992], 0x01);
@@ -4586,7 +4596,7 @@ static int characterEditorShowOptions()
                 } else {
                     soundPlayFile("iisxxxx1");
 
-                    strcpy(string4, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 615));
+                    strcpy(string4, editorMessage(615));
                     showDialogBox(string4, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
 
                     rc = 0;
@@ -4601,7 +4611,7 @@ static int characterEditorShowOptions()
                 int fileNameListLength = fileNameListInit(string4, &fileNameList, 0, 0);
                 if (fileNameListLength != -1) {
                     // NOTE: This value is not copied as in save dialog.
-                    char* title = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 601);
+                    char* title = editorMessage(601);
                     int loadFileDialogRc = showLoadFileDialog(title, fileNameList, string3, fileNameListLength, 168, 80, 0);
                     if (loadFileDialogRc == -1) {
                         fileNameListFree(&fileNameList, 0);
@@ -4664,7 +4674,7 @@ static int characterEditorShowOptions()
                             critterAdjustHitPoints(gDude, 1000);
                             soundPlayFile("iisxxxx1");
 
-                            strcpy(string4, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 612));
+                            strcpy(string4, editorMessage(612));
                             strcat(string4, string3);
                             strcat(string4, "!");
 
@@ -4679,7 +4689,7 @@ static int characterEditorShowOptions()
                     soundPlayFile("iisxxxx1");
 
                     // Error reading file list!
-                    strcpy(string4, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 615));
+                    strcpy(string4, editorMessage(615));
                     rc = 0;
 
                     showDialogBox(string4, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
@@ -4693,8 +4703,8 @@ static int characterEditorShowOptions()
                 char** fileNameList;
                 int fileNameListLength = fileNameListInit(string4, &fileNameList, 0, 0);
                 if (fileNameListLength != -1) {
-                    strcpy(string1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 617));
-                    strcpy(string4, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 600));
+                    strcpy(string1, editorMessage(617));
+                    strcpy(string4, editorMessage(600));
 
                     if (showSaveFileDialog(string4, fileNameList, string1, fileNameListLength, 168, 80, 0) == 0) {
                         strcat(string1, ".");
@@ -4707,8 +4717,8 @@ static int characterEditorShowOptions()
                         if (characterFileExists(string4)) {
                             snprintf(string4, sizeof(string4), "%s %s",
                                 compat_strupr(string1),
-                                getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 609));
-                            strcpy(string5, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 610));
+                                editorMessage(609));
+                            strcpy(string5, editorMessage(610));
 
                             if (showDialogBox(string4, dialogBody, 1, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_YES_NO) != 0) {
                                 shouldSave = true;
@@ -4730,13 +4740,13 @@ static int characterEditorShowOptions()
                                 soundPlayFile("iisxxxx1");
                                 snprintf(string4, sizeof(string4), "%s%s!",
                                     compat_strupr(string1),
-                                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 611));
+                                    editorMessage(611));
                                 showDialogBox(string4, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_LARGE);
                                 rc = 0;
                             } else {
                                 snprintf(string4, sizeof(string4), "%s%s",
                                     compat_strupr(string1),
-                                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 607));
+                                    editorMessage(607));
                                 showDialogBox(string4, nullptr, 0, 169, 126, _colorTable[992], nullptr, _colorTable[992], DIALOG_BOX_LARGE);
                                 rc = 1;
                             }
@@ -4748,7 +4758,7 @@ static int characterEditorShowOptions()
                     soundPlayFile("iisxxxx1");
 
                     // Error reading file list!
-                    char* msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 615);
+                    char* msg = editorMessage(615);
                     showDialogBox(msg, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
 
                     rc = 0;
@@ -4780,17 +4790,17 @@ static int characterEditorShowOptions()
         soundPlayFile("iisxxxx1");
 
         // Error reading file list!
-        strcpy(pattern, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 615));
+        strcpy(pattern, editorMessage(615));
         showDialogBox(pattern, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
         return 0;
     }
 
     // PRINT
     char fileName[512];
-    strcpy(fileName, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 616));
+    strcpy(fileName, editorMessage(616));
 
     char title[512];
-    strcpy(title, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 602));
+    strcpy(title, editorMessage(602));
 
     if (showSaveFileDialog(title, fileNames, fileName, filesCount, 168, 80, 0) == 0) {
         strcat(fileName, ".TXT");
@@ -4803,10 +4813,10 @@ static int characterEditorShowOptions()
             snprintf(title, sizeof(title),
                 "%s %s",
                 compat_strupr(fileName),
-                getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 609));
+                editorMessage(609));
 
             char line2[512];
-            strcpy(line2, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 610));
+            strcpy(line2, editorMessage(610));
 
             const char* lines[] = { line2 };
             v42 = showDialogBox(title, lines, 1, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 0x10);
@@ -4826,7 +4836,7 @@ static int characterEditorShowOptions()
 
                 snprintf(title, sizeof(title),
                     "%s%s%s",
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 611),
+                    editorMessage(611),
                     compat_strupr(fileName),
                     "!");
                 showDialogBox(title, nullptr, 0, 169, 126, _colorTable[32328], nullptr, _colorTable[32328], 1);
@@ -4868,7 +4878,7 @@ static int characterPrintToFile(const char* fileName)
     char padding[256];
 
     // FALLOUT
-    strcpy(title1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 620));
+    strcpy(title1, editorMessage(620));
 
     // NOTE: Uninline.
     padding[0] = '\0';
@@ -4879,7 +4889,7 @@ static int characterPrintToFile(const char* fileName)
     fileWriteString(padding, stream);
 
     // VAULT-13 PERSONNEL RECORD
-    strcpy(title1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 621));
+    strcpy(title1, editorMessage(621));
 
     // NOTE: Uninline.
     padding[0] = '\0';
@@ -4896,10 +4906,10 @@ static int characterPrintToFile(const char* fileName)
 
     snprintf(title1, sizeof(title1), "%.2d %s %d  %.4d %s",
         day,
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 500 + month - 1),
+        editorMessage(500 + month - 1),
         year,
         gameTimeGetHour(),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 622));
+        editorMessage(622));
 
     // NOTE: Uninline.
     padding[0] = '\0';
@@ -4915,7 +4925,7 @@ static int characterPrintToFile(const char* fileName)
     // Name
     snprintf(title1, sizeof(title1),
         "%s %s",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 642),
+        editorMessage(642),
         critterGetName(gDude));
 
     int paddingLength = 27 - static_cast<int>(strlen(title1));
@@ -4931,24 +4941,24 @@ static int characterPrintToFile(const char* fileName)
     snprintf(title2, sizeof(title2),
         "%s%s %d",
         title1,
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 643),
+        editorMessage(643),
         critterGetStat(gDude, STAT_AGE));
 
     // Gender
     snprintf(title3, sizeof(title3),
         "%s%s %s",
         title2,
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 644),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 645 + critterGetStat(gDude, STAT_GENDER)));
+        editorMessage(644),
+        editorMessage(645 + critterGetStat(gDude, STAT_GENDER)));
 
     fileWriteString(title3, stream);
     fileWriteString("\n", stream);
 
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %s ",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 647),
+        editorMessage(647),
         pcGetStat(PC_STAT_LEVEL),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 648),
+        editorMessage(648),
         _itostndn(pcGetStat(PC_STAT_EXPERIENCE), title3));
 
     paddingLength = 12 - static_cast<int>(strlen(title3));
@@ -4963,26 +4973,26 @@ static int characterPrintToFile(const char* fileName)
     snprintf(title2, sizeof(title2),
         "%s%s %s",
         title1,
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 649),
+        editorMessage(649),
         _itostndn(pcGetExperienceForNextLevel(), title3));
     fileWriteString(title2, stream);
     fileWriteString("\n", stream);
     fileWriteString("\n", stream);
 
     // Statistics
-    snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 623));
+    snprintf(title1, sizeof(title1), "%s\n", editorMessage(623));
 
     // Strength / Hit Points / Sequence
     //
     // FIXME: There is bug - it shows strength instead of sequence.
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.3d/%.3d %s %.2d",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 624),
+        editorMessage(624),
         critterGetStat(gDude, STAT_STRENGTH),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 625),
+        editorMessage(625),
         critterGetHitPoints(gDude),
         critterGetStat(gDude, STAT_MAXIMUM_HIT_POINTS),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 626),
+        editorMessage(626),
         critterGetStat(gDude, STAT_STRENGTH));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -4990,11 +5000,11 @@ static int characterPrintToFile(const char* fileName)
     // Perception / Armor Class / Healing Rate
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.3d %s %.2d",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 627),
+        editorMessage(627),
         critterGetStat(gDude, STAT_PERCEPTION),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 628),
+        editorMessage(628),
         critterGetStat(gDude, STAT_ARMOR_CLASS),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 629),
+        editorMessage(629),
         critterGetStat(gDude, STAT_HEALING_RATE));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -5002,11 +5012,11 @@ static int characterPrintToFile(const char* fileName)
     // Endurance / Action Points / Critical Chance
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.2d %s %.3d%%",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 630),
+        editorMessage(630),
         critterGetStat(gDude, STAT_ENDURANCE),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 631),
+        editorMessage(631),
         critterGetStat(gDude, STAT_MAXIMUM_ACTION_POINTS),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 632),
+        editorMessage(632),
         critterGetStat(gDude, STAT_CRITICAL_CHANCE));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -5020,11 +5030,11 @@ static int characterPrintToFile(const char* fileName)
     // Charisma / Melee Damage / Carry Weight
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.2d %s %.3d lbs.",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 633),
+        editorMessage(633),
         critterGetStat(gDude, STAT_CHARISMA),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 634),
+        editorMessage(634),
         meleeDamage,
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 635),
+        editorMessage(635),
         critterGetStat(gDude, STAT_CARRY_WEIGHT));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -5032,9 +5042,9 @@ static int characterPrintToFile(const char* fileName)
     // Intelligence / Damage Resistance
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.3d%%",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 636),
+        editorMessage(636),
         critterGetStat(gDude, STAT_INTELLIGENCE),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 637),
+        editorMessage(637),
         critterGetStat(gDude, STAT_DAMAGE_RESISTANCE));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -5042,9 +5052,9 @@ static int characterPrintToFile(const char* fileName)
     // Agility / Radiation Resistance
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.3d%%",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 638),
+        editorMessage(638),
         critterGetStat(gDude, STAT_AGILITY),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 639),
+        editorMessage(639),
         critterGetStat(gDude, STAT_RADIATION_RESISTANCE));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -5052,9 +5062,9 @@ static int characterPrintToFile(const char* fileName)
     // Luck / Poison Resistance
     snprintf(title1, sizeof(title1),
         "%s %.2d %s %.3d%%",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 640),
+        editorMessage(640),
         critterGetStat(gDude, STAT_LUCK),
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 641),
+        editorMessage(641),
         critterGetStat(gDude, STAT_POISON_RESISTANCE));
     fileWriteString(title1, stream);
     fileWriteString("\n", stream);
@@ -5064,7 +5074,7 @@ static int characterPrintToFile(const char* fileName)
 
     if (gCharacterEditorTempTraits[0] != -1) {
         // ::: Traits :::
-        snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 650));
+        snprintf(title1, sizeof(title1), "%s\n", editorMessage(650));
         fileWriteString(title1, stream);
 
         // NOTE: The original code does not use loop, or it was optimized away.
@@ -5086,7 +5096,7 @@ static int characterPrintToFile(const char* fileName)
 
     if (perk < PERK_COUNT) {
         // ::: Perks :::
-        snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 651));
+        snprintf(title1, sizeof(title1), "%s\n", editorMessage(651));
         fileWriteString(title1, stream);
 
         for (perk = 0; perk < PERK_COUNT; perk++) {
@@ -5107,7 +5117,7 @@ static int characterPrintToFile(const char* fileName)
     fileWriteString("\n", stream);
 
     // ::: Karma :::
-    snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 652));
+    snprintf(title1, sizeof(title1), "%s\n", editorMessage(652));
     fileWriteString(title1, stream);
 
     for (int index = 0; index < gKarmaEntriesLength; index++) {
@@ -5125,15 +5135,15 @@ static int characterPrintToFile(const char* fileName)
                 GenericReputationEntry* reputationDescription = &(gGenericReputationEntries[reputation]);
                 snprintf(title1, sizeof(title1),
                     "  %s: %s (%s)",
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 125),
+                    editorMessage(125),
                     compat_itoa(gGameGlobalVars[GVAR_PLAYER_REPUTATION], title2, 10),
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, reputationDescription->name));
+                    editorMessage(reputationDescription->name));
                 fileWriteString(title1, stream);
                 fileWriteString("\n", stream);
             }
         } else {
             if (gGameGlobalVars[karmaEntry->gvar] != 0) {
-                snprintf(title1, sizeof(title1), "  %s", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, karmaEntry->name));
+                snprintf(title1, sizeof(title1), "  %s", editorMessage(karmaEntry->name));
                 fileWriteString(title1, stream);
                 fileWriteString("\n", stream);
             }
@@ -5149,7 +5159,7 @@ static int characterPrintToFile(const char* fileName)
                 fileWriteString("\n", stream);
 
                 // ::: Reputation :::
-                snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 657));
+                snprintf(title1, sizeof(title1), "%s\n", editorMessage(657));
                 fileWriteString(title1, stream);
                 hasTownReputationHeading = true;
             }
@@ -5179,7 +5189,7 @@ static int characterPrintToFile(const char* fileName)
             snprintf(title1, sizeof(title1),
                 "  %s: %s",
                 title2,
-                getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, townReputationMessageId));
+                editorMessage(townReputationMessageId));
             fileWriteString(title1, stream);
             fileWriteString("\n", stream);
         }
@@ -5192,14 +5202,14 @@ static int characterPrintToFile(const char* fileName)
                 fileWriteString("\n", stream);
 
                 // ::: Addictions :::
-                snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 656));
+                snprintf(title1, sizeof(title1), "%s\n", editorMessage(656));
                 fileWriteString(title1, stream);
                 hasAddictionsHeading = true;
             }
 
             snprintf(title1, sizeof(title1),
                 "  %s",
-                getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 1004 + index));
+                editorMessage(1004 + index));
             fileWriteString(title1, stream);
             fileWriteString("\n", stream);
         }
@@ -5208,7 +5218,7 @@ static int characterPrintToFile(const char* fileName)
     fileWriteString("\n", stream);
 
     // ::: Skills ::: / ::: Kills :::
-    snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 653));
+    snprintf(title1, sizeof(title1), "%s\n", editorMessage(653));
     fileWriteString(title1, stream);
 
     int killType = 0;
@@ -5251,7 +5261,7 @@ static int characterPrintToFile(const char* fileName)
     fileWriteString("\n", stream);
 
     // ::: Inventory :::
-    snprintf(title1, sizeof(title1), "%s\n", getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 654));
+    snprintf(title1, sizeof(title1), "%s\n", editorMessage(654));
     fileWriteString(title1, stream);
 
     Inventory* inventory = &(gDude->data.inventory);
@@ -5290,7 +5300,7 @@ static int characterPrintToFile(const char* fileName)
     // Total Weight:
     snprintf(title1, sizeof(title1),
         "%s %d lbs.",
-        getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 655),
+        editorMessage(655),
         objectGetInventoryWeight(gDude));
     fileWriteString(title1, stream);
 
@@ -5793,9 +5803,9 @@ static void characterEditorHandleAdjustSkillButtonPressed(int keyCode)
 
                         snprintf(title, sizeof(title), "%s:", skillGetName(gCharacterEditorCurrentSkill));
                         // At maximum level.
-                        strcpy(body1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 132));
+                        strcpy(body1, editorMessage(132));
                         // Unable to increment it.
-                        strcpy(body2, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 133));
+                        strcpy(body2, editorMessage(133));
                         showDialogBox(title, body, 2, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_LARGE);
                         rc = -1;
                     }
@@ -5803,7 +5813,7 @@ static void characterEditorHandleAdjustSkillButtonPressed(int keyCode)
                     soundPlayFile("iisxxxx1");
 
                     // Not enough skill points available.
-                    strcpy(title, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 136));
+                    strcpy(title, editorMessage(136));
                     showDialogBox(title, nullptr, 0, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_LARGE);
                     rc = -1;
                 }
@@ -5821,9 +5831,9 @@ static void characterEditorHandleAdjustSkillButtonPressed(int keyCode)
 
                     snprintf(title, sizeof(title), "%s:", skillGetName(gCharacterEditorCurrentSkill));
                     // At minimum level.
-                    strcpy(body1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 134));
+                    strcpy(body1, editorMessage(134));
                     // Unable to decrement it.
-                    strcpy(body2, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 135));
+                    strcpy(body2, editorMessage(135));
                     showDialogBox(title, body, 2, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], DIALOG_BOX_LARGE);
                     rc = -1;
                 }
@@ -5908,10 +5918,10 @@ static void characterEditorToggleTaggedSkill(int skill)
             soundPlayFile("iisxxxx1");
 
             char line1[128];
-            strcpy(line1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 140));
+            strcpy(line1, editorMessage(140));
 
             char line2[128];
-            strcpy(line2, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 141));
+            strcpy(line2, editorMessage(141));
 
             const char* lines[] = { line2 };
             showDialogBox(line1, lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
@@ -6033,10 +6043,10 @@ static void characterEditorToggleOptionalTrait(int trait)
             soundPlayFile("iisxxxx1");
 
             char line1[128];
-            strcpy(line1, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 148));
+            strcpy(line1, editorMessage(148));
 
             char line2[128];
-            strcpy(line2, getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 149));
+            strcpy(line2, editorMessage(149));
 
             const char* lines = { line2 };
             showDialogBox(line1, &lines, 1, 192, 126, _colorTable[32328], nullptr, _colorTable[32328], 0);
@@ -6098,26 +6108,26 @@ static void characterEditorDrawKarmaFolder()
 
                 snprintf(formattedText, sizeof(formattedText),
                     "%s: %s (%s)",
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 125),
+                    editorMessage(125),
                     reputationValue,
-                    getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, reputationDescription->name));
+                    editorMessage(reputationDescription->name));
 
                 if (characterEditorFolderViewDrawString(formattedText)) {
                     gCharacterEditorFolderCardFrmId = karmaDescription->art_num;
-                    gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 125);
+                    gCharacterEditorFolderCardTitle = editorMessage(125);
                     gCharacterEditorFolderCardSubtitle = nullptr;
-                    gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, karmaDescription->description);
+                    gCharacterEditorFolderCardDescription = editorMessage(karmaDescription->description);
                     hasSelection = true;
                 }
             }
         } else {
             if (gGameGlobalVars[karmaDescription->gvar] != 0) {
-                msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, karmaDescription->name);
+                msg = editorMessage(karmaDescription->name);
                 if (characterEditorFolderViewDrawString(msg)) {
                     gCharacterEditorFolderCardFrmId = karmaDescription->art_num;
-                    gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, karmaDescription->name);
+                    gCharacterEditorFolderCardTitle = editorMessage(karmaDescription->name);
                     gCharacterEditorFolderCardSubtitle = nullptr;
-                    gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, karmaDescription->description);
+                    gCharacterEditorFolderCardDescription = editorMessage(karmaDescription->description);
                     hasSelection = true;
                 }
             }
@@ -6130,12 +6140,12 @@ static void characterEditorDrawKarmaFolder()
         const TownReputationEntry* pair = &(gCustomTownReputationEntries[index]);
         if (wmAreaIsKnown(pair->city)) {
             if (!hasTownReputationHeading) {
-                msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 4000);
+                msg = editorMessage(4000);
                 if (characterEditorFolderViewDrawHeading(msg)) {
                     gCharacterEditorFolderCardFrmId = 48;
-                    gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 4000);
+                    gCharacterEditorFolderCardTitle = editorMessage(4000);
                     gCharacterEditorFolderCardSubtitle = nullptr;
-                    gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 4100);
+                    gCharacterEditorFolderCardDescription = editorMessage(4100);
                 }
                 hasTownReputationHeading = true;
             }
@@ -6171,7 +6181,7 @@ static void characterEditorDrawKarmaFolder()
                 townReputationBaseMessageId = 2000; // Idolized
             }
 
-            msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, townReputationBaseMessageId);
+            msg = editorMessage(townReputationBaseMessageId);
             snprintf(formattedText, sizeof(formattedText),
                 "%s: %s",
                 cityShortName,
@@ -6179,9 +6189,9 @@ static void characterEditorDrawKarmaFolder()
 
             if (characterEditorFolderViewDrawString(formattedText)) {
                 gCharacterEditorFolderCardFrmId = townReputationGraphicId;
-                gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, townReputationBaseMessageId);
+                gCharacterEditorFolderCardTitle = editorMessage(townReputationBaseMessageId);
                 gCharacterEditorFolderCardSubtitle = nullptr;
-                gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, townReputationBaseMessageId + 100);
+                gCharacterEditorFolderCardDescription = editorMessage(townReputationBaseMessageId + 100);
                 hasSelection = 1;
             }
         }
@@ -6192,23 +6202,23 @@ static void characterEditorDrawKarmaFolder()
         if (gGameGlobalVars[gAddictionReputationVars[index]] != 0) {
             if (!hasAddictionsHeading) {
                 // Addictions
-                msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 4001);
+                msg = editorMessage(4001);
                 if (characterEditorFolderViewDrawHeading(msg)) {
                     gCharacterEditorFolderCardFrmId = 53;
-                    gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 4001);
+                    gCharacterEditorFolderCardTitle = editorMessage(4001);
                     gCharacterEditorFolderCardSubtitle = nullptr;
-                    gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 4101);
+                    gCharacterEditorFolderCardDescription = editorMessage(4101);
                     hasSelection = 1;
                 }
                 hasAddictionsHeading = true;
             }
 
-            msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 1004 + index);
+            msg = editorMessage(1004 + index);
             if (characterEditorFolderViewDrawString(msg)) {
                 gCharacterEditorFolderCardFrmId = gAddictionReputationFrmIds[index];
-                gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 1004 + index);
+                gCharacterEditorFolderCardTitle = editorMessage(1004 + index);
                 gCharacterEditorFolderCardSubtitle = nullptr;
-                gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 1104 + index);
+                gCharacterEditorFolderCardDescription = editorMessage(1104 + index);
                 hasSelection = 1;
             }
         }
@@ -6217,9 +6227,9 @@ static void characterEditorDrawKarmaFolder()
     if (!hasSelection) {
         // SFALL: Custom karma folder.
         gCharacterEditorFolderCardFrmId = customKarmaFolderGetFrmId();
-        gCharacterEditorFolderCardTitle = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 125);
+        gCharacterEditorFolderCardTitle = editorMessage(125);
         gCharacterEditorFolderCardSubtitle = nullptr;
-        gCharacterEditorFolderCardDescription = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 128);
+        gCharacterEditorFolderCardDescription = editorMessage(128);
     }
 }
 
@@ -6400,7 +6410,7 @@ static int perkDialogShow()
     const char* msg;
 
     // PICK A NEW PERK
-    msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 152);
+    msg = editorMessage(152);
     fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, 220, PERK_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
     int count = perkDialogDrawPerks();
@@ -6846,7 +6856,7 @@ static bool perkDialogHandleMutatePerk()
             PERK_WINDOW_WIDTH);
 
         // LOSE A TRAIT
-        char* msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 154);
+        char* msg = editorMessage(154);
         fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
         gPerkDialogOptionCount = 0;
@@ -6892,7 +6902,7 @@ static bool perkDialogHandleMutatePerk()
             PERK_WINDOW_WIDTH);
 
         // PICK A NEW TRAIT
-        char* msg = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 153);
+        char* msg = editorMessage(153);
         fontDrawText(gPerkDialogWindowBuffer + PERK_WINDOW_WIDTH * 16 + 49, msg, PERK_WINDOW_WIDTH, PERK_WINDOW_WIDTH, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
         gPerkDialogCurrentLine = 0;
@@ -6961,7 +6971,7 @@ static bool perkDialogHandleTagPerk()
         573);
 
     // PICK A NEW TAG SKILL
-    char* messageListItemText = getmsg(&gCharacterEditorMessageList, &gCharacterEditorMessageListItem, 155);
+    char* messageListItemText = editorMessage(155);
     fontDrawText(gPerkDialogWindowBuffer + 573 * 16 + 49, messageListItemText, 573, 573, _colorTable[(30 << 10) | (27 << 5) | 21]);
 
     gPerkDialogCurrentLine = 0;
