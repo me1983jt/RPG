@@ -1512,7 +1512,13 @@ static int characterEditorShowCreationBoard()
     const Box optionsBox = box(214, 664, 180, 48);
     const Box doneBox = box(1076, 664, 180, 48);
 
-    const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
+    std::array<std::array<uint8_t, 4>, 256> colors{};
+    const auto rgb = [&](int r, int g, int b) {
+        const auto index = _colorTable[(r << 10) | (g << 5) | b];
+        colors[index] = {static_cast<uint8_t>(r * 255 / 31),
+            static_cast<uint8_t>(g * 255 / 31), static_cast<uint8_t>(b * 255 / 31), 255};
+        return index;
+    };
     const int bg = rgb(3, 4, 5);
     const int panel = rgb(5, 6, 7);
     const int deep = rgb(2, 3, 4);
@@ -1718,6 +1724,18 @@ static int characterEditorShowCreationBoard()
             textIn(cancelBox, "Cancel", ink, true);
             textIn(optionsBox, "Options", ink, true);
             textIn(doneBox, "Done", ink, true);
+            if (width <= 1024 && height <= 768) {
+                std::vector<::maine::hd_ui::Pixel> artwork(static_cast<size_t>(width) * height);
+                for (size_t i = 0; i < artwork.size(); ++i) {
+                    auto& pixel = artwork[i];
+                    pixel.expected = pixels[i];
+                    const auto& color = colors[pixels[i]];
+                    for (int sample = 0; sample < 4; ++sample) {
+                        std::copy(color.begin(), color.end(), pixel.rgba + 4 * sample);
+                    }
+                }
+                ::maine::hd_ui::put(win, width, height, 0, 0, width, height, artwork);
+            }
             windowRefresh(win);
             redraw = false;
         }

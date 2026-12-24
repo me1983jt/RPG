@@ -157,10 +157,7 @@ typedef struct LoadSaveSlotData {
     char fileName[16];
 } LoadSaveSlotData;
 
-typedef enum LoadSaveFrm {
-    LOAD_SAVE_FRM_PREVIEW_COVER,
-    LOAD_SAVE_FRM_COUNT,
-} LoadSaveFrm;
+
 
 static int _QuickSnapShot();
 static int lsgWindowInit(int windowType);
@@ -189,9 +186,6 @@ static int _SaveObjDudeCid(File* stream);
 static int _EraseSave();
 
 // 0x47B7C0
-static const int gLoadSaveFrmIds[LOAD_SAVE_FRM_COUNT] = {
-    239, // Native preview frame dimensions
-};
 
 // 0x5193B8
 static int _slot_cursor = 0;
@@ -301,6 +295,7 @@ static int _dbleclkcntr;
 
 // 0x6142C4
 static int gLoadSaveWindow;
+static int gLoadSaveBackdrop = -1;
 
 // 0x6142EC
 static unsigned char* _snapshot;
@@ -333,7 +328,6 @@ static int _ls_error_code;
 // 0x614810
 static int gLoadSaveWindowOldFont;
 
-static FrmImage _loadsaveFrmImages[LOAD_SAVE_FRM_COUNT];
 
 static int quickSaveSlots = 0;
 static bool autoQuickSaveSlots = false;
@@ -994,8 +988,8 @@ int lsgLoadGame(int mode)
     case SLOT_STATE_ERROR:
     case SLOT_STATE_UNSUPPORTED_VERSION:
         blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
-            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
+            LS_PREVIEW_WIDTH,
+            LS_PREVIEW_HEIGHT,
             LS_WINDOW_WIDTH,
             gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
             LS_WINDOW_WIDTH);
@@ -1155,8 +1149,8 @@ int lsgLoadGame(int mode)
                     case SLOT_STATE_ERROR:
                     case SLOT_STATE_UNSUPPORTED_VERSION:
                         blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
-                            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-                            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
+                            LS_PREVIEW_WIDTH,
+                            LS_PREVIEW_HEIGHT,
                             LS_WINDOW_WIDTH,
                             gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
                             LS_WINDOW_WIDTH);
@@ -1164,8 +1158,8 @@ int lsgLoadGame(int mode)
                     default:
                         _LoadTumbSlot(_slot_cursor);
                         blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
-                            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-                            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
+                            LS_PREVIEW_WIDTH,
+                            LS_PREVIEW_HEIGHT,
                             LS_WINDOW_WIDTH,
                             gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
                             LS_WINDOW_WIDTH);
@@ -1201,8 +1195,8 @@ int lsgLoadGame(int mode)
                 case SLOT_STATE_ERROR:
                 case SLOT_STATE_UNSUPPORTED_VERSION:
                     blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
-                        _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-                        _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
+                        LS_PREVIEW_WIDTH,
+                        LS_PREVIEW_HEIGHT,
                         LS_WINDOW_WIDTH,
                         gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
                         LS_WINDOW_WIDTH);
@@ -1210,8 +1204,8 @@ int lsgLoadGame(int mode)
                 default:
                     _LoadTumbSlot(_slot_cursor);
                     blitBufferToBuffer(gLoadSavePanelBackground + LS_WINDOW_WIDTH * 39 + 340,
-                        _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-                        _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight(),
+                        LS_PREVIEW_WIDTH,
+                        LS_PREVIEW_HEIGHT,
                         LS_WINDOW_WIDTH,
                         gLoadSaveWindowBuffer + LS_WINDOW_WIDTH * 39 + 340,
                         LS_WINDOW_WIDTH);
@@ -1349,28 +1343,17 @@ static int lsgWindowInit(int windowType)
             LS_PREVIEW_WIDTH);
     }
 
-    for (int index = 0; index < LOAD_SAVE_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gLoadSaveFrmIds[index], 0, 0, 0);
-        if (!_loadsaveFrmImages[index].lock(fid)) {
-            while (--index >= 0) {
-                _loadsaveFrmImages[index].unlock();
-            }
-            internal_free(_snapshot);
-            messageListFree(&gLoadSaveMessageList);
-            fontSetCurrent(gLoadSaveWindowOldFont);
-
-            if (windowType != LOAD_SAVE_WINDOW_TYPE_LOAD_GAME_FROM_MAIN_MENU) {
-                if (gLoadSaveWindowIsoWasEnabled) {
-                    isoEnable();
-                }
-            }
-
-            colorCycleEnable();
-            gameMouseSetCursor(MOUSE_CURSOR_ARROW);
-            return -1;
+    if (screenGetWidth() > LS_WINDOW_WIDTH || screenGetHeight() > LS_WINDOW_HEIGHT) {
+        const int width = screenGetWidth();
+        const int height = screenGetHeight();
+        gLoadSaveBackdrop = windowCreate(0, 0, width, height, _colorTable[0], 0);
+        if (gLoadSaveBackdrop != -1) {
+            auto* pixels = windowGetBuffer(gLoadSaveBackdrop);
+            mainePaintWindow(pixels, width, height);
+            maineWindowTrueColor(gLoadSaveBackdrop, pixels, width, height);
+            windowRefresh(gLoadSaveBackdrop);
         }
     }
-
     int lsWindowX = (screenGetWidth() - LS_WINDOW_WIDTH) / 2;
     int lsWindowY = (screenGetHeight() - LS_WINDOW_HEIGHT) / 2;
     gLoadSaveWindow = windowCreate(lsWindowX,
@@ -1380,7 +1363,10 @@ static int lsgWindowInit(int windowType)
         256,
         WINDOW_MODAL | WINDOW_MOVE_ON_TOP);
     if (gLoadSaveWindow == -1) {
-        // FIXME: Leaking frms.
+        if (gLoadSaveBackdrop != -1) {
+            windowDestroy(gLoadSaveBackdrop);
+            gLoadSaveBackdrop = -1;
+        }
         internal_free(_snapshot);
         messageListFree(&gLoadSaveMessageList);
         fontSetCurrent(gLoadSaveWindowOldFont);
@@ -1407,14 +1393,14 @@ static int lsgWindowInit(int windowType)
     mainePaintWindow(gLoadSavePanelBackground, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT);
     ::maine::material_ui::texture(gLoadSavePanelBackground, LS_WINDOW_WIDTH,
         LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT, {340, 39,
-            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight()}, metal, false, true);
+            LS_PREVIEW_WIDTH,
+            LS_PREVIEW_HEIGHT}, metal, false, true);
     memcpy(gLoadSaveWindowBuffer, gLoadSavePanelBackground, sizeof(gLoadSavePanelBackground));
     if (maineWindowTrueColor(gLoadSaveWindow, gLoadSaveWindowBuffer, LS_WINDOW_WIDTH, LS_WINDOW_HEIGHT)) {
         // Save previews and their cover must keep their own pixels.
         ::maine::hd_ui::eraseRect(gLoadSaveWindow, 340, 39,
-            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getWidth(),
-            _loadsaveFrmImages[LOAD_SAVE_FRM_PREVIEW_COVER].getHeight());
+            LS_PREVIEW_WIDTH,
+            LS_PREVIEW_HEIGHT);
     }
 
     int messageId;
@@ -1447,15 +1433,15 @@ static int lsgWindowInit(int windowType)
 
     static MaineMenuButtonArt doneArt;
     static MaineMenuButtonArt cancelArt;
-    maineMenuButton(gLoadSaveWindow, {342, 396, 126, 47},
+    maineMenuButton(gLoadSaveWindow, {342, 392, 126, 55},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 104), 500, doneArt);
-    maineMenuButton(gLoadSaveWindow, {476, 396, 126, 47},
+    maineMenuButton(gLoadSaveWindow, {476, 392, 126, 55},
         getmsg(&gLoadSaveMessageList, &gLoadSaveMessageListItem, 105), 501, cancelArt);
 
     static MaineMenuButtonArt previousArt;
     static MaineMenuButtonArt nextArt;
-    maineMenuButton(gLoadSaveWindow, {22, 396, 144, 47}, "Previous slot", KEY_ARROW_UP, previousArt);
-    maineMenuButton(gLoadSaveWindow, {172, 396, 144, 47}, "Next slot", KEY_ARROW_DOWN, nextArt);
+    maineMenuButton(gLoadSaveWindow, {22, 392, 144, 55}, "Previous slot", KEY_ARROW_UP, previousArt);
+    maineMenuButton(gLoadSaveWindow, {172, 392, 144, 55}, "Next slot", KEY_ARROW_DOWN, nextArt);
 
     buttonCreate(gLoadSaveWindow, kSaveSlotX, kSaveSlotY, kSaveGridWidth, kSaveGridHeight,
         -1, -1, -1, 502, nullptr, nullptr, nullptr, BUTTON_FLAG_TRANSPARENT);
@@ -1468,12 +1454,12 @@ static int lsgWindowInit(int windowType)
 static int lsgWindowFree(int windowType)
 {
     windowDestroy(gLoadSaveWindow);
+    if (gLoadSaveBackdrop != -1) {
+        windowDestroy(gLoadSaveBackdrop);
+        gLoadSaveBackdrop = -1;
+    }
     fontSetCurrent(gLoadSaveWindowOldFont);
     messageListFree(&gLoadSaveMessageList);
-
-    for (int index = 0; index < LOAD_SAVE_FRM_COUNT; index++) {
-        _loadsaveFrmImages[index].unlock();
-    }
 
     internal_free(_snapshot);
 

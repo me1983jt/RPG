@@ -512,6 +512,30 @@ static int gInventoryWindowMaxY;
 // 0x59E974
 static int gInventoryWindowMaxX;
 
+static void inventoryDrawItemIcon(Object* item, int x, int y, int width, int height)
+{
+    const char* path = nullptr;
+    switch (item->pid) {
+    case 4: path = "maine/art/items/knife.rgba"; break;
+    case 10: path = "maine/art/items/rifle.rgba"; break;
+    case 95: path = "maine/art/items/shell.rgba"; break;
+    case 534: path = "maine/art/items/bbpie.rgba"; break;
+    }
+    const int pitch = windowGetWidth(gInventoryWindow);
+    const int windowHeight = windowGetHeight(gInventoryWindow);
+    auto* pixels = windowGetBuffer(gInventoryWindow);
+    const int size = std::min({width, height, 48});
+    const int ix = x + (width - size) / 2;
+    const int iy = y + (height - size) / 2;
+    if (path && ::maine::true_color_ui::loadArtwork(gInventoryWindow, pitch, windowHeight,
+            ix, iy, size, size, pixels + iy * pitch + ix, pitch, path, 48, 48)) {
+        return;
+    }
+    const int fid = itemGetInventoryFid(item);
+    artRender(fid, pixels + y * pitch + x, width, height, pitch);
+    ::maine::hd_ui::icon(gInventoryWindow, fid, x, y, width, height);
+}
+
 static void inventoryPaintWornMetal(unsigned char* buffer, int pitch, int x, int y, int width, int height)
 {
     const auto rgb = [](int r, int g, int b) { return _colorTable[(r << 10) | (g << 5) | b]; };
@@ -519,6 +543,7 @@ static void inventoryPaintWornMetal(unsigned char* buffer, int pitch, int x, int
         rgb(4, 3, 2), rgb(8, 6, 4), rgb(12, 9, 6), rgb(5, 4, 3),
         rgb(14, 8, 4), rgb(19, 12, 7), 0, 0, 0, rgb(20, 15, 10)
     };
+    ::maine::hd_ui::eraseRect(gInventoryWindow, x, y, width, height);
     ::maine::material_ui::texture(buffer, pitch, pitch, windowGetHeight(gInventoryWindow),
         {x, y, width, height}, metal, false);
 }
@@ -1295,6 +1320,7 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
         };
         const int height = windowGetHeight(gInventoryWindow);
         const auto slot = [&](int x, int y, int width, int rowHeight) {
+            ::maine::hd_ui::eraseRect(gInventoryWindow, x, y, width, rowHeight);
             ::maine::material_ui::texture(windowBuffer, pitch, pitch, height,
                 {x, y, width, rowHeight}, metal, false);
         };
@@ -1382,9 +1408,8 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
 
         InventoryItem* inventoryItem = &(_pud->items[_pud->length - itemIndex]);
 
-        int inventoryFid = itemGetInventoryFid(inventoryItem->item);
-        artRender(inventoryFid, windowBuffer + offset, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD, pitch);
-        ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, offset % pitch, offset / pitch, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD);
+        inventoryDrawItemIcon(inventoryItem->item, offset % pitch, offset / pitch,
+            INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD);
 
         if (inventoryWindowType == INVENTORY_WINDOW_TYPE_LOOT) {
             offset = pitch * (y + INVENTORY_LOOT_LEFT_SCROLLER_Y_PAD) + INVENTORY_LOOT_LEFT_SCROLLER_X_PAD;
@@ -1405,22 +1430,18 @@ static void _display_inventory(int stackOffset, int dragSlotIndex, int inventory
         if (gInventoryRightHandItem != nullptr) {
             const int x = INVENTORY_RIGHT_HAND_SLOT_X;
             const int width = INVENTORY_RIGHT_HAND_SLOT_MAX_X - x;
-            const int inventoryFid = itemGetInventoryFid(gInventoryRightHandItem);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_RIGHT_HAND_SLOT_Y + x,
-                width, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
-            ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, x, INVENTORY_RIGHT_HAND_SLOT_Y, width, INVENTORY_LARGE_SLOT_HEIGHT);
+            inventoryDrawItemIcon(gInventoryRightHandItem, INVENTORY_RIGHT_HAND_SLOT_X, INVENTORY_RIGHT_HAND_SLOT_Y,
+                width, INVENTORY_LARGE_SLOT_HEIGHT);
         }
 
         if (gInventoryLeftHandItem != nullptr && gInventoryLeftHandItem != gInventoryRightHandItem) {
-            int inventoryFid = itemGetInventoryFid(gInventoryLeftHandItem);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_LEFT_HAND_SLOT_Y + INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
-            ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
+            inventoryDrawItemIcon(gInventoryLeftHandItem, INVENTORY_LEFT_HAND_SLOT_X, INVENTORY_LEFT_HAND_SLOT_Y,
+                INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
         }
 
         if (gInventoryArmor != nullptr) {
-            int inventoryFid = itemGetInventoryFid(gInventoryArmor);
-            artRender(inventoryFid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_ARMOR_SLOT_Y + INVENTORY_ARMOR_SLOT_X, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT, INVENTORY_WINDOW_WIDTH);
-            ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y, INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
+            inventoryDrawItemIcon(gInventoryArmor, INVENTORY_ARMOR_SLOT_X, INVENTORY_ARMOR_SLOT_Y,
+                INVENTORY_LARGE_SLOT_WIDTH, INVENTORY_LARGE_SLOT_HEIGHT);
         }
     }
 
@@ -1508,9 +1529,8 @@ static void _display_target_inventory(int stackOffset, int dragSlotIndex, Invent
         }
 
         InventoryItem* inventoryItem = &(inventory->items[inventory->length - (itemIndex + 1)]);
-        int inventoryFid = itemGetInventoryFid(inventoryItem->item);
-        artRender(inventoryFid, windowBuffer + offset, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD, pitch);
-        ::maine::hd_ui::icon(gInventoryWindow, inventoryFid, offset % pitch, offset / pitch, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD);
+        inventoryDrawItemIcon(inventoryItem->item, offset % pitch, offset / pitch,
+            INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD);
         _display_inventory_info(inventoryItem->item, inventoryItem->quantity, windowBuffer + offset, pitch, slotIndex == dragSlotIndex);
 
         y += INVENTORY_SLOT_HEIGHT;
@@ -3277,9 +3297,7 @@ static void inventoryExamineItem(Object* critter, Object* item)
         INVENTORY_SUMMARY_Y - 5, 205, 350);
 
     // Reset item description lines counter.
-    const int fid = itemGetInventoryFid(item);
-    artRender(fid, windowBuffer + INVENTORY_WINDOW_WIDTH * INVENTORY_SUMMARY_Y + INVENTORY_SUMMARY_X,
-        60, 52, INVENTORY_WINDOW_WIDTH);
+    inventoryDrawItemIcon(item, INVENTORY_SUMMARY_X, INVENTORY_SUMMARY_Y, 60, 52);
     _inven_display_msg_line = 55 / std::max(1, fontGetLineHeight());
 
     // Render item's name.
