@@ -261,6 +261,7 @@ static unsigned char gPreferencesPanelBackground[PREFERENCES_WINDOW_WIDTH * PREF
 
 // 0x663904
 static int gPreferencesWindow;
+static int gPreferencesBackdrop = -1;
 
 // 0x663924
 static int gPreferencesGameDifficulty2;
@@ -998,10 +999,10 @@ static int preferencesWindowInit()
 
     _SaveSettings();
 
-    for (i = 0; i < PREFERENCES_WINDOW_FRM_COUNT; i++) {
+    for (i = PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH; i <= PREFERENCES_WINDOW_FRM_CHECKBOX_OFF; i++) {
         fid = buildFid(OBJ_TYPE_INTERFACE, gPreferencesWindowFrmIds[i], 0, 0, 0);
         if (!_preferencesFrmImages[i].lock(fid)) {
-            while (--i >= 0) {
+            while (--i >= PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH) {
                 _preferencesFrmImages[i].unlock();
             }
             return -1;
@@ -1009,6 +1010,18 @@ static int preferencesWindowInit()
     }
 
     _changed = false;
+
+    const int viewportWidth = screenGetWidth();
+    const int viewportHeight = screenGetHeight();
+    if (viewportWidth > PREFERENCES_WINDOW_WIDTH || viewportHeight > PREFERENCES_WINDOW_HEIGHT) {
+        gPreferencesBackdrop = windowCreate(0, 0, viewportWidth, viewportHeight, _colorTable[0], 0);
+        if (gPreferencesBackdrop != -1) {
+            auto* pixels = windowGetBuffer(gPreferencesBackdrop);
+            mainePaintWindow(pixels, viewportWidth, viewportHeight);
+            maineWindowTrueColor(gPreferencesBackdrop, pixels, viewportWidth, viewportHeight);
+            windowRefresh(gPreferencesBackdrop);
+        }
+    }
 
     int preferencesWindowX = (screenGetWidth() - PREFERENCES_WINDOW_WIDTH) / 2;
     int preferencesWindowY = (screenGetHeight() - PREFERENCES_WINDOW_HEIGHT) / 2;
@@ -1019,7 +1032,11 @@ static int preferencesWindowInit()
         256,
         WINDOW_MODAL | WINDOW_DONT_MOVE_TOP);
     if (gPreferencesWindow == -1) {
-        for (i = 0; i < PREFERENCES_WINDOW_FRM_COUNT; i++) {
+        if (gPreferencesBackdrop != -1) {
+            windowDestroy(gPreferencesBackdrop);
+            gPreferencesBackdrop = -1;
+        }
+        for (i = PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH; i <= PREFERENCES_WINDOW_FRM_CHECKBOX_OFF; i++) {
             _preferencesFrmImages[i].unlock();
         }
         return -1;
@@ -1145,7 +1162,7 @@ static int preferencesWindowInit()
     constexpr int messageIds[] = {120, 4, 121};
     constexpr int events[] = {527, 504, 528};
     for (int index = 0; index < 3; ++index) {
-        maineMenuButton(gPreferencesWindow, {16 + index * 206, 431, 196, 44},
+        maineMenuButton(gPreferencesWindow, {16 + index * 206, 425, 196, 50},
             getmsg(&gPreferencesMessageList, &gPreferencesMessageListItem, messageIds[index]),
             events[index], footerArt[index]);
     }
@@ -1167,8 +1184,12 @@ static int preferencesWindowFree()
     }
 
     windowDestroy(gPreferencesWindow);
+    if (gPreferencesBackdrop != -1) {
+        windowDestroy(gPreferencesBackdrop);
+        gPreferencesBackdrop = -1;
+    }
 
-    for (int index = 0; index < PREFERENCES_WINDOW_FRM_COUNT; index++) {
+    for (int index = PREFERENCES_WINDOW_FRM_PRIMARY_SWITCH; index <= PREFERENCES_WINDOW_FRM_CHECKBOX_OFF; index++) {
         _preferencesFrmImages[index].unlock();
     }
 
