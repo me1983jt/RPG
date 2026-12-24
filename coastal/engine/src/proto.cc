@@ -1,5 +1,6 @@
 #include "proto.h"
 #include "maine/maine32-list.h"
+#include "maine/gear.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -373,12 +374,18 @@ char* protoGetName(int pid)
         return critterGetName(gDude);
     }
 
+    if (const char* name = ::maine::gearName(pid)) {
+        return const_cast<char*>(name);
+    }
     return protoGetMessage(pid, PROTOTYPE_MESSAGE_NAME);
 }
 
 // 0x49EB1C
 char* protoGetDescription(int pid)
 {
+    if (const char* description = ::maine::gearDescription(pid)) {
+        return const_cast<char*>(description);
+    }
     return protoGetMessage(pid, PROTOTYPE_MESSAGE_DESCRIPTION);
 }
 

@@ -52,9 +52,32 @@ inline void extendSceneryArt(char*& names, int& count) {
 }
 
 inline int blueberryPieArtIndex = -1;
+inline int recordedIconSlot[30] = {
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+};
+
+inline int iconSlot(const char* icon)
+{
+    if (icon == nullptr) return -1;
+    constexpr const char* icons[] = {
+        "mi_aidtn.frm", "mi_ammo3.frm", "mi_batry.frm", "mi_bbpie.frm", "mi_beani.frm",
+        "mi_boots.frm", "mi_cantn.frm", "mi_chowd.frm", "mi_cmpas.frm", "mi_donut.frm",
+        "mi_dtape.frm", "mi_felax.frm", "mi_flanl.frm", "mi_jerky.frm", "mi_knife.frm",
+        "mi_lantr.frm", "mi_lobst.frm", "mi_revlv.frm", "mi_rifle.frm", "mi_scrap.frm",
+        "mi_shell.frm", "mi_shotg.frm", "mi_slick.frm", "mi_spark.frm", "mi_syrup.frm",
+        "mi_tackl.frm", "mi_therm.frm", "mi_troll.frm", "mi_wcoat.frm", "mi_whopi.frm",
+    };
+    for (int index = 0; index < static_cast<int>(sizeof(icons) / sizeof(icons[0])); ++index) {
+        if (std::strcmp(icons[index], icon) == 0) return recordedIconSlot[index];
+    }
+    return -1;
+}
 
 inline void extendInventoryArt(char*& names, int& count) {
     blueberryPieArtIndex = -1;
+    for (int& slot : recordedIconSlot) slot = -1;
     if (names == nullptr) return;
 
     // The companion registry identifies the dressed data. Older installs
@@ -98,13 +121,15 @@ inline void extendInventoryArt(char*& names, int& count) {
     char* grown = static_cast<char*>(fallout::internal_realloc(names, 13 * (count + maxNew)));
     if (grown == nullptr) return;
     names = grown;
-    for (const char* icon : icons) {
+    for (int index = 0; index < maxNew; ++index) {
+        const char* icon = icons[index];
         int slot = 0;
         while (slot < count && std::strcmp(names + 13 * slot, icon) != 0) ++slot;
         if (slot == count) {
             std::strcpy(names + 13 * count, icon);
             ++count;
         }
+        recordedIconSlot[index] = slot;
         if (std::strcmp(icon, "mi_bbpie.frm") == 0) blueberryPieArtIndex = slot;
     }
 }

@@ -1,6 +1,7 @@
 #include "maine/town-life.h"
 #include "native.h"
 #include "character.h"
+#include "gear.h"
 #include "field-ui.h"
 #include "material-ui.h"
 #include "painted-button.h"
@@ -463,8 +464,20 @@ void maineRecordLead(int pid)
 }
 struct MerchantSupply { int pid; int limit; };
 
+static void stripBannedStock(Object* trader)
+{
+    Inventory& inventory = trader->data.inventory;
+    for (int index = inventory.length - 1; index >= 0; --index) {
+        Object* item = inventory.items[index].item;
+        if (!maine::gearBanned(item->pid)) continue;
+        itemRemove(trader, item, inventory.items[index].quantity);
+    }
+}
+
 static bool stockMerchant(Object* trader, const MerchantSupply* supplies, size_t count)
 {
+    stripBannedStock(trader);
+    bool any = false;
     for (size_t index = 0; index < count; ++index) {
         const auto& supply = supplies[index];
         int present = 0;
@@ -474,15 +487,19 @@ static bool stockMerchant(Object* trader, const MerchantSupply* supplies, size_t
                 present += std::min(inventory.items[i].quantity, supply.limit - present);
             }
         }
-        if (present >= supply.limit) continue;
+        if (present >= supply.limit) {
+            any = true;
+            continue;
+        }
         Object* stock = nullptr;
-        if (objectCreateWithFidPid(&stock, -1, supply.pid) == -1) return false;
+        if (objectCreateWithFidPid(&stock, -1, supply.pid) == -1) continue;
         if (itemAdd(trader, stock, supply.limit - present) == -1) {
             objectDestroy(stock, nullptr);
-            return false;
+            continue;
         }
+        any = true;
     }
-    return true;
+    return any;
 }
 
 bool maineStockTrader(Object* trader)
@@ -491,8 +508,11 @@ bool maineStockTrader(Object* trader)
         if (deliveryState() != DeliveryPaid || !yorkMarketOpen()) return false;
         constexpr unsigned yorkStocked = 1u << 26;
         const MerchantSupply supplies[] = {
-            {PROTO_ID_HEALING_POWDER, 4}, {PROTO_ID_FLARE, 4},
-            {PROTO_ID_STIMPACK, (travelFlags & broughtMedicine) ? 6 : 2}, {PROTO_ID_MONEY, 80},
+            {4, 2}, {313, 1}, {10, 1}, {94, 1}, {31, 24}, {95, 20},
+            {433, 2}, {74, 2}, {379, 1}, {1, 1}, {262, 2},
+            {126, 3}, {226, 6}, {103, 4}, {284, 6}, {81, 3}, {71, 4}, {227, 3},
+            {79, 2}, {59, 1}, {127, 3}, {75, 2}, {276, 6}, {89, 3}, {98, 3}, {273, 6},
+            {PROTO_ID_MONEY, 80},
         };
         // Saved alongside the job state so reopening trade or reloading
         // cannot refill the first shipment after the player buys from it.
@@ -514,9 +534,9 @@ bool maineStockTrader(Object* trader)
     }
     if (last != 0 && (day < last || day - last < 3)) return true;
 
-    static constexpr MerchantSupply supplies[][3] = {
-        {{PROTO_ID_STIMPACK, 4}, {PROTO_ID_FLARE, 6}, {PROTO_ID_MONEY, 100}},
-        {{PROTO_ID_RADAWAY, 4}, {PROTO_ID_GEIGER_COUNTER_I, 1}, {PROTO_ID_MONEY, 120}},
+    static constexpr MerchantSupply supplies[][8] = {
+        {{4, 1}, {313, 1}, {10, 1}, {94, 1}, {31, 18}, {95, 16}, {273, 4}, {PROTO_ID_MONEY, 100}},
+        {{74, 1}, {1, 1}, {262, 1}, {126, 2}, {226, 4}, {284, 4}, {79, 2}, {PROTO_ID_MONEY, 120}},
     };
     if (!stockMerchant(trader, supplies[merchant], std::size(supplies[merchant]))) return true;
     travelFlags |= bit;
@@ -638,7 +658,7 @@ bool maineChooseOrigin(){
 }
 static long long hour(){return gameTimeGetTime()/GAME_TIME_TICKS_PER_HOUR;}
 void maineReset(){companionFollowOrders.clear();companionOrderMap=-1;trails.clear();travelFlags=0;merchantStockDay.fill(0);currentDistrict=previousDistrict=-1;session.reset();testLab.reset();clockError=false;}
-void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());}}
+void maineNewGame(){maineReset();try {session=maine::integration::Runtime::start(origin,profession,hour(),mapGetCurrentMap());}catch(const std::exception& e){debugPrint("Maine init skipped: %s\n",e.what());} if(gDude!=nullptr){for(const auto& gear:maine::kit){if(gear.carried<=0)continue;Object* item=nullptr;if(objectCreateWithFidPid(&item,-1,gear.pid)!=0)continue;if(itemAdd(gDude,item,gear.carried)!=0)objectDestroy(item,nullptr);}}}
 void maineUpdate(){trackTravel();updateDeliveryScenery();updateYorkStreetlamp();if(!session||clockError)return;try{auto now=hour();auto map=mapGetCurrentMap();if(now!=session->absoluteHour||maine::integration::knownRegion(map)!=session->region)session->observe(now,map);}catch(const std::exception& e){debugPrint("Maine clock observation disabled: %s\n",e.what());clockError=true;}}
 // Write as part of SAVE.DAT so the engine's existing backup/restore covers the extension.
 bool maineWriteSave(File* stream)
