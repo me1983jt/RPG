@@ -1,3 +1,4 @@
+#include "maine/ui-messages.h"
 #include "maine/menu-button.h"
 #include "loadsave.h"
 #include "maine/native.h"
@@ -68,7 +69,6 @@ namespace fallout {
 #define LOAD_SAVE_DESCRIPTION_LENGTH 30
 #define LOAD_SAVE_HANDLER_COUNT 27
 
-#define LSGAME_MSG_NAME "LSGAME.MSG"
 
 #define LS_WINDOW_WIDTH 640
 
@@ -399,9 +399,7 @@ int lsgSaveGame(int mode)
             return -1;
         }
 
-        char path[COMPAT_MAX_PATH];
-        snprintf(path, sizeof(path), "%s%s", asc_5186C8, "LSGAME.MSG");
-        if (!messageListLoad(&gLoadSaveMessageList, path)) {
+        if (!maine::addUiMessages(gLoadSaveMessageList, maine::saveMessages)) {
             return -1;
         }
 
@@ -421,6 +419,7 @@ int lsgSaveGame(int mode)
         gameMouseSetCursor(MOUSE_CURSOR_ARROW);
 
         if (v6 != -1) {
+            messageListFree(&gLoadSaveMessageList);
             return 1;
         }
 
@@ -925,9 +924,7 @@ int lsgLoadGame(int mode)
             return -1;
         }
 
-        char path[COMPAT_MAX_PATH];
-        snprintf(path, sizeof(path), "%s\\%s", asc_5186C8, "LSGAME.MSG");
-        if (!messageListLoad(&gLoadSaveMessageList, path)) {
+        if (!maine::addUiMessages(gLoadSaveMessageList, maine::saveMessages)) {
             return -1;
         }
 
@@ -1291,8 +1288,8 @@ static int lsgWindowInit(int windowType)
         return -1;
     }
 
-    snprintf(_str, sizeof(_str), "%s%s", asc_5186C8, LSGAME_MSG_NAME);
-    if (!messageListLoad(&gLoadSaveMessageList, _str)) {
+    if (!maine::addUiMessages(gLoadSaveMessageList, maine::saveMessages)) {
+        fontSetCurrent(gLoadSaveWindowOldFont);
         return -1;
     }
 

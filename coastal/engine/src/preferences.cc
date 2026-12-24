@@ -1,3 +1,4 @@
+#include "maine/ui-messages.h"
 #include "maine/menu-button.h"
 #include <cmath>
 #include <cstring>
@@ -985,9 +986,7 @@ static int preferencesWindowInit()
         return -1;
     }
 
-    char path[COMPAT_MAX_PATH];
-    snprintf(path, sizeof(path), "%s%s", asc_5186C8, "options.msg");
-    if (!messageListLoad(&gPreferencesMessageList, path)) {
+    if (!maine::addUiMessages(gPreferencesMessageList, maine::preferencesMessages)) {
         return -1;
     }
 

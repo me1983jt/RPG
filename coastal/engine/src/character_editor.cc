@@ -1,3 +1,4 @@
+#include "maine/ui-messages.h"
 #include "character_editor.h"
 
 #include <assert.h>
@@ -2318,7 +2319,8 @@ static int characterEditorWindowInit()
 
     snprintf(path, sizeof(path), "%s%s", asc_5186C8, "editor.msg");
 
-    if (!messageListLoad(&gCharacterEditorMessageList, path)) {
+    if (!messageListLoad(&gCharacterEditorMessageList, path)
+        || !maine::addUiMessages(gCharacterEditorMessageList, maine::editorMenuMessages)) {
         return -1;
     }
 
