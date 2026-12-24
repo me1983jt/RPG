@@ -528,7 +528,7 @@ static void inventoryDrawItemIcon(Object* item, int x, int y, int width, int hei
     const int ix = x + (width - size) / 2;
     const int iy = y + (height - size) / 2;
     if (path && ::maine::true_color_ui::loadArtwork(gInventoryWindow, pitch, windowHeight,
-            ix, iy, size, size, pixels + iy * pitch + ix, pitch, path, 48, 48)) {
+            ix, iy, size, size, pixels + iy * pitch + ix, pitch, path, nullptr, 48, 48)) {
         return;
     }
     const int fid = itemGetInventoryFid(item);
