@@ -2,6 +2,7 @@
 #include "maine/hd-ui-art.h"
 #include "pipboy.h"
 
+#include <array>
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -130,20 +131,7 @@ typedef enum PipboyRestDuration {
     PIPBOY_REST_DURATION_COUNT_WITHOUT_PARTY = PIPBOY_REST_DURATION_COUNT - 1,
 } PipboyRestDuration;
 
-typedef enum PipboyFrm {
-    PIPBOY_FRM_LITTLE_RED_BUTTON_UP,
-    PIPBOY_FRM_LITTLE_RED_BUTTON_DOWN,
-    PIPBOY_FRM_NUMBERS,
-    PIPBOY_FRM_BACKGROUND,
-    PIPBOY_FRM_NOTE,
-    PIPBOY_FRM_MONTHS,
-    PIPBOY_FRM_NOTE_NUMBERS,
-    PIPBOY_FRM_ALARM_DOWN,
-    PIPBOY_FRM_ALARM_UP,
-    PIPBOY_FRM_LOGO,
-    PIPBOY_FRM_BOMB,
-    PIPBOY_FRM_COUNT,
-} PipboyFrm;
+
 
 // Provides metadata information on quests.
 //
@@ -229,21 +217,6 @@ const Rect gPipboyWindowContentRect = {
     PIPBOY_WINDOW_CONTENT_VIEW_Y,
     PIPBOY_WINDOW_CONTENT_VIEW_X + PIPBOY_WINDOW_CONTENT_VIEW_WIDTH,
     PIPBOY_WINDOW_CONTENT_VIEW_Y + PIPBOY_WINDOW_CONTENT_VIEW_HEIGHT,
-};
-
-// 0x496FD0
-const int gPipboyFrmIds[PIPBOY_FRM_COUNT] = {
-    8,
-    9,
-    82,
-    127,
-    128,
-    129,
-    130,
-    131,
-    132,
-    133,
-    226,
 };
 
 // 0x51C128
@@ -392,7 +365,24 @@ unsigned char _stat_flag;
 static int gPipboyPrevTab;
 static bool pipboy_available_at_game_start = false;
 
-static FrmImage _pipboyFrmImages[PIPBOY_FRM_COUNT];
+constexpr int kJournalSnowflakeSize = 13;
+
+static std::array<unsigned char, kJournalSnowflakeSize * kJournalSnowflakeSize> journalSnowflake()
+{
+    std::array<unsigned char, kJournalSnowflakeSize * kJournalSnowflakeSize> pixels{};
+    constexpr int center = kJournalSnowflakeSize / 2;
+    const auto frost = _colorTable[(22 << 10) | (26 << 5) | 29];
+    const auto edge = _colorTable[(13 << 10) | (19 << 5) | 23];
+    for (int offset = -center; offset <= center; ++offset) {
+        pixels[(center + offset) * kJournalSnowflakeSize + center] = frost;
+    }
+    for (int offset = -4; offset <= 4; ++offset) {
+        pixels[(center + offset) * kJournalSnowflakeSize + center + offset] = edge;
+        pixels[(center + offset) * kJournalSnowflakeSize + center - offset] = edge;
+        pixels[center * kJournalSnowflakeSize + center + offset] = frost;
+    }
+    return pixels;
+}
 
 // 0x497004
 int pipboyOpen(int intent)
@@ -523,32 +513,13 @@ static int pipboyWindowInit(int intent)
         return -1;
     }
 
-    int index;
-    for (index = 0; index < PIPBOY_FRM_COUNT; index++) {
-        int fid = buildFid(OBJ_TYPE_INTERFACE, gPipboyFrmIds[index], 0, 0, 0);
-        if (!_pipboyFrmImages[index].lock(fid)) {
-            break;
-        }
-    }
-
-    if (index != PIPBOY_FRM_COUNT) {
-        debugPrint("\n** Error loading pipboy graphics! **\n");
-
-        while (--index >= 0) {
-            _pipboyFrmImages[index].unlock();
-        }
-
-        return -1;
-    }
-
     int pipboyWindowX = (screenGetWidth() - PIPBOY_WINDOW_WIDTH) / 2;
     int pipboyWindowY = (screenGetHeight() - PIPBOY_WINDOW_HEIGHT) / 2;
     gPipboyWindow = windowCreate(pipboyWindowX, pipboyWindowY, PIPBOY_WINDOW_WIDTH, PIPBOY_WINDOW_HEIGHT, _colorTable[0], WINDOW_MODAL);
     if (gPipboyWindow == -1) {
         debugPrint("\n** Error opening pipboy window! **\n");
-        for (int index = 0; index < PIPBOY_FRM_COUNT; index++) {
-            _pipboyFrmImages[index].unlock();
-        }
+        messageListFree(&gPipboyMessageList);
+        holodiskFree();
         return -1;
     }
 
@@ -646,10 +617,6 @@ static void pipboyWindowFree()
 
     // NOTE: Uninline.
     holodiskFree();
-
-    for (int index = 0; index < PIPBOY_FRM_COUNT; index++) {
-        _pipboyFrmImages[index].unlock();
-    }
 
     pipboyWindowDestroyButtons();
 
@@ -2202,6 +2169,7 @@ static int pipboyRenderScreensaver()
         gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * PIPBOY_WINDOW_CONTENT_VIEW_Y + PIPBOY_WINDOW_CONTENT_VIEW_X,
         PIPBOY_WINDOW_WIDTH);
 
+    auto snowflake = journalSnowflake();
     int v31 = 50;
     while (true) {
         sharedFpsLimiter.mark();
@@ -2227,15 +2195,15 @@ static int pipboyRenderScreensaver()
 
             if (index < PIPBOY_BOMB_COUNT) {
                 PipboyBomb* bomb = &(bombs[index]);
-                int v27 = (350 - _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth() / 4) + (406 - _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight() / 4);
+                int v27 = (350 - kJournalSnowflakeSize / 4) + (406 - kJournalSnowflakeSize / 4);
                 int v5 = (int)((double)randomBetween(0, PIPBOY_RAND_MAX) / (double)PIPBOY_RAND_MAX * (double)v27);
-                int v6 = _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight() / 4;
+                int v6 = kJournalSnowflakeSize / 4;
                 if (PIPBOY_WINDOW_CONTENT_VIEW_HEIGHT - v6 >= v5) {
                     bomb->x = 602;
                     bomb->y = v5 + 48;
                 } else {
-                    bomb->x = v5 - (PIPBOY_WINDOW_CONTENT_VIEW_HEIGHT - v6) + PIPBOY_WINDOW_CONTENT_VIEW_X + _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth() / 4;
-                    bomb->y = PIPBOY_WINDOW_CONTENT_VIEW_Y - _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight() + 2;
+                    bomb->x = v5 - (PIPBOY_WINDOW_CONTENT_VIEW_HEIGHT - v6) + PIPBOY_WINDOW_CONTENT_VIEW_X + kJournalSnowflakeSize / 4;
+                    bomb->y = PIPBOY_WINDOW_CONTENT_VIEW_Y - kJournalSnowflakeSize + 2;
                 }
 
                 bomb->field_10 = 1;
@@ -2259,15 +2227,15 @@ static int pipboyRenderScreensaver()
                 continue;
             }
 
-            int srcWidth = _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth();
-            int srcHeight = _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight();
+            int srcWidth = kJournalSnowflakeSize;
+            int srcHeight = kJournalSnowflakeSize;
             int destX = bomb->x;
             int destY = bomb->y;
             int srcY = 0;
             int srcX = 0;
 
             if (destX >= PIPBOY_WINDOW_CONTENT_VIEW_X) {
-                if (destX + _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth() >= 604) {
+                if (destX + kJournalSnowflakeSize >= 604) {
                     srcWidth = 604 - destX;
                     if (srcWidth < 1) {
                         bomb->field_10 = 0;
@@ -2275,36 +2243,36 @@ static int pipboyRenderScreensaver()
                 }
             } else {
                 srcX = PIPBOY_WINDOW_CONTENT_VIEW_X - destX;
-                if (srcX >= _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth()) {
+                if (srcX >= kJournalSnowflakeSize) {
                     bomb->field_10 = 0;
                 }
                 destX = PIPBOY_WINDOW_CONTENT_VIEW_X;
-                srcWidth = _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth() - srcX;
+                srcWidth = kJournalSnowflakeSize - srcX;
             }
 
             if (destY >= PIPBOY_WINDOW_CONTENT_VIEW_Y) {
-                if (destY + _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight() >= 452) {
+                if (destY + kJournalSnowflakeSize >= 452) {
                     srcHeight = 452 - destY;
                     if (srcHeight < 1) {
                         bomb->field_10 = 0;
                     }
                 }
             } else {
-                if (destY + _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight() < PIPBOY_WINDOW_CONTENT_VIEW_Y) {
+                if (destY + kJournalSnowflakeSize < PIPBOY_WINDOW_CONTENT_VIEW_Y) {
                     bomb->field_10 = 0;
                 }
 
                 srcY = PIPBOY_WINDOW_CONTENT_VIEW_Y - destY;
-                srcHeight = _pipboyFrmImages[PIPBOY_FRM_BOMB].getHeight() - srcY;
+                srcHeight = kJournalSnowflakeSize - srcY;
                 destY = PIPBOY_WINDOW_CONTENT_VIEW_Y;
             }
 
             if (bomb->field_10 == 1 && v31 == 0) {
                 blitBufferToBufferTrans(
-                    _pipboyFrmImages[PIPBOY_FRM_BOMB].getData() + _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth() * srcY + srcX,
+                    snowflake.data() + kJournalSnowflakeSize * srcY + srcX,
                     srcWidth,
                     srcHeight,
-                    _pipboyFrmImages[PIPBOY_FRM_BOMB].getWidth(),
+                    kJournalSnowflakeSize,
                     gPipboyWindowBuffer + PIPBOY_WINDOW_WIDTH * destY + destX,
                     PIPBOY_WINDOW_WIDTH);
             }

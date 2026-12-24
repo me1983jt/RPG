@@ -512,28 +512,29 @@ static int gInventoryWindowMaxY;
 // 0x59E974
 static int gInventoryWindowMaxX;
 
-static void inventoryDrawItemIcon(Object* item, int x, int y, int width, int height)
+static void inventoryDrawItemIcon(Object* item, int x, int y, int width, int height, int owner = gInventoryWindow)
 {
     const char* path = nullptr;
     switch (item->pid) {
     case 4: path = "maine/art/items/knife.rgba"; break;
-    case 10: path = "maine/art/items/rifle.rgba"; break;
+    case 10:
+    case 532: path = "maine/art/items/rifle.rgba"; break;
     case 95: path = "maine/art/items/shell.rgba"; break;
     case 534: path = "maine/art/items/bbpie.rgba"; break;
     }
-    const int pitch = windowGetWidth(gInventoryWindow);
-    const int windowHeight = windowGetHeight(gInventoryWindow);
-    auto* pixels = windowGetBuffer(gInventoryWindow);
+    const int pitch = windowGetWidth(owner);
+    const int windowHeight = windowGetHeight(owner);
+    auto* pixels = windowGetBuffer(owner);
     const int size = std::min({width, height, 48});
     const int ix = x + (width - size) / 2;
     const int iy = y + (height - size) / 2;
-    if (path && ::maine::true_color_ui::loadArtwork(gInventoryWindow, pitch, windowHeight,
+    if (path && ::maine::true_color_ui::loadArtwork(owner, pitch, windowHeight,
             ix, iy, size, size, pixels + iy * pitch + ix, pitch, path, nullptr, 48, 48)) {
         return;
     }
     const int fid = itemGetInventoryFid(item);
     artRender(fid, pixels + y * pitch + x, width, height, pitch);
-    ::maine::hd_ui::icon(gInventoryWindow, fid, x, y, width, height);
+    ::maine::hd_ui::icon(owner, fid, x, y, width, height);
 }
 
 static void inventoryPaintWornMetal(unsigned char* buffer, int pitch, int x, int y, int width, int height)
@@ -4615,8 +4616,11 @@ static void inventoryWindowRenderInnerInventories(Object* leftTable, Object* rig
         Inventory* inventory = &(leftTable->data.inventory);
         for (int index = 0; index < gInventorySlotsCount && index + _ptable_offset < inventory->length; index++) {
             InventoryItem* inventoryItem = &(inventory->items[inventory->length - (index + _ptable_offset + 1)]);
-            int inventoryFid = itemGetInventoryFid(inventoryItem->item);
-            artRender(inventoryFid, dest, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD, INVENTORY_TRADE_WINDOW_WIDTH);
+            const auto offset = dest - windowBuffer;
+            inventoryDrawItemIcon(inventoryItem->item,
+                static_cast<int>(offset % INVENTORY_TRADE_WINDOW_WIDTH),
+                static_cast<int>(offset / INVENTORY_TRADE_WINDOW_WIDTH),
+                INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD);
             _display_inventory_info(inventoryItem->item, inventoryItem->quantity, dest, INVENTORY_TRADE_WINDOW_WIDTH, index == draggedSlotIndex);
 
             dest += INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_SLOT_HEIGHT;
@@ -4660,8 +4664,11 @@ static void inventoryWindowRenderInnerInventories(Object* leftTable, Object* rig
         Inventory* inventory = &(rightTable->data.inventory);
         for (int index = 0; index < gInventorySlotsCount && index + _btable_offset < inventory->length; index++) {
             InventoryItem* inventoryItem = &(inventory->items[inventory->length - (index + _btable_offset + 1)]);
-            int inventoryFid = itemGetInventoryFid(inventoryItem->item);
-            artRender(inventoryFid, dest, INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD, INVENTORY_TRADE_WINDOW_WIDTH);
+            const auto offset = dest - windowBuffer;
+            inventoryDrawItemIcon(inventoryItem->item,
+                static_cast<int>(offset % INVENTORY_TRADE_WINDOW_WIDTH),
+                static_cast<int>(offset / INVENTORY_TRADE_WINDOW_WIDTH),
+                INVENTORY_SLOT_WIDTH_PAD, INVENTORY_SLOT_HEIGHT_PAD);
             _display_inventory_info(inventoryItem->item, inventoryItem->quantity, dest, INVENTORY_TRADE_WINDOW_WIDTH, index == draggedSlotIndex);
 
             dest += INVENTORY_TRADE_WINDOW_WIDTH * INVENTORY_SLOT_HEIGHT;
@@ -5414,7 +5421,7 @@ static int inventoryQuantityWindowInit(int inventoryWindowType, Object* item)
     fontDrawText(pixels + width * 13 + titleX, title, width - titleX - 10, width, rgb(30, 28, 22));
     fontSetCurrent(oldFont);
 
-    artRender(itemGetInventoryFid(item), pixels + width * 40 + 19, 88, 73, width);
+    inventoryDrawItemIcon(item, 19, 40, 88, 73, _mt_wid);
 
     const int decrease = maineMenuButton(_mt_wid, {127, 82, 35, 35}, "-", 7000, gQuantityButtonArt[0], true);
     const int increase = maineMenuButton(_mt_wid, {207, 82, 35, 35}, "+", 6000, gQuantityButtonArt[1], true);
