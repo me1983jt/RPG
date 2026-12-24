@@ -212,7 +212,6 @@ static int gMaineShortcutsWindow = -1;
 static int gMaineNavigationToggleWindow = -1;
 static bool gMaineNavigationExpanded = true;
 static int gMaineMinimapWindow = -1;
-static int gMaineQuickActionsWindow = -1;
 static bool gMinimapArtworkCurrent = false;
 static int gMaineMinimapButton = -1;
 static int gMaineVitalsWindow = -1;
@@ -226,7 +225,8 @@ constexpr int kEquipmentControlWidth = 91;
 constexpr int kEquipmentControlHeight = 38;
 constexpr int kHudGap = 6;
 constexpr int kHudMargin = 8;
-constexpr int kVitalsWidth = 208;
+constexpr int kVitalsWidth = 108;
+constexpr int kVitalsHeight = 128;
 
 struct MaineCompanionCard {
     int window = -1;
@@ -458,8 +458,8 @@ static void maineHudRenderVitals(bool redraw)
         return;
     }
 
-    constexpr int panelWidth = 208;
-    constexpr int panelHeight = 108;
+    constexpr int panelWidth = kVitalsWidth;
+    constexpr int panelHeight = kVitalsHeight;
     constexpr int pitch = panelWidth;
     auto* pixels = windowGetBuffer(gMaineVitalsWindow);
     if (pixels == nullptr) {
@@ -497,52 +497,52 @@ static void maineHudRenderVitals(bool redraw)
 
     const int oldFont = fontGetCurrent();
     fontSetCurrent(103);
-    const int xpBase = values[7];
-    const int xpSpan = values[5] - xpBase;
-    const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10), rgb(26, 18, 6)};
-    const std::array highlights{rgb(31, 18, 13), rgb(27, 30, 15), rgb(31, 25, 12)};
-    constexpr std::array labels{"HP", "AP", "XP"};
-    static const std::array icons{maineLoadHudIcon("health"), maineLoadHudIcon("action"),
-        maineLoadHudIcon("experience")};
-    for (int row = 0; row < 3; ++row) {
-        char value[32];
-        const int current = values[row * 2];
-        const int maximum = values[row * 2 + 1];
-        if (row == 2 && xpSpan <= 0) {
-            snprintf(value, sizeof(value), "%d", current);
-        } else {
-            snprintf(value, sizeof(value), "%d/%d", current, maximum);
-        }
-        auto* line = pixels + (7 + row * 24) * pitch;
-        const auto& icon = icons[row];
-        mainePaintIndexedArtwork(line + 9, 16, 16, pitch, icon, 48, 48, 0, 0);
-        fontDrawText(line + (icon.empty() ? 9 : 29), labels[row], 26, pitch, highlights[row]);
-        const int valueWidth = std::min(panelWidth - 47, fontGetStringWidth(value));
-        fontDrawText(line + panelWidth - 9 - valueWidth, value, valueWidth, pitch, rgb(30, 27, 21));
-        auto* track = line + 16 * pitch + 9;
-        constexpr int trackWidth = panelWidth - 18;
-        bufferFill(track, trackWidth, 6, pitch, rgb(4, 3, 2));
-        bufferFill(track + 2 * pitch, trackWidth, 1, pitch, rgb(10, 8, 6));
-        const int base = row == 2 ? xpBase : 0;
-        const int span = maximum - base;
-        const int fill = span > 0
-            ? static_cast<int>(static_cast<long long>(std::clamp(current - base, 0, span)) * trackWidth / span)
-            : trackWidth;
+    const auto centerText = [&](int column, int y, const char* value, int color) {
+        constexpr int columnWidth = panelWidth / 2;
+        const int textWidth = std::min(columnWidth - 6, fontGetStringWidth(value));
+        const int x = column * columnWidth + (columnWidth - textWidth) / 2;
+        fontDrawText(pixels + y * pitch + x, value, columnWidth - 6, pitch, color);
+    };
+    constexpr std::array labels{"HP", "AP"};
+    const std::array barColors{rgb(24, 11, 8), rgb(19, 22, 10)};
+    const std::array brightColors{rgb(31, 18, 13), rgb(27, 30, 15)};
+    for (int column = 0; column < 2; ++column) {
+        const int current = values[column * 2];
+        const int maximum = values[column * 2 + 1];
+        centerText(column, 6, labels[column], brightColors[column]);
+        constexpr int trackWidth = 18;
+        constexpr int trackHeight = 49;
+        constexpr int trackY = 24;
+        const int x = column * (panelWidth / 2) + (panelWidth / 2 - trackWidth) / 2;
+        auto* track = pixels + trackY * pitch + x;
+        bufferFill(track, trackWidth, trackHeight, pitch, rgb(4, 3, 2));
+        const int fill = maximum > 0
+            ? static_cast<int>(static_cast<long long>(std::clamp(current, 0, maximum)) * trackHeight / maximum)
+            : 0;
         if (fill > 0) {
-            bufferFill(track + pitch, fill, 4, pitch, barColors[row]);
-            bufferFill(track + pitch, fill, 1, pitch, highlights[row]);
-            if (fill >= 3) bufferFill(track + pitch + fill - 2, 2, 2, pitch, rgb(31, 28, 20));
+            auto* filled = track + (trackHeight - fill) * pitch;
+            bufferFill(filled, trackWidth, fill, pitch, barColors[column]);
+            bufferFill(filled, trackWidth, 1, pitch, brightColors[column]);
         }
+        char value[32];
+        snprintf(value, sizeof(value), "%d/%d", current, maximum);
+        centerText(column, 76, value, rgb(30, 27, 21));
     }
-    bufferFill(pixels + 80 * pitch + 9, panelWidth - 18, 1, pitch, rgb(15, 12, 8));
-    char armor[24];
-    snprintf(armor, sizeof(armor), "ARMOR %d", values[6]);
-    fontDrawText(pixels + 86 * pitch + 9, armor, panelWidth - 16, pitch, rgb(30, 27, 21));
-    char levelLabel[20];
-    snprintf(levelLabel, sizeof(levelLabel), "LVL %d", level);
-    const int levelWidth = std::min(53, fontGetStringWidth(levelLabel));
-    fontDrawText(pixels + 86 * pitch + panelWidth - 9 - levelWidth, levelLabel,
-        levelWidth, pitch, rgb(24, 23, 17));
+
+    fontSetCurrent(101);
+    char summary[32];
+    snprintf(summary, sizeof(summary), "Armor %d   Lvl %d", values[6], level);
+    fontDrawText(pixels + 92 * pitch + 7, summary, panelWidth - 14, pitch, rgb(30, 27, 21));
+    snprintf(summary, sizeof(summary), "XP %d", values[4]);
+    fontDrawText(pixels + 106 * pitch + 7, summary, panelWidth - 14, pitch, rgb(30, 27, 21));
+    constexpr int xpTrack = panelWidth - 14;
+    auto* progress = pixels + 121 * pitch + 7;
+    bufferFill(progress, xpTrack, 3, pitch, rgb(4, 3, 2));
+    const int xpSpan = values[5] - values[7];
+    const int xpFill = xpSpan > 0
+        ? static_cast<int>(static_cast<long long>(std::clamp(values[4] - values[7], 0, xpSpan)) * xpTrack / xpSpan)
+        : xpTrack;
+    if (xpFill > 0) bufferFill(progress, xpFill, 3, pitch, rgb(26, 18, 6));
     fontSetCurrent(oldFont);
     windowRefresh(gMaineVitalsWindow);
 }
@@ -594,35 +594,38 @@ static void maineHudRefreshMap()
             bufferFill(map + y * pitch + x, 2, 2, pitch, ground ? _colorTable[ground] : rgb(13, 11, 8));
         }
     }
-    for (auto* obj = objectFindFirstAtElevation(gDude->elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
-        if (obj->tile < 0 || obj->tile >= 40000 || (obj->flags & OBJECT_SEEN) == 0
-            || (obj->flags & OBJECT_HIDDEN) != 0) {
-            continue;
-        }
-        const int x = center - 2 * (obj->tile % 200 - col);
-        const int y = center + 2 * (obj->tile / 200 - row);
-        if (x >= 5 && x < kHudMapSize - 6 && y >= 5 && y < kHudMapSize - 6) {
-            const int type = PID_TYPE(obj->pid);
-            const int ground = (type == OBJ_TYPE_SCENERY || type == OBJ_TYPE_WALL)
-                ? tileMapGroundColor(obj->tile, gDude->elevation) : 0;
-            if (ground != 0 && map[y * pitch + x] == rgb(9, 7, 5)) {
-                bufferFill(map + y * pitch + x, 2, 2, pitch, _colorTable[ground]);
+    // Restrict object lookup to the tiles represented on the minimap.
+    static std::vector<Object*> exits;
+    exits.clear();
+    const int radius = center / 2;
+    for (int tileY = std::max(0, row - radius); tileY <= std::min(199, row + radius); ++tileY) {
+        const int y = center + 2 * (tileY - row);
+        if (y < 5 || y >= pitch - 6) continue;
+        for (int tileX = std::max(0, col - radius); tileX <= std::min(199, col + radius); ++tileX) {
+            const int x = center - 2 * (tileX - col);
+            if (x < 5 || x >= pitch - 6) continue;
+            const int tile = tileY * 200 + tileX;
+            for (auto* obj = objectFindFirstAtLocation(gDude->elevation, tile); obj != nullptr; obj = objectFindNextAtLocation()) {
+                if ((obj->flags & OBJECT_SEEN) == 0) continue;
+                if (isExitGridPid(obj->pid)) exits.push_back(obj);
+                if ((obj->flags & OBJECT_HIDDEN) != 0) continue;
+                const int type = PID_TYPE(obj->pid);
+                if (type != OBJ_TYPE_SCENERY && type != OBJ_TYPE_WALL) continue;
+                const int ground = tileMapGroundColor(tile, gDude->elevation);
+                if (ground != 0 && map[y * pitch + x] == rgb(9, 7, 5)) {
+                    bufferFill(map + y * pitch + x, 2, 2, pitch, _colorTable[ground]);
+                }
+                if (type == OBJ_TYPE_WALL) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(19, 15, 11));
+                else if (ground == 0) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(12, 13, 8));
             }
-            if (type == OBJ_TYPE_WALL) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(19, 15, 11));
-            else if (type == OBJ_TYPE_SCENERY && ground == 0) bufferFill(map + y * pitch + x, 2, 2, pitch, rgb(12, 13, 8));
         }
     }
-    // Exit grids are often hidden world objects. Their persisted seen bit controls map visibility.
-    for (auto* obj = objectFindFirstAtElevation(gDude->elevation); obj != nullptr; obj = objectFindNextAtElevation()) {
-        if (!isExitGridPid(obj->pid) || (obj->flags & OBJECT_SEEN) == 0
-            || obj->tile < 0 || obj->tile >= 40000) {
-            continue;
-        }
+    // Draw known exits last so scenery cannot cover the markers.
+    for (const auto* obj : exits) {
         const int x = center - 2 * (obj->tile % 200 - col);
         const int y = center + 2 * (obj->tile / 200 - row);
         if (x >= 7 && x < pitch - 7 && y >= 7 && y < pitch - 7) {
             const auto marker = maineExitMatchesPin(obj->data.misc.map) ? rgb(12, 27, 25) : rgb(29, 20, 7);
-            // A dark outline keeps the exit legible over both snow and soil.
             bufferFill(map + (y - 2) * pitch + x - 2, 5, 5, pitch, rgb(5, 4, 3));
             bufferFill(map + (y - 1) * pitch + x - 1, 3, 3, pitch, marker);
         }
@@ -897,19 +900,9 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gMaineQuickActionsWindow = windowCreate(minimapX - kHudGap - 198, kHudMargin,
-        198, 38, rgb(5, 4, 3), WINDOW_HIDDEN);
-    static MaineMenuButtonArt quickActions[3];
-    if (gMaineQuickActionsWindow == -1
-        || maineMenuButton(gMaineQuickActionsWindow, {0, 0, 64, 38}, "Stats", KEY_LOWERCASE_C, quickActions[0]) == -1
-        || maineMenuButton(gMaineQuickActionsWindow, {67, 0, 64, 38}, "Journal", KEY_LOWERCASE_P, quickActions[1]) == -1
-        || maineMenuButton(gMaineQuickActionsWindow, {134, 0, 64, 38}, "Pack", KEY_LOWERCASE_I, quickActions[2]) == -1) {
-        return intface_fatal_error(-1);
-    }
-
     const int vitalsX = kHudMargin;
-    const int vitalsY = bottom - 108;
-    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, kVitalsWidth, 108, rgb(5, 4, 3),
+    const int vitalsY = bottom - kVitalsHeight;
+    gMaineVitalsWindow = windowCreate(vitalsX, vitalsY, kVitalsWidth, kVitalsHeight, rgb(5, 4, 3),
         WINDOW_HIDDEN | WINDOW_DONT_MOVE_TOP);
     if (gMaineVitalsWindow == -1) {
         return intface_fatal_error(-1);
@@ -929,7 +922,7 @@ int interfaceInit()
     }
     buttonSetMouseCallbacks(navigation, nullptr, nullptr, nullptr, maineToggleNavigation);
 
-    gInventoryButton = maineHudButton<96, kHudShortcutRow>(0, 0 * kHudShortcutRow, "Backpack", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow, false, "inventory");
+    gInventoryButton = maineHudButton<96, kHudShortcutRow>(0, 0 * kHudShortcutRow, "Pack", KEY_LOWERCASE_I, gInventoryButtonArt, gMaineShortcutsWindow, false, "inventory");
     if (gInventoryButton == -1) {
         return intface_fatal_error(-1);
     }
@@ -939,7 +932,7 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gSkilldexButton = maineHudButton<96, kHudShortcutRow>(0, 2 * kHudShortcutRow, "Skills", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
+    gSkilldexButton = maineHudButton<96, kHudShortcutRow>(0, 3 * kHudShortcutRow, "Skills", KEY_LOWERCASE_S, gSkilldexButtonArt, gMaineShortcutsWindow, false, "skills");
     if (gSkilldexButton == -1) {
         return intface_fatal_error(-1);
     }
@@ -949,12 +942,12 @@ int interfaceInit()
         return intface_fatal_error(-1);
     }
 
-    gPipboyButton = maineHudButton<96, kHudShortcutRow>(0, 3 * kHudShortcutRow, "Journal", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow, false, "journal");
+    gPipboyButton = maineHudButton<96, kHudShortcutRow>(0, 1 * kHudShortcutRow, "Journal", KEY_LOWERCASE_P, gPipboyButtonArt, gMaineShortcutsWindow, false, "journal");
     if (gPipboyButton == -1) {
         return intface_fatal_error(-1);
     }
 
-    gCharacterButton = maineHudButton<96, kHudShortcutRow>(0, 1 * kHudShortcutRow, "Record", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow, false, "record");
+    gCharacterButton = maineHudButton<96, kHudShortcutRow>(0, 2 * kHudShortcutRow, "Stats", KEY_LOWERCASE_C, gCharacterButtonArt, gMaineShortcutsWindow, false, "record");
     if (gCharacterButton == -1) {
         return intface_fatal_error(-1);
     }
@@ -1081,10 +1074,6 @@ void interfaceFree()
 
 
         if (gMaineMinimapWindow != -1) {
-            if (gMaineQuickActionsWindow != -1) {
-                windowDestroy(gMaineQuickActionsWindow);
-                gMaineQuickActionsWindow = -1;
-            }
             windowDestroy(gMaineMinimapWindow);
             gMaineMinimapWindow = -1;
             gMinimapArtworkCurrent = false;
@@ -1210,7 +1199,6 @@ void interfaceBarHide()
             }
             if (gMaineMinimapWindow != -1) {
                 windowHide(gMaineMinimapWindow);
-                if (gMaineQuickActionsWindow != -1) windowHide(gMaineQuickActionsWindow);
             }
             gInterfaceBarHidden = true;
         }
@@ -1240,7 +1228,6 @@ void interfaceBarShow()
             }
             if (gMaineMinimapWindow != -1) {
                 windowShow(gMaineMinimapWindow);
-                if (gMaineQuickActionsWindow != -1) windowShow(gMaineQuickActionsWindow);
             }
             gInterfaceBarHidden = false;
             maineHudRefreshMap();
