@@ -1,20 +1,14 @@
-# Grok handoff — Maine: Frozen Wasteland story and town archive
+# MOVED — use the Frozen Wasteland main repository
 
-**Start here:** [QUESTLINE-AND-TOWN-INFO.md](QUESTLINE-AND-TOWN-INFO.md)
+The active Maine: Frozen Wasteland repository is now:
 
-This is the working reference for the Maine: Frozen Wasteland questline, town information, regional story ideas, faction notes, and known implementation status.
+https://github.com/me1983jt/frozen-wasteland
 
-## Instructions for continuing the work
+Use the `main` branch. Start with:
 
-- Treat Maine: Frozen Wasteland as the active priority.
-- Read the linked archive before proposing or changing story, quest, faction, or town content.
-- Preserve the distinction between confirmed user decisions, source-documented implementation, planned content, partial work, and unapproved brainstorms.
-- Do not present brainstorms as approved canon or as implemented game features.
-- The Northern Brotherhood is the user's own Maine faction concept; do not replace it with Fallout's Brotherhood of Steel.
-- Do not assume every settlement outside York is abandoned or empty.
-- The archive is substantial but not a complete recovery of every past conversation. Its "not recovered" items are unresolved, not proof that the user never discussed them.
-- Add newly recovered or newly approved information to the archive, keeping status labels clear. Avoid overwriting or discarding existing work.
+- [GROK-HANDOFF.md](https://github.com/me1983jt/frozen-wasteland/blob/main/GROK-HANDOFF.md)
+- [STORY-AND-TOWN-ARCHIVE.md](https://github.com/me1983jt/frozen-wasteland/blob/main/STORY-AND-TOWN-ARCHIVE.md)
+- [WORLD-LORE.md](https://github.com/me1983jt/frozen-wasteland/blob/main/WORLD-LORE.md)
+- [Maine-Frozen-Wasteland-Development-Note.md](https://github.com/me1983jt/frozen-wasteland/blob/main/Maine-Frozen-Wasteland-Development-Note.md)
 
-**Current focus:** develop gameplay, quests, storyline, town histories, leadership, factions, and NPC roles. The user has said visuals are not the current focus.
-
-**Repository branch:** `alpha32-york-playable`
+Do not continue Maine: Frozen Wasteland development in this old RPG repository. The migrated archive is historical reference; current lore in the Frozen Wasteland repository takes precedence.
