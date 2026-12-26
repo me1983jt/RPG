@@ -1,5 +1,9 @@
 # Maine: Frozen Wasteland — Questline & Town Information
 
+> **MOVED — this is no longer the active copy.** The active project is now [me1983jt/frozen-wasteland on main](https://github.com/me1983jt/frozen-wasteland). The migrated archive is [STORY-AND-TOWN-ARCHIVE.md](https://github.com/me1983jt/frozen-wasteland/blob/main/STORY-AND-TOWN-ARCHIVE.md). Current canon is in [WORLD-LORE.md](https://github.com/me1983jt/frozen-wasteland/blob/main/WORLD-LORE.md) and [Maine-Frozen-Wasteland-Development-Note.md](https://github.com/me1983jt/frozen-wasteland/blob/main/Maine-Frozen-Wasteland-Development-Note.md). Do not continue development from this old RPG-repository copy.
+
+---
+
 **Purpose:** Consolidated reference for story, quests, named NPCs, towns, and world geography recovered from prior planning conversations and the current `alpha32-york-playable` source handoff.
 
 **Status key**
