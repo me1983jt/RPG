@@ -304,6 +304,77 @@ The conversation retrieval available for this update did not recover:
 
 These items remain **not recovered in this pass**, rather than being declared never discussed. Add details only when found in prior notes/source material or confirmed by the user.
 
+
+---
+
+## 10. Working idea bank — brainstorms worth keeping
+
+**Purpose:** Preserve ideas we explored even when they were not finalized. These are design possibilities to revisit, not automatically approved canon or implemented content. Keep them here so they are not lost while the confirmed town facts remain separate above.
+
+### 10.1 Regional story ideas
+
+**Scatterseed / Aroostook food-security storyline**
+- A failing harvest in the Presque Isle / Aroostook area gives the player a reason to investigate the region's food supply.
+- The player follows the trail to Will Bonsall's Scatterseed Project at Khadighar Farm in Industry.
+- Recovering seed records, viable heritage potatoes, and farming knowledge could help restore greenhouse / seed-storage capacity.
+- A seed-exchange network could connect Industry, Harmony, and Aroostook rather than solving the problem in only one town.
+- Possible outcomes discussed: heritage potato varieties such as Cow Horn, a Seed Keeper perk, a restored farm, improved regional food security, and lower food prices.
+- **Status:** Previously brainstormed quest concept; not coded. The real-world farm inspiration was specifically requested by the user.
+
+### 10.2 Town identity ideas
+
+**Old Orchard Beach — boardwalk settlement**
+- One brainstorm direction was an inhabited, rougher boardwalk / entertainment district with a crime problem, rather than treating the whole place as an empty ruin.
+- A separate idea involved residents watching for ice conditions and checking boardwalk lanterns.
+- These could support a town with everyday resident activity and a local problem to investigate, but no leader, controlling faction, or quest chain was settled.
+- **Status:** Exploratory setting ideas; the crime-ridden entertainment angle was an assistant suggestion and is not confirmed user-approved canon.
+
+**York — functioning community, not a ghost town**
+- York was explicitly treated as inhabited. Its market, delivery, well, and streetlamp work can make it feel like a working settlement with services and ordinary residents.
+- The market schedule and repair interactions provide a model for small town-level stories that change daily life.
+- **Status:** Inhabited status is user-confirmed; the specific interactions are source-documented.
+
+**Fort Kent — covert Northern Brotherhood angle**
+- The secret Northern Brotherhood presence offers a contrast between a normal-looking settlement and a hidden faction operation.
+- Agents blending in as residents / traders, using combat armor rather than openly wearing power armor, is the established hook.
+- Possible future directions include discovering who the agents are, what they are quietly watching or seeking, and whether local residents know anything about them.
+- **Status:** Covert presence established; the investigation / mission directions are new possibilities, not finalized quests.
+
+### 10.3 Faction brainstorming list
+
+The November 26 brainstorming included the following possible faction names:
+- Maine State Rangers
+- Coastal Confederation
+- Iron Union
+- Frost Raiders
+- Aroostook Coalition
+- Free Traders
+- Old Guard
+- Children of the Thaw
+- Independent settlements
+
+The Northern Brotherhood is also part of the wider faction discussion, but unlike the names above it was explicitly established by the user as a Maine faction concept. The other names are a brainstorm list only: no final membership, leader, territory, town ownership, relationships, or faction questlines were settled in the recovered notes.
+
+### 10.4 Cross-town design ideas
+
+- Make towns feel connected through people, supplies, trade, repairs, information, and consequences that can travel between settlements.
+- Give each town a distinct local identity rather than making every settlement the same layout or political situation.
+- Populate settlements with residents who have routines, conversations, and useful services; do not assume every non-York town is abandoned.
+- Use small local problems (a repair, missing shipment, supply shortage, harvest issue, or unusual visitor) as ways to introduce larger regional stories.
+- Let regional outcomes matter: the Scatterseed concept is an example where a quest in one place could improve food supply and trade in several places.
+- Keep some abandoned / ghost-town maps as separate locations; the recorded count of ghost-town maps is not a declaration that every named settlement is empty.
+
+**Status:** These are recurring design directions and brainstormed approaches. They are not proof that the systems, quests, or town populations are implemented.
+
+### 10.5 World-map and production ideas kept for reference
+
+- The illustrated Maine map was accepted as the one official world map; an earlier alternative map was rejected.
+- A reusable town-map workflow was proposed: retain the established camera / projection, scale, collision, doorways, exits, and testing conventions while giving each town its own painted terrain, roads, palette, landmarks, clutter, snow, and degree of abandonment.
+- That workflow was explicitly described as a proposal, not a verified or implemented map system.
+- Southern Coast town art work was assigned separately from York: Ogunquit, Portland, Kittery, Biddeford, Wells, and Old Orchard Beach were grouped together, while York's branch remained separately owned.
+
+These production notes are included because they affect how the town identities could be built, but they do not establish town backstory or political control.
+
 ## 7. Open items — not yet established by recovered notes
 
 Do not treat the following as decided or implemented:
