@@ -187,6 +187,123 @@ These details can support future quest hooks (repairs, supplies, farming, trade,
 
 ---
 
+---
+
+## 9. Recovered settlement history, faction planning, and town-control notes
+
+**Recovery note (2026-12-26):** This section adds material recovered from earlier planning conversations, especially discussions from November 26–29 and December 6–12. The prior conversation search did not recover a complete town-government/backstory bible. Where no ruler or history was actually named, the entry says so rather than filling the gap with invented lore.
+
+### 9.1 The Northern Brotherhood
+
+**Status: User-established faction concept; detailed canon still incomplete.**
+
+- The user explicitly established the **Northern Brotherhood** as their own Maine replacement for the Brotherhood of Steel, rather than simply importing the Fallout faction unchanged.
+- The user said its backstory had already been started and wanted to elaborate it.
+- Power armor is part of the concept. Earlier notes also associate it with advanced technology and weapons, fortified bases, and a distinct history and leadership, but the recovered record does not provide the final leader, chain of command, founding event, exact base locations, or settled political goals.
+- The Fort Kent conversation places a **secret Northern Brotherhood presence** in Fort Kent. Agents blend in with ordinary residents and traders rather than openly presenting as Brotherhood members.
+- The Fort Kent notes specify combat armor for the disguised agents, not power armor. This describes their covert town presence; it does not mean the faction has no power armor.
+- The detailed Fort Kent storyline, identities of the agents, their objective, and how the local presence connects to the Brotherhood's leadership remain unconfirmed.
+
+Do not substitute the original Fallout Brotherhood's history or leadership for the user's Maine faction.
+
+### 9.2 Fort Kent
+
+**Status: Secret faction presence established in planning; town construction partially documented; town government and full story unknown.**
+
+Recovered November 26–29 discussion:
+- Fort Kent has a hidden Northern Brotherhood presence.
+- Agents pass as ordinary residents / traders.
+- Their covert presence uses combat armor rather than openly displayed power armor.
+- The earlier development checkpoint recorded eight provisional building outlines and 240 serialized Fallout 2 wall objects, with entrance gaps. Those are construction notes, not proof of a finished playable town.
+- At that checkpoint, doors, roofs, scenery, regional artwork, map transitions, NPC placement, and in-game testing were still unfinished or unverified.
+- No confirmed town ruler, mayor, council, local governing faction, named Fort Kent NPC, or complete Fort Kent quest was recovered.
+
+The secret Brotherhood presence is a useful established story hook. Any specific mission, agent identity, or explanation for why Fort Kent was selected must remain a proposal until approved.
+
+### 9.3 York
+
+**Status: Inhabited settlement; specific market and repair interactions source-documented.**
+
+- On November 29, the user explicitly rejected the framing that every town besides York was a ghost town. York is inhabited.
+- Jordan is the named York market trader in the source handoff.
+- The Overdue Delivery quest, market schedule, public well, and streetlamp interactions are documented in Sections 2 and 3.
+- The recovered material does not identify a mayor, town council, permanent ruler, or governing faction for York.
+- York is the first town intended to establish the visual and gameplay standard; that production priority does not itself establish its political leadership.
+
+### 9.4 Southern Coast settlements
+
+The recovered Southern Coast town list includes **Ogunquit, Portland, Kittery, Biddeford, Wells, and Old Orchard Beach**, with York treated separately. No reliable prior record recovered a named ruler or governing faction for these towns.
+
+- **Ogunquit:** og1, map 239; shop and skill interactions were discussed, and Phase 1/2 art work was recorded in a local test copy. No ruler, local government, faction, or full town backstory recovered.
+- **Portland:** Casey Frost (dock office) and Robin Frost (chandlery) are named in prior notes. No confirmed ruler, governing faction, or complete Portland questline recovered.
+- **Kittery:** Identified as the lower-left / southern end of the world-map geography. No ruler or town backstory recovered.
+- **Biddeford:** A mill-office well and paved apron were noted as environmental details. No ruler or town backstory recovered.
+- **Wells:** Named as a Southern Coast settlement. No ruler or town backstory recovered.
+- **Old Orchard Beach:** Named as a Southern Coast settlement. A November 29 assistant response proposed an inhabited, crime-ridden boardwalk entertainment district; this was an assistant suggestion, not a confirmed user-approved government or backstory. Separate December 7 notes proposed residents watching for ice and checking boardwalk lanterns. No confirmed ruler or faction recovered.
+
+### 9.5 Aroostook, Presque Isle, Industry, and Harmony
+
+**Status: Cross-region story concept planned; town leadership unknown.**
+
+- **Presque Isle / Aroostook County:** The Scatterseed Legacy concept begins with a failing harvest and threatened loss of heritage potato seed and farming knowledge.
+- **Industry:** Khadighar Farm / the Scatterseed Project is the destination for recovering or verifying records and heritage seed, and for restoring or using greenhouse and farming facilities.
+- **Harmony:** Included in the proposed seed-exchange network with Industry and Aroostook.
+- The proposed regional outcome is a functioning seed and trade network, with possible heritage potato varieties, a Seed Keeper perk, restored farm facilities, and reduced food prices.
+- The quest was described as designed but not coded. No ruler, governing faction, mayor, or town-level political history for Presque Isle, Aroostook, Industry, or Harmony was recovered.
+
+### 9.6 Other faction names from the brainstorming conversation
+
+**Status: Assistant-proposed possibilities only; not approved canon unless the user separately confirms them.**
+
+A November 26 brainstorming response listed:
+- Maine State Rangers
+- Northern Brotherhood
+- Coastal Confederation
+- Iron Union
+- Frost Raiders
+- Aroostook Coalition
+- Free Traders
+- Old Guard
+- Children of the Thaw
+- Independent settlements
+
+The recovered conversation explicitly treated the other names on this list as suggestions. Do not write them as active factions, assign them territory, or make them the rulers of towns without user approval. The Northern Brotherhood is different: that faction concept was explicitly established by the user.
+
+### 9.7 Settlement population and abandoned-map clarification
+
+- The user rejected the blanket idea that every settlement other than York should be a ghost town.
+- A prior development note reported 68 ghost-town maps preserved without NPCs. This is a map-content / implementation note; it does not establish that every named town is abandoned or uninhabited.
+- Earlier project context also recorded 37 outdoor districts overall, 18 Southern Coast districts, and a closed-house pass covering 22 maps. These counts describe project map work, not a complete list of populated towns or their governments.
+- A prior assistant proposed a mix of inhabited settlements, abandoned ghost-town areas, and other inhabited towns with residents, merchants, factions, and quests. Treat the detailed town classifications from that response as proposals unless separately confirmed.
+
+### 9.8 Town-control and backstory index — current recovered state
+
+| Settlement / region | Recovered control or backstory | Status |
+|---|---|---|
+| York | Inhabited; Jordan's market and local repair / delivery activity documented. No ruler or governing faction identified. | Inhabited is user-confirmed; local interactions source-documented. |
+| Fort Kent | Secret Northern Brotherhood agents posing as residents / traders; combat armor in covert presence. No public ruler identified. | Faction presence established; details incomplete. |
+| Ogunquit | Southern Coast town; shop / skill interactions and map-art work. | Partial; leadership unknown. |
+| Portland | Dock office and chandlery; Casey Frost and Robin Frost. | Partial; leadership unknown. |
+| Kittery | Southern end / lower-left of world map. | Geographic note; leadership and history unknown. |
+| Biddeford | Mill-office well / paved apron. | Environmental note; leadership and history unknown. |
+| Wells | Named Southern Coast settlement. | Town named; leadership and history unknown. |
+| Old Orchard Beach | Boardwalk / lantern resident activity; crime-ridden entertainment-district idea was proposed by assistant. | Partial setting idea; leadership unknown. |
+| Presque Isle / Aroostook | Failing harvest and heritage-seed storyline. | Planned regional story; leadership unknown. |
+| Industry | Khadighar Farm / Scatterseed Project as seed and farming knowledge location. | Planned quest location; leadership unknown. |
+| Harmony | Proposed participant in the seed-exchange network. | Planned connection; leadership unknown. |
+
+### 9.9 Missing archive items — do not assume they were never discussed
+
+The conversation retrieval available for this update did not recover:
+- A complete list of every northern, central, and inland town.
+- The detailed Northern Brotherhood origin story, named commander, ranks, base, and internal politics.
+- A definitive list of which faction runs each town.
+- The names and histories of town mayors, councils, sheriffs, chiefs, or settlement leaders.
+- The full backstories of Fort Kent, Presque Isle, Harmony, Industry, and other northern settlements.
+- The complete main storyline and how each town's local story feeds into it.
+
+These items remain **not recovered in this pass**, rather than being declared never discussed. Add details only when found in prior notes/source material or confirmed by the user.
+
 ## 7. Open items — not yet established by recovered notes
 
 Do not treat the following as decided or implemented:
